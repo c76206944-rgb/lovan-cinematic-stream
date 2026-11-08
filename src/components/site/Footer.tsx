@@ -39,7 +39,10 @@ export function Footer() {
             Join us on Telegram
           </a>
         </div>
-        <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-4 max-w-3xl text-xs text-muted-foreground">
+          LOVAN is a 100% free streaming platform with zero subscriptions, low-data mobile streaming, and offline downloads for phones and computers.
+        </p>
+        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
           Disclaimer: LOVAN does not own the films and series shown here. They come from different sources, and all rights belong to their respective owners. If you own a title and want it removed, use Request removal.
         </p>
       </div>
