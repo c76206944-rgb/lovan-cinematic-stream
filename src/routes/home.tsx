@@ -13,10 +13,16 @@ import type { Rail as RailType, Title } from "@/data/titles";
 export const Route = createFileRoute("/home")({
   head: () => ({
     meta: [
-      { title: "Watch Films & Series Online | LOVAN Catalogue" },
-      { name: "description", content: "Stream the newest films, top-rated series, and new releases on LOVAN. Browse curated rails, continue watching, and play free in your browser." },
-      { property: "og:title", content: "Watch Films & Series Online | LOVAN Catalogue" },
-      { property: "og:description", content: "Stream the newest films, top-rated series, and new releases on LOVAN. Browse curated rails, continue watching, and play free in your browser." },
+      { title: "Watch Movies & Series Online Free | LOVAN Streaming" },
+      {
+        name: "description",
+        content: "Stream the newest movies, top-rated TV series, and K-dramas free online. Enjoy fast low-data mobile streaming, offline downloads, and no subscription on LOVAN.",
+      },
+      { property: "og:title", content: "Watch Movies & Series Online Free | LOVAN Streaming" },
+      {
+        property: "og:description",
+        content: "Stream the newest movies, top-rated TV series, and K-dramas free online. Enjoy fast low-data mobile streaming, offline downloads, and no subscription on LOVAN.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://lovan.site/home" },
       { property: "og:image", content: "https://lovan.site/og-lovan.jpg?v=2" },
@@ -75,7 +81,7 @@ function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
         <div className="absolute inset-0 flex items-end">
           <div className="mx-auto w-full max-w-[1600px] px-4 pb-10 sm:px-6">
-            <p className="text-xs uppercase tracking-[0.3em] text-primary">New on LOVAN</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-primary">Free Streaming on LOVAN · Low Data & Offline Playback</p>
             <h1 className="mt-3 max-w-2xl break-words text-3xl font-semibold text-foreground sm:text-5xl">{hero.name}</h1>
             <p className="mt-2 text-xs text-muted-foreground">
               {[hero.year, hero.runtime, hero.country, hero.language, hero.maturity].filter(Boolean).join(" · ")}
