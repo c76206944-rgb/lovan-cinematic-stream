@@ -8,12 +8,17 @@ export const Route = createFileRoute("/genres")({
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { title: "Genres | LOVAN" },
-      { name: "description", content: "Browse the LOVAN catalogue by genre." },
-      { property: "og:title", content: "Genres | LOVAN" },
-      { property: "og:description", content: "Browse the LOVAN catalogue by genre." },
+      { name: "twitter:card", content: "summary_large_image" },
+      { title: "Browse Movies & Series by Genre | Action, K-Drama, Nollywood | LOVAN" },
+      {
+        name: "description",
+        content: "Explore free movies and TV series by genre: action, romance, thriller, K-dramas with subtitles, Nollywood, and comedy on LOVAN.",
+      },
+      { property: "og:title", content: "Browse Movies & Series by Genre | Action, K-Drama, Nollywood | LOVAN" },
+      { property: "og:description", content: "Filter free films and series by genre. Stream instantly or save for offline viewing with low data." },
+      { property: "og:url", content: "https://lovan.site/genres" },
     ],
+    links: [{ rel: "canonical", href: "https://lovan.site/genres" }],
   }),
   component: GenresPage,
 });
@@ -28,7 +33,10 @@ function GenresPage() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6">
-      <PageHeading title="Genres" description="Pick a genre to see everything licensed for you." />
+      <PageHeading
+        title="Browse Movies & Series by Genre"
+        description="Filter free films and series by category. Stream instantly or save for offline playback with low mobile data."
+      />
       <div className="mb-8 flex flex-wrap gap-2">
         {genres.map((genre) => (
           <button
