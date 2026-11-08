@@ -7,11 +7,20 @@ import still01 from "@/assets/still-01.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "LOVAN | Free Film & Series Streaming" },
-      { name: "description", content: "Watch films and series from around the world free on LOVAN. Stream in your browser or download to watch offline without data." },
-      { property: "og:title", content: "LOVAN | Free Film & Series Streaming" },
-      { property: "og:description", content: "Watch films and series from around the world free on LOVAN. Stream in your browser or download to watch offline without data." },
-      { name: "twitter:description", content: "Watch films and series from around the world free on LOVAN. Stream in your browser or download to watch offline without data." },
+      { title: "LOVAN | Free Movie & Series Streaming — Low Data & Offline Downloads" },
+      {
+        name: "description",
+        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+      },
+      { property: "og:title", content: "LOVAN | Free Movie & Series Streaming — Low Data & Offline Downloads" },
+      {
+        property: "og:description",
+        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+      },
+      {
+        name: "twitter:description",
+        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://lovan.site/" },
       { property: "og:image", content: "https://lovan.site/og-lovan.jpg?v=2" },
@@ -29,17 +38,45 @@ export const Route = createFileRoute("/")({
 });
 
 const sections = [
-  { title: "Discover", body: "Browse by genre, country and language, or search by name, cast or director." },
-  { title: "Watch", body: "Play on your phone, tablet or computer and install LOVAN as an app." },
-  { title: "Save for offline", body: "Save films and episodes on your device and watch them inside LOVAN without a connection." },
-  { title: "Free to watch", body: "LOVAN is free. A small number of adverts keep it running." },
+  {
+    title: "Discover & Stream",
+    body: "Browse top movies, TV series, K-dramas with English subtitles, and African films. Fast streaming with no subscription, registration, or credit card required.",
+  },
+  {
+    title: "Low-Data & Mobile Friendly",
+    body: "Optimized for smooth playback on Android phones, iPhones, tablets, and laptops without burning through expensive mobile data bundles.",
+  },
+  {
+    title: "Save for Offline",
+    body: "Download movies and episodes directly to your phone or computer to watch offline anywhere without an active internet connection.",
+  },
+  {
+    title: "Clean & Free Experience",
+    body: "LOVAN is 100% free with clean playback, no forced redirects, and no deceptive pop-up cascades.",
+  },
 ];
 
 const faq = [
-  { q: "Is LOVAN free?", a: "Yes. LOVAN is free to watch and may show a small number of adverts." },
-  { q: "Which devices are supported?", a: "Any modern browser on Android, iPhone, tablets and computers." },
-  { q: "Can I download titles?", a: "Yes. Every uploaded film and episode can be saved for offline viewing inside LOVAN." },
-  { q: "Can I ask for a title?", a: "Yes. Use Request a title at the bottom of any page." },
+  {
+    q: "Is LOVAN really free without a subscription?",
+    a: "Yes. LOVAN is 100% free with zero subscription, no credit card, and no registration required. You can start streaming immediately.",
+  },
+  {
+    q: "Can I watch movies offline without using mobile data?",
+    a: "Yes! Every title can be saved directly in your browser or phone so you can enjoy offline playback anywhere with zero active data usage.",
+  },
+  {
+    q: "Which devices and browsers work with LOVAN?",
+    a: "LOVAN works smoothly on Android phones, iPhones, iPads, Mac, and Windows PCs. You can also install LOVAN as an app on your home screen.",
+  },
+  {
+    q: "How is LOVAN different from other movie sites?",
+    a: "Unlike sites overloaded with malicious redirects, spam tabs, and pop-up traps, LOVAN delivers clean, direct streaming and fast low-data downloads.",
+  },
+  {
+    q: "Can I request specific movies, series, or K-dramas?",
+    a: "Yes! Use the Request a title link in the footer to suggest films or series you want uploaded to the catalog.",
+  },
 ];
 
 function Landing() {
@@ -57,7 +94,9 @@ function Landing() {
             <h1 className="max-w-3xl text-4xl font-semibold leading-tight text-foreground sm:text-6xl">
               Cinema, wherever your story takes you.
             </h1>
-            <p className="mt-4 max-w-xl text-sm text-muted-foreground sm:text-base">Films and series from around the world.</p>
+            <p className="mt-4 max-w-xl text-sm text-muted-foreground sm:text-base">
+              Stream full movies and series online free or download to watch offline without internet. Fast, low-data mobile streaming with no subscription required.
+            </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/home" className="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90">
                 Start watching
@@ -93,7 +132,7 @@ function Landing() {
       ) : null}
 
       <section className="mx-auto max-w-[1600px] px-4 py-20 sm:px-6">
-        <h2 className="text-xl font-semibold text-foreground">Questions</h2>
+        <h2 className="text-xl font-semibold text-foreground">Frequently Asked Questions</h2>
         <dl className="mt-6 grid gap-6 sm:grid-cols-2">
           {faq.map((item) => (
             <div key={item.q} className="border-t border-border pt-4">
