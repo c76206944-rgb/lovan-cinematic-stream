@@ -7,15 +7,17 @@ export const Route = createFileRoute("/movies")({
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { title: "Movies | LOVAN" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { title: "Free Movies Online | Stream & Download Full HD Films | LOVAN" },
       {
         name: "description",
-        content: "Feature films from filmmakers and rights holders around the world on LOVAN.",
+        content: "Watch and stream full movies online free without subscription or registration. Explore action, drama, romance, and Nollywood films with low-data streaming and offline downloads on LOVAN.",
       },
-      { property: "og:title", content: "Movies | LOVAN" },
-      { property: "og:description", content: "Feature films from around the world on LOVAN." },
+      { property: "og:title", content: "Free Movies Online | Stream & Download Full HD Films | LOVAN" },
+      { property: "og:description", content: "Stream full movies online free without subscription. Fast low-data mobile playback on LOVAN." },
+      { property: "og:url", content: "https://lovan.site/movies" },
     ],
+    links: [{ rel: "canonical", href: "https://lovan.site/movies" }],
   }),
   component: MoviesPage,
 });
@@ -27,8 +29,8 @@ function MoviesPage() {
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6">
       <PageHeading
-        title="Movies"
-        description="Feature films licensed for your territory. Availability follows the rights held for each country."
+        title="Watch Full Movies Free Online"
+        description="Stream or download feature films on mobile and desktop with zero subscription. Low-data playback and offline viewing available on LOVAN."
       />
       <TitleGrid items={items} />
     </div>
