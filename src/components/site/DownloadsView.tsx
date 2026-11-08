@@ -16,11 +16,16 @@ export function DownloadsView() {
     .catch((e: unknown) => setErr(e instanceof Error ? e.message : "Could not play this download."));
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
-      <header className="mb-8"><h1 className="text-2xl font-semibold sm:text-3xl">Downloads</h1></header>
+      <header className="mb-8">
+        <h1 className="text-2xl font-semibold sm:text-3xl">Offline Downloads & Low-Data Playback</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Save full movies and episodes to your phone or computer to watch offline without using mobile data.
+        </p>
+      </header>
       {err ? <p role="alert" className="mb-4 text-sm text-primary">{err}</p> : null}
       {playing ? <div className="mb-8 overflow-hidden rounded-lg"><Player key={playing.id} src={playing.url} onExit={() => setPlaying(null)} /></div> : null}
       {items === null ? <p className="text-sm text-muted-foreground">Loading.</p> : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing saved yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing saved yet. Browse films or series and tap Download to save them for offline viewing.</p>
       ) : (
         <ul className="divide-y divide-border border-y border-border">
           {items.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
