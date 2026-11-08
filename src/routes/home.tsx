@@ -13,10 +13,10 @@ import type { Rail as RailType, Title } from "@/data/titles";
 export const Route = createFileRoute("/home")({
   head: () => ({
     meta: [
-      { title: "Home | LOVAN" },
-      { name: "description", content: "The newest films and series on LOVAN." },
-      { property: "og:title", content: "Home | LOVAN" },
-      { property: "og:description", content: "The newest films and series on LOVAN." },
+      { title: "Watch Films & Series Online | LOVAN Catalogue" },
+      { name: "description", content: "Stream the newest films, top-rated series, and new releases on LOVAN. Browse curated rails, continue watching, and play free in your browser." },
+      { property: "og:title", content: "Watch Films & Series Online | LOVAN Catalogue" },
+      { property: "og:description", content: "Stream the newest films, top-rated series, and new releases on LOVAN. Browse curated rails, continue watching, and play free in your browser." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://lovan.site/home" },
       { property: "og:image", content: "https://lovan.site/og-lovan.jpg?v=2" },
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/home")({
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: "https://lovan.site/og-lovan.jpg?v=2" },
     ],
+    links: [{ rel: "canonical", href: "https://lovan.site/home" }],
   }),
   component: HomePage,
 });
