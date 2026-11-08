@@ -7,9 +7,9 @@ import still01 from "@/assets/still-01.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "LOVAN | Films and series from everywhere" },
+      { title: "LOVAN | Free Film & Series Streaming" },
       { name: "description", content: "Watch films and series from around the world free on LOVAN. Stream in your browser or download to watch offline without data." },
-      { property: "og:title", content: "LOVAN | Films and series" },
+      { property: "og:title", content: "LOVAN | Free Film & Series Streaming" },
       { property: "og:description", content: "Watch films and series from around the world free on LOVAN. Stream in your browser or download to watch offline without data." },
       { name: "twitter:description", content: "Watch films and series from around the world free on LOVAN. Stream in your browser or download to watch offline without data." },
       { property: "og:type", content: "website" },
