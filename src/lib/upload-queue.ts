@@ -356,7 +356,7 @@ function pump() {
 }
 
 /* ---------- Cloudflare R2 (private bucket) ---------- */
-let r2Check: Promise<boolean> | null = null;
+let r2Check: Promise<"r2" | "b2" | false> | null = null;
 function useR2() {
   if (!r2Check) {
     r2Check = getVideoStorage().then((r) => (r.r2 ? (r.prefix ?? "r2") : false)).catch(() => {
