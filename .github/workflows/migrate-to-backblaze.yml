@@ -1,0 +1,162 @@
+name: Migrate Movies to Backblaze B2
+
+on:
+  workflow_dispatch:
+    inputs:
+      migrate_r2:
+        description: 'Migrate from Cloudflare R2'
+        type: boolean
+        default: true
+      migrate_lovable_storage:
+        description: 'Migrate from Lovable Storage (Supabase media bucket)'
+        type: boolean
+        default: true
+      update_database:
+        description: 'Update catalog_titles in database to b2/ paths'
+        type: boolean
+        default: true
+
+jobs:
+  migrate:
+    name: Migrate Video Files to Backblaze B2
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Tools (Python & Rclone)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rclone python3-pip
+          pip3 install requests boto3
+
+      - name: Configure Rclone for Cloudflare R2 & Backblaze B2
+        run: |
+          mkdir -p ~/.config/rclone
+          cat <<'CONF' > ~/.config/rclone/rclone.conf
+          [r2]
+          type = s3
+          provider = Cloudflare
+          access_key_id = ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          secret_access_key = ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          endpoint = https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+
+          [b2]
+          type = s3
+          provider = Other
+          access_key_id = ${{ secrets.B2_KEY_ID }}
+          secret_access_key = ${{ secrets.B2_APPLICATION_KEY }}
+          endpoint = https://${{ secrets.B2_ENDPOINT }}
+CONF
+
+      - name: Copy Files from Cloudflare R2 to Backblaze B2
+        if: ${{ inputs.migrate_r2 && secrets.CLOUDFLARE_R2_BUCKET != '' }}
+        run: |
+          echo "Syncing movies from Cloudflare R2 to Backblaze B2..."
+          rclone copy r2:${{ secrets.CLOUDFLARE_R2_BUCKET }}/videos                       b2:${{ secrets.B2_BUCKET_NAME }}/videos                       --transfers 8                       --checkers 16                       --progress                       --fast-list || echo "R2 sync skipped or completed with warnings"
+
+      - name: Copy Files from Lovable Storage (media bucket) to Backblaze B2
+        if: ${{ inputs.migrate_lovable_storage && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET_NAME }}
+          B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, requests, boto3
+
+          supa_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+          supa_key = os.environ.get("SUPABASE_KEY", "")
+          b2_key = os.environ.get("B2_KEY_ID", "")
+          b2_secret = os.environ.get("B2_APP_KEY", "")
+          b2_bucket = os.environ.get("B2_BUCKET", "")
+          b2_endpoint = os.environ.get("B2_ENDPOINT", "").rstrip("/")
+          if not b2_endpoint.startswith("http"):
+              b2_endpoint = "https://" + b2_endpoint
+
+          if not (supa_url and supa_key and b2_key and b2_secret and b2_bucket and b2_endpoint):
+              print("Missing credentials for Lovable Storage migration. Skipping.")
+              sys.exit(0)
+
+          s3 = boto3.client(
+              "s3",
+              endpoint_url=b2_endpoint,
+              aws_access_key_id=b2_key,
+              aws_secret_access_key=b2_secret
+          )
+
+          headers = {
+              "apikey": supa_key,
+              "Authorization": f"Bearer {supa_key}"
+          }
+
+          # List files in media bucket under videos/
+          list_url = f"{supa_url}/storage/v1/object/list/media"
+          resp = requests.post(list_url, headers=headers, json={"prefix": "videos", "limit": 1000})
+          if resp.status_code != 200:
+              print(f"Failed to list Lovable media bucket: {resp.status_code} {resp.text}")
+              sys.exit(0)
+
+          items = resp.json()
+          print(f"Found {len(items)} files in Lovable media storage.")
+
+          for item in items:
+              name = item.get("name")
+              if not name:
+                  continue
+              file_path = f"videos/{name}"
+              print(f"Migrating {file_path} to Backblaze...")
+              dl_url = f"{supa_url}/storage/v1/object/authenticated/media/{file_path}"
+              with requests.get(dl_url, headers=headers, stream=True) as r:
+                  if r.status_code == 200:
+                      s3.upload_fileobj(r.raw, b2_bucket, file_path)
+                      print(f"Successfully uploaded {file_path} to Backblaze!")
+                  else:
+                      print(f"Failed to download {file_path}: {r.status_code}")
+          PY
+
+      - name: Update Database Title Records to b2/
+        if: ${{ inputs.update_database && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, requests
+
+          supa_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+          supa_key = os.environ.get("SUPABASE_KEY", "")
+          if not (supa_url and supa_key):
+              print("Database credentials not provided. Skipping DB update.")
+              exit(0)
+
+          headers = {
+              "apikey": supa_key,
+              "Authorization": f"Bearer {supa_key}",
+              "Content-Type": "application/json"
+          }
+
+          # Fetch titles that do not start with b2/
+          url = f"{supa_url}/rest/v1/catalog_titles?select=id,video_path&video_path=not.is.null"
+          r = requests.get(url, headers=headers)
+          if r.status_code == 200:
+              rows = r.json()
+              updated_count = 0
+              for row in rows:
+                  vp = row.get("video_path") or ""
+                  if not vp.startswith("b2/"):
+                      clean_vp = vp
+                      if clean_vp.startswith("r2/"):
+                          clean_vp = clean_vp[3:]
+                      new_vp = f"b2/{clean_vp}"
+                      patch_url = f"{supa_url}/rest/v1/catalog_titles?id=eq.{row['id']}"
+                      pr = requests.patch(patch_url, headers=headers, json={"video_path": new_vp})
+                      if pr.status_code in [200, 204]:
+                          updated_count += 1
+              print(f"Updated {updated_count} titles in database to Backblaze B2 paths.")
+          else:
+              print(f"Could not fetch titles: {r.status_code} {r.text}")
+          PY
