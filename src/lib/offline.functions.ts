@@ -37,7 +37,7 @@ export const getOfflineVideoUrl = createServerFn({ method: "POST" })
       throw new Error("This title is not available offline.");
     }
     if (/^https:\/\//.test(row.video_path)) return { url: row.video_path };
-    if (row.video_path.startsWith("r2/")) {
+    if (row.video_path.match(/^(r2|b2)\//)) {
       const r2 = await import("./r2.server");
       return { url: await r2.presign("GET", r2.r2Key(row.video_path), 600) };
     }

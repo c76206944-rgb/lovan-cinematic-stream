@@ -107,7 +107,7 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
       }
       // Free open films are hosted by their makers and stream straight from there.
       if (/^https:\/\//.test(row.video_path)) return { url: row.video_path };
-    if (row.video_path.startsWith("r2/")) {
+    if (row.video_path.match(/^(r2|b2)\//)) {
       const r2 = await import("./r2.server");
       return { url: await r2.presign("GET", r2.r2Key(row.video_path), 60 * 20) };
     }
