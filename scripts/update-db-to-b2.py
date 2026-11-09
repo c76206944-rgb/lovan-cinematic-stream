@@ -1,4 +1,5 @@
 import os
+import sys
 import requests
 
 supa_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -6,7 +7,7 @@ supa_key = os.environ.get("SUPABASE_KEY", "")
 
 if not (supa_url and supa_key):
     print("Database credentials not provided. Skipping DB update.")
-    exit(0)
+    sys.exit(0)
 
 headers = {
     "apikey": supa_key,
@@ -19,7 +20,7 @@ url = f"{supa_url}/rest/v1/catalog_titles?select=id,video_path&video_path=not.is
 r = requests.get(url, headers=headers)
 if r.status_code != 200:
     print(f"Could not fetch titles ({r.status_code}): {r.text}")
-    exit(0)
+    sys.exit(0)
 
 rows = r.json()
 updated_count = 0
@@ -33,7 +34,6 @@ for row in rows:
         patch_url = f"{supa_url}/rest/v1/catalog_titles?id=eq.{row[id]}"
         pr = requests.patch(patch_url, headers=headers, json={"video_path": new_vp})
         if pr.status_code in [200, 204]:
-            updated_count ) 0
             updated_count += 1
 
 print(f"Updated {updated_count} titles in database to Backblaze B2 paths.")
