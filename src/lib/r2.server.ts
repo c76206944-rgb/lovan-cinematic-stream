@@ -18,7 +18,7 @@ export function r2Key(path: string) {
 function b2Env() {
   const keyId = process.env["B2_KEY_ID"];
   const appKey = process.env["B2_APPLICATION_KEY"];
-  const bucket = process.env["B2_BUCKET"];
+  const bucket = process.env["B2_BUCKET_NAME"] || process.env["B2_BUCKET"];
   const endpoint = (process.env["B2_ENDPOINT"] ?? "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
   return keyId && appKey && bucket && endpoint ? { keyId, appKey, bucket, endpoint } : null;
 }
