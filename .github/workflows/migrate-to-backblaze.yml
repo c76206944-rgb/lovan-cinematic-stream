@@ -57,16 +57,20 @@ jobs:
           CONF
 
       - name: Copy Files from Cloudflare R2 to Backblaze B2
-        if: ${{ inputs.migrate_r2 && secrets.CLOUDFLARE_R2_BUCKET != '' }}
+        if: ${{ inputs.migrate_r2 }}
         env:
           R2_BUCKET: ${{ secrets.CLOUDFLARE_R2_BUCKET }}
           B2_BUCKET: ${{ secrets.B2_BUCKET_NAME }}
         run: |
+          if [ -z "$R2_BUCKET" ] || [ -z "$B2_BUCKET" ]; then
+            echo "Cloudflare R2 or Backblaze B2 bucket name secret is not set. Skipping R2 migration."
+            exit 0
+          fi
           echo "Syncing movies from Cloudflare R2 to Backblaze B2..."
           rclone copy "r2:${R2_BUCKET}/videos" "b2:${B2_BUCKET}/videos" --transfers 8 --checkers 16 --progress --fast-list || echo "R2 sync finished"
 
       - name: Copy Files from Lovable Storage to Backblaze B2
-        if: ${{ inputs.migrate_lovable_storage && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        if: ${{ inputs.migrate_lovable_storage }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -76,8 +80,8 @@ jobs:
           B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
         run: python3 scripts/migrate-lovable-to-b2.py
 
-      - name: Update Database Title Records to b2/
-        if: ${{ inputs.update_database && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+       - name: Update Database Title Records to b2/
+        if: ${{ inputs.update_database }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
