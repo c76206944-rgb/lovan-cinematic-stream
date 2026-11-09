@@ -359,7 +359,7 @@ function pump() {
 let r2Check: Promise<boolean> | null = null;
 function useR2() {
   if (!r2Check) {
-    r2Check = getVideoStorage().then((r) => r.r2).catch(() => {
+    r2Check = getVideoStorage().then((r) => (r.r2 ? (r.prefix ?? "r2") : false)).catch(() => {
       r2Check = null;
       return false;
     });
@@ -463,7 +463,7 @@ async function upload(job: Job): Promise<string> {
 
   const r2 = await useR2();
   if (!jobs.some((j) => j.id === job.id && j.state === "uploading")) throw new Error("Upload cancelled.");
-  if (r2) return uploadToR2(job, `r2/${path}`);
+  if (r2) return uploadToR2(job, `${r2}/${path}`);
   
   if (USE_SIGNED_UPLOADS) {
     const anonKey = (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_ANON_KEY"] || "") as string;
