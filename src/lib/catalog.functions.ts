@@ -53,7 +53,7 @@ const TitleInput = z
     ad_placements: z.array(z.enum(["pre_roll", "mid_roll", "post_roll", "banner", "sponsored_card"])).max(5),
     ad_cues: z.string().trim().max(500).default(""),
     ad_notes: z.string().trim().max(2000),
-    video_path: z.string().regex(/^(r2\/)?videos\/[A-Za-z0-9._-]+$/).nullable().optional(),
+    video_path: z.string().regex(/^((r2|b2)\/)?videos\/[A-Za-z0-9._-]+$/).nullable().optional(),
     poster_url: z.string().regex(/^posters\/[A-Za-z0-9._-]+$/).nullable().optional(),
     offline_allowed: z.boolean().optional(),
     upload_key: z.string().uuid().optional(),
@@ -64,7 +64,7 @@ const TitleInput = z
   });
 
 async function objectInfo(context: Ctx, path: string) {
-  if (path.startsWith("r2/")) {
+  if (path.match(/^(r2|b2)\//)) {
     const r2 = await import("./r2.server");
     const info = await r2.r2Head(r2.r2Key(path));
     if (!info) throw new Error(`Uploaded file not found: ${path}`);
@@ -97,12 +97,12 @@ async function posterHead(context: Ctx, path: string) {
 
 async function removeQuietly(context: Ctx, paths: (string | null | undefined)[]) {
   const all = paths.filter((p): p is string => Boolean(p));
-  const r2Paths = all.filter((p) => p.startsWith("r2/"));
+  const r2Paths = all.filter((p) => p.match(/^(r2|b2)\//));
   if (r2Paths.length) {
     const r2 = await import("./r2.server");
     await Promise.all(r2Paths.map((p) => r2.r2Delete(r2.r2Key(p)).catch(() => undefined)));
   }
-  const clean = all.filter((p) => !p.startsWith("r2/"));
+  const clean = all.filter((p) => !p.match(/^(r2|b2)\//));
   if (clean.length) await context.supabase.storage.from("media").remove(clean);
 }
 
@@ -136,7 +136,7 @@ export const saveTitle = createServerFn({ method: "POST" })
     }
 
     // Security checks stay enforced: files must live in the expected private folders.
-    if (data.video_path && !/^(r2\/)?videos\/[\w.\-]+$/.test(data.video_path)) throw new Error("Video path not allowed.");
+    if (data.video_path && !/^((r2|b2)\/)?videos\/[\w.\-]+$/.test(data.video_path)) throw new Error("Video path not allowed.");
     if (data.poster_url && !/^posters\/[\w.\-]+$/.test(data.poster_url)) throw new Error("Poster path not allowed.");
     // Recoverable metadata issues become warnings instead of errors.
     const warnings: string[] = [];
@@ -397,14 +397,14 @@ export const verifyUploadedSize = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z
       .object({
-        path: z.string().regex(/^(r2\/)?videos\/[A-Za-z0-9._-]+$/, "Invalid file path."),
+        path: z.string().regex(/^((r2|b2)\/)?videos\/[A-Za-z0-9._-]+$/, "Invalid file path."),
         expectedBytes: z.number().int().positive(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     await assertStaff(context);
-    if (data.path.startsWith("r2/")) {
+    if (data.path.match(/^(r2|b2)\//)) {
       const r2 = await import("./r2.server");
       const key = r2.r2Key(data.path);
       const head = await r2.r2Head(key);
@@ -437,14 +437,14 @@ export const verifyUploadedSize = createServerFn({ method: "POST" })
 
 /* ---------- Cloudflare R2 video uploads (private bucket, signed links) ---------- */
 
-const R2Path = z.string().regex(/^r2\/videos\/[A-Za-z0-9._-]+$/, "Invalid file path.");
+const R2Path = z.string().regex(/^(r2|b2)\/videos\/[A-Za-z0-9._-]+$/, "Invalid file path.");
 
 export const getVideoStorage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertStaff(context);
     const r2 = await import("./r2.server");
-    return { r2: r2.r2Configured() };
+    return { r2: r2.r2Configured(), prefix: r2.uploadPrefix() };
   });
 
 export const startR2Upload = createServerFn({ method: "POST" })
