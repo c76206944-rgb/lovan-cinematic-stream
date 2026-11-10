@@ -4,6 +4,7 @@ import { useAccount } from "@/lib/use-account";
 import { KidsModeButton } from "@/components/site/KidsModeButton";
 import { InstallButton } from "@/components/site/InstallButton";
 import { ConnectionBanner } from "@/components/site/ConnectionBanner";
+import { NotificationBell } from "@/components/site/NotificationBell";
 
 const desktopLinks = [
   { to: "/home", label: "Home" },
@@ -13,6 +14,7 @@ const desktopLinks = [
   { to: "/genres", label: "Genres" },
   { to: "/new-releases", label: "New Releases" },
   { to: "/trending", label: "Trending" },
+  { to: "/mood", label: "Mood" },
   { to: "/for-you", label: "For You" },
   { to: "/my-list", label: "My List" },
   { to: "/requests", label: "Requests" },
@@ -66,6 +68,7 @@ export function Header() {
           >
             <Search className="size-4" strokeWidth={1.5} />
           </Link>
+          <NotificationBell />
           {account.staff ? (
             <Link to="/admin" className="hidden rounded-md border border-border px-3 py-2 text-sm text-foreground transition-colors hover:border-primary sm:inline-block">
               Studio
