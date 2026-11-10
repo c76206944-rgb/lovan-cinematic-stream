@@ -58,6 +58,22 @@ export function Player({
   const lastSaved = useRef(0);
   const [full, setFull] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [buffering, setBuffering] = useState(false);
+  const stallTimer = useRef<number | null>(null);
+  const clearStall = () => { if (stallTimer.current) window.clearTimeout(stallTimer.current); stallTimer.current = null; setBuffering(false); };
+  const onStall = (v: HTMLVideoElement) => {
+    setBuffering(true);
+    if (stallTimer.current) return;
+    // On weak signal, nudge the browser to re-request the stream after 12s stuck.
+    stallTimer.current = window.setTimeout(() => {
+      stallTimer.current = null;
+      if (v.paused || v.readyState >= 3) return;
+      const t = v.currentTime;
+      v.load();
+      v.currentTime = t;
+      void v.play().catch(() => {});
+    }, 12000);
+  };
   const [speedOpen, setSpeedOpen] = useState(false);
   const [subOpen, setSubOpen] = useState(false);
   const [subtitle, setSubtitle] = useState<string>("off");
@@ -289,11 +305,15 @@ export function Player({
           }}
           onPause={(e) => { report(e.currentTarget, true); setShown(true); }}
           onPlay={wake}
+          onWaiting={(e) => onStall(e.currentTarget)}
+          onStalled={(e) => onStall(e.currentTarget)}
+          onCanPlay={clearStall}
           onEnded={(e) => {
             report(e.currentTarget, true);
             if (next && !skipNext) next.play();
           }}
           onPlaying={(e) => {
+            clearStall();
             const v = e.currentTarget as HTMLVideoElement & {
               getVideoPlaybackQuality?: () => { totalVideoFrames: number };
             };
@@ -310,6 +330,11 @@ export function Player({
             <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} />
           ))}
         </video>
+        {buffering ? (
+          <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-md bg-background/85 px-3 py-1.5 text-xs text-foreground">
+            Weak signal, loading...
+          </div>
+        ) : null}
         <WatermarkShield videoRef={videoRef} fit={fit} />
       </div>
       {next && remaining !== null && !skipNext ? (

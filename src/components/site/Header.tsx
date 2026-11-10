@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { Compass, Home, List, Search, User } from "lucide-react";
 import { useAccount } from "@/lib/use-account";
 import { KidsModeButton } from "@/components/site/KidsModeButton";
+import { InstallButton } from "@/components/site/InstallButton";
+import { ConnectionBanner } from "@/components/site/ConnectionBanner";
 
 const desktopLinks = [
   { to: "/home", label: "Home" },
@@ -47,6 +49,7 @@ export function Header() {
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+          <InstallButton />
           <KidsModeButton />
           <a
             href="https://t.me/lovansite"
@@ -82,6 +85,7 @@ export function Header() {
           </Link>
         </div>
       </div>
+      <ConnectionBanner />
     </header>
   );
 }
