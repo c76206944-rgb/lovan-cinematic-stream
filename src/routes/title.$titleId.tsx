@@ -11,7 +11,8 @@ import { getOfflineVideoUrl } from "@/lib/offline.functions";
 import { getSubtitleTracks } from "@/lib/subtitles.functions";
 import { getPlaybackUrl } from "@/lib/public-catalog.functions";
 
-import { downloadToApp, getOffline, saveOffline } from "@/lib/offline-store";
+import { getOffline } from "@/lib/offline-store";
+import { downloadPercent, onDownloadDone, startDownload, useActiveDownloads } from "@/lib/download-manager";
 import { useAccount } from "@/lib/use-account";
 import { loadProgress, saveProgress, useWatchlist } from "@/lib/viewer";
 import { catalogQuery, useCatalog } from "@/lib/use-catalog";
@@ -63,16 +64,17 @@ export const Route = createFileRoute("/title/$titleId")({
 function DownloadButton({ title }: { title: ViewTitle }) {
   const account = useAccount();
   const getUrl = useServerFn(getOfflineVideoUrl);
-  const [state, setState] = useState<"idle" | "saved" | "busy">("idle");
-  const [pct, setPct] = useState(0);
+  const [saved, setSaved] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const job = useActiveDownloads().find((j) => j.id === title.id);
 
   useEffect(() => {
     let active = true;
-    setState("idle"); setPct(0); setMsg(null);
+    setSaved(false); setMsg(null);
     if (!title.canDownload) return;
-    void getOffline(title.id).then((item) => { if (active && item) setState("saved"); }).catch(() => {});
-    return () => { active = false; };
+    void getOffline(title.id).then((item) => { if (active && item) setSaved(true); }).catch(() => {});
+    const off = onDownloadDone((id) => { if (active && id === title.id) setSaved(true); });
+    return () => { active = false; off(); };
   }, [title.id, title.canDownload]);
 
   const cls =
@@ -86,7 +88,7 @@ function DownloadButton({ title }: { title: ViewTitle }) {
       </Button>
     );
   }
-  if (state === "saved") {
+  if (saved) {
     return (
       <Link to="/downloads" className={cls}>
         <Download className="size-4" strokeWidth={1.5} />
@@ -95,29 +97,30 @@ function DownloadButton({ title }: { title: ViewTitle }) {
     );
   }
 
-  const start = async () => {
+  const start = () => {
     setMsg(null);
     if (!account.userId) return setMsg("Sign in to watch offline.");
-    setState("busy");
-    try {
-      const { url } = await getUrl({ data: { id: title.id } });
-      const blob = await downloadToApp(url, setPct);
-      const name = title.kind === "series" ? `${title.name} · S${title.season ?? 1} E${title.episode ?? 1}${title.episodeTitle && title.episodeTitle !== title.name ? ` · ${title.episodeTitle}` : ""}` : title.name;
-      await saveOffline({ id: title.id, name, blob });
-      setState("saved");
-    } catch (e) {
-      setState("idle");
-      setMsg(e instanceof Error ? e.message : "Download failed.");
-    }
+    const name = title.kind === "series" ? `${title.name} · S${title.season ?? 1} E${title.episode ?? 1}${title.episodeTitle && title.episodeTitle !== title.name ? ` · ${title.episodeTitle}` : ""}` : title.name;
+    startDownload(title.id, name, async () => (await getUrl({ data: { id: title.id } })).url);
   };
+
+  if (job && job.status !== "failed") {
+    return (
+      <Link to="/downloads" className={cls}>
+        <Download className="size-4" strokeWidth={1.5} />
+        {job.status === "saving" ? "Finishing" : `Downloading ${downloadPercent(job)}%`}
+      </Link>
+    );
+  }
 
   return (
     <div>
-      <Button variant="outline" type="button" onClick={() => void start()} disabled={state === "busy"} className={cls}>
+      <Button variant="outline" type="button" onClick={start} className={cls}>
         <Download className="size-4" strokeWidth={1.5} />
-        {state === "busy" ? `Saving ${pct}%` : "Watch offline"}
+        Watch offline
       </Button>
-      {msg ? <p className="mt-1 text-xs text-destructive">{msg}</p> : null}
+      {msg || job?.error ? <p className="mt-1 text-xs text-destructive">{msg ?? job?.error}</p> : null}
+      <p className="mt-1 text-xs text-muted-foreground">Keeps downloading while you browse or watch other titles.</p>
     </div>
   );
 }
