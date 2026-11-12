@@ -108,7 +108,7 @@ export function Player({
     audioGraph.current.delay.delayTime.value = audioDelay;
     if (audioGraph.current.ctx.state === "suspended") void audioGraph.current.ctx.resume();
   }, [audioDelay, corsOk]);
-  const [picture, setPicture] = useState<PictureMode>("original");
+  const [picture, setPicture] = useState<PictureMode>("normal");
   // Controls fade out while playing so the film fills a clean screen; a tap brings them back.
   const [shown, setShown] = useState(true);
   const hideTimer = useRef<number | null>(null);
