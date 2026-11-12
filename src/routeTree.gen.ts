@@ -20,6 +20,7 @@ import { Route as ForYouRouteImport } from './routes/for-you'
 import { Route as GenresRouteImport } from './routes/genres'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HomeRouteImport } from './routes/home'
+import { Route as MoodRouteImport } from './routes/mood'
 import { Route as MoviesRouteImport } from './routes/movies'
 import { Route as MyListRouteImport } from './routes/my-list'
 import { Route as NewReleasesRouteImport } from './routes/new-releases'
@@ -94,6 +95,11 @@ const HelpRoute = HelpRouteImport.update({
 const HomeRoute = HomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MoodRoute = MoodRouteImport.update({
+  id: '/mood',
+  path: '/mood',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MoviesRoute = MoviesRouteImport.update({
@@ -219,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/genres': typeof GenresRoute
   '/help': typeof HelpRoute
   '/home': typeof HomeRoute
+  '/mood': typeof MoodRoute
   '/movies': typeof MoviesRoute
   '/my-list': typeof MyListRoute
   '/new-releases': typeof NewReleasesRoute
@@ -252,6 +259,7 @@ export interface FileRoutesByTo {
   '/genres': typeof GenresRoute
   '/help': typeof HelpRoute
   '/home': typeof HomeRoute
+  '/mood': typeof MoodRoute
   '/movies': typeof MoviesRoute
   '/my-list': typeof MyListRoute
   '/new-releases': typeof NewReleasesRoute
@@ -287,6 +295,7 @@ export interface FileRoutesById {
   '/genres': typeof GenresRoute
   '/help': typeof HelpRoute
   '/home': typeof HomeRoute
+  '/mood': typeof MoodRoute
   '/movies': typeof MoviesRoute
   '/my-list': typeof MyListRoute
   '/new-releases': typeof NewReleasesRoute
@@ -322,6 +331,7 @@ export interface FileRouteTypes {
     | '/genres'
     | '/help'
     | '/home'
+    | '/mood'
     | '/movies'
     | '/my-list'
     | '/new-releases'
@@ -355,6 +365,7 @@ export interface FileRouteTypes {
     | '/genres'
     | '/help'
     | '/home'
+    | '/mood'
     | '/movies'
     | '/my-list'
     | '/new-releases'
@@ -389,6 +400,7 @@ export interface FileRouteTypes {
     | '/genres'
     | '/help'
     | '/home'
+    | '/mood'
     | '/movies'
     | '/my-list'
     | '/new-releases'
@@ -424,6 +436,7 @@ export interface RootRouteChildren {
   GenresRoute: typeof GenresRoute
   HelpRoute: typeof HelpRoute
   HomeRoute: typeof HomeRoute
+  MoodRoute: typeof MoodRoute
   MoviesRoute: typeof MoviesRoute
   MyListRoute: typeof MyListRoute
   NewReleasesRoute: typeof NewReleasesRoute
@@ -516,6 +529,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof HomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mood': {
+      id: '/mood'
+      path: '/mood'
+      fullPath: '/mood'
+      preLoaderRoute: typeof MoodRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/movies': {
@@ -705,6 +725,7 @@ const rootRouteChildren: RootRouteChildren = {
   GenresRoute: GenresRoute,
   HelpRoute: HelpRoute,
   HomeRoute: HomeRoute,
+  MoodRoute: MoodRoute,
   MoviesRoute: MoviesRoute,
   MyListRoute: MyListRoute,
   NewReleasesRoute: NewReleasesRoute,

@@ -83,7 +83,32 @@ export function Player({
   const [audioOpen, setAudioOpen] = useState(false);
   const [audioList, setAudioList] = useState<AudioOption[]>([]);
   const [pictureOpen, setPictureOpen] = useState(false);
-  const [picture, setPicture] = useState<PictureMode>("hd");
+  // Audio delay: holds sound back so it lines up with the picture on files where sound runs ahead.
+  const [audioDelay, setAudioDelay] = useState(0);
+  const audioGraph = useRef<{ ctx: AudioContext; delay: DelayNode } | null>(null);
+  const corsOk = /backblazeb2\.com|r2\.cloudflarestorage\.com|^blob:/.test(src);
+  useEffect(() => {
+    const saved = Number(localStorage.getItem("lovan-audio-delay") || 0);
+    if (saved > 0 && saved <= 3) setAudioDelay(saved);
+  }, []);
+  useEffect(() => {
+    localStorage.setItem("lovan-audio-delay", String(audioDelay));
+    const v = videoRef.current;
+    if (!v || !corsOk) return;
+    if (!audioGraph.current) {
+      if (audioDelay === 0) return;
+      try {
+        const ctx = new AudioContext();
+        const node = ctx.createMediaElementSource(v);
+        const delay = ctx.createDelay(3);
+        node.connect(delay).connect(ctx.destination);
+        audioGraph.current = { ctx, delay };
+      } catch { return; }
+    }
+    audioGraph.current.delay.delayTime.value = audioDelay;
+    if (audioGraph.current.ctx.state === "suspended") void audioGraph.current.ctx.resume();
+  }, [audioDelay, corsOk]);
+  const [picture, setPicture] = useState<PictureMode>("normal");
   // Controls fade out while playing so the film fills a clean screen; a tap brings them back.
   const [shown, setShown] = useState(true);
   const hideTimer = useRef<number | null>(null);
@@ -284,6 +309,7 @@ export function Player({
           ref={videoRef}
           src={src}
           controls
+          crossOrigin={corsOk ? "anonymous" : undefined}
           autoPlay
           playsInline
           preload="auto"
@@ -304,7 +330,7 @@ export function Player({
             }
           }}
           onPause={(e) => { report(e.currentTarget, true); setShown(true); }}
-          onPlay={wake}
+          onPlay={() => { wake(); if (audioGraph.current?.ctx.state === "suspended") void audioGraph.current.ctx.resume(); }}
           onWaiting={(e) => onStall(e.currentTarget)}
           onStalled={(e) => onStall(e.currentTarget)}
           onCanPlay={clearStall}
@@ -415,6 +441,16 @@ export function Player({
           ) : null}
           {audioOpen ? (
             <div className="w-56 rounded-md border border-border bg-background p-1">
+              {corsOk ? (
+                <div className="mb-1 border-b border-border px-2 pb-2 pt-1">
+                  <p className="text-xs text-muted-foreground">Sound ahead of picture? Delay sound</p>
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <button type="button" onClick={() => setAudioDelay((d) => Math.max(0, Math.round((d - 0.1) * 10) / 10))} className="rounded border border-border px-2 text-sm text-foreground">-</button>
+                    <span className="text-xs text-foreground">{audioDelay.toFixed(1)}s</span>
+                    <button type="button" onClick={() => setAudioDelay((d) => Math.min(3, Math.round((d + 0.1) * 10) / 10))} className="rounded border border-border px-2 text-sm text-foreground">+</button>
+                  </div>
+                </div>
+              ) : null}
               {audioList.length > 1 ? (
                 audioList.map((a) => (
                   <button
