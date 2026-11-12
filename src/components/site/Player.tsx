@@ -310,7 +310,6 @@ export function Player({
           src={src}
           controls
           crossOrigin={corsOk ? "anonymous" : undefined}
-          onPlay={() => { if (audioGraph.current?.ctx.state === "suspended") void audioGraph.current.ctx.resume(); }}
           autoPlay
           playsInline
           preload="auto"
@@ -331,7 +330,7 @@ export function Player({
             }
           }}
           onPause={(e) => { report(e.currentTarget, true); setShown(true); }}
-          onPlay={wake}
+          onPlay={() => { wake(); if (audioGraph.current?.ctx.state === "suspended") void audioGraph.current.ctx.resume(); }}
           onWaiting={(e) => onStall(e.currentTarget)}
           onStalled={(e) => onStall(e.currentTarget)}
           onCanPlay={clearStall}
