@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 
 import { deleteTitle, postToTelegram, saveTitle, setTitleStatus } from "@/lib/catalog.functions";
 import { lookupTitleMetadata } from "@/lib/metadata-lookup.functions";
+import { importPosterFromUrl } from "@/lib/subtitles.functions";
 import { describeTitle } from "@/lib/metadata.functions";
 import { MetadataHistory } from "@/components/site/MetadataHistory";
 import { addHistory, snapshot, type HistoryFields } from "@/lib/ai-history";
@@ -100,8 +101,10 @@ function CatalogPage() {
   const remove = useServerFn(deleteTitle);
   const enrich = useServerFn(describeTitle);
   const lookupMetadata = useServerFn(lookupTitleMetadata);
+  const importPoster = useServerFn(importPosterFromUrl);
   const [metadataQuery, setMetadataQuery] = useState("");
   const [metadataBusy, setMetadataBusy] = useState(false);
+  const [metadataApplying, setMetadataApplying] = useState(false);
   const [metadataMatches, setMetadataMatches] = useState<MetadataMatch[]>([]);
   const [metadataSelected, setMetadataSelected] = useState<MetadataMatch | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
@@ -312,9 +315,11 @@ function CatalogPage() {
     }
   };
 
-  const applyMetadataToEdit = () => {
-    if (!editing || !metadataSelected) return;
+  const applyMetadataToEdit = async () => {
+    if (!editing || !metadataSelected || metadataApplying) return;
     const item = metadataSelected;
+    setMetadataApplying(true);
+    setAiNote("Applying metadata and importing the TMDB poster…");
     const fields: Partial<Row> = {
       name: item.title,
       ...(editing.kind === "series" ? { series_name: item.title } : {}),
@@ -329,6 +334,16 @@ function CatalogPage() {
       maturity: item.maturityRating || editing.maturity,
       trailer_url: item.trailerUrl || editing.trailer_url || null,
     };
+    let posterMessage = "No TMDB poster was available; the existing poster was kept.";
+    if (item.posterUrl) {
+      try {
+        const imported = await importPoster({ data: { url: item.posterUrl } });
+        fields.poster_url = imported.path;
+        posterMessage = "TMDB poster imported into LOVAN storage.";
+      } catch (cause) {
+        posterMessage = cause instanceof Error ? `Poster import failed: ${cause.message}` : "Poster import failed; the existing poster was kept.";
+      }
+    }
     const before = snapshot(editing as unknown as Record<string, unknown>);
     const after = snapshot({ ...editing, ...fields } as unknown as Record<string, unknown>);
     addHistory(editing.id, "Applied metadata lookup", before, after);
@@ -337,7 +352,8 @@ function CatalogPage() {
     setMetadataMatches([]);
     setMetadataSelected(null);
     setMetadataQuery("");
-    setAiNote("Metadata copied into the edit form. Review the fields and press Save changes when ready.");
+    setAiNote(`Metadata copied into the edit form. ${posterMessage} Review the fields and press Save changes.`);
+    setMetadataApplying(false);
   };
 
   const fillWithAi = async () => {
@@ -606,7 +622,7 @@ function CatalogPage() {
                   <div className="mt-3 rounded-md border border-primary/40 p-3">
                     <p className="text-xs font-medium text-foreground">Selected: {metadataSelected.title} {metadataSelected.releaseYear ? `(${metadataSelected.releaseYear})` : ""}</p>
                     <p className="mt-1 text-xs text-muted-foreground">This fills the editable metadata fields only. Your existing video, poster, publish status and catalogue record remain untouched until you save.</p>
-                    <button type="button" onClick={applyMetadataToEdit} className="mt-3 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground">Apply details to form</button>
+                    <button type="button" disabled={metadataApplying} onClick={() => void applyMetadataToEdit()} className="mt-3 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50">{metadataApplying ? "Importing poster…" : "Apply details to form"}</button>
                   </div>
                 ) : null}
               </section>
