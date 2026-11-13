@@ -87,22 +87,22 @@ function HomePage() {
   return (
     <div className="pb-16">
       <section className="relative isolate overflow-hidden">
-        <img src={hero.image} alt="" width={1536} height={864} loading="eager" fetchPriority="high" decoding="async" className="h-[58vh] min-h-[380px] max-h-[720px] w-full object-cover object-center" />
-        <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/45 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/10" />
+        <img src={hero.image} alt="" width={1536} height={864} loading="eager" fetchPriority="high" decoding="async" className="h-[64vh] min-h-[440px] max-h-[760px] w-full object-cover object-center" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/55 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/5 to-background/15" />
         <div className="absolute inset-0 flex items-end">
-          <div className="mx-auto w-full max-w-[1600px] px-4 pb-10 sm:px-8 lg:pb-14">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary sm:text-xs">FEATURED ON LOVAN</p>
-            <h1 className="mt-3 max-w-2xl break-words text-3xl font-semibold leading-tight text-foreground sm:text-5xl lg:text-6xl">{hero.name}</h1>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {[hero.year, hero.runtime, hero.country, hero.language, hero.maturity].filter(Boolean).join(" · ")}
+          <div className="mx-auto w-full max-w-[1600px] px-5 pb-12 sm:px-10 lg:pb-16">
+            <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary sm:text-xs"><span className="size-1.5 rounded-full bg-primary" /> Featured on LOVAN</p>
+            <h1 className="mt-4 max-w-3xl break-words text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-6xl lg:text-7xl">{hero.name}</h1>
+            <p className="mt-3 text-xs font-medium tracking-wide text-foreground/70">
+              {[hero.year, hero.runtime, hero.country, hero.language, hero.maturity].filter(Boolean).join("  ·  ")}
             </p>
-            {hero.synopsis ? <p className="mt-3 line-clamp-3 max-w-xl text-sm text-muted-foreground">{hero.synopsis}</p> : null}
-            <div className="mt-6 flex flex-wrap gap-3">
+            {hero.synopsis ? <p className="mt-4 line-clamp-3 max-w-xl text-sm leading-6 text-foreground/70 sm:text-base">{hero.synopsis}</p> : null}
+            <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 to="/title/$titleId"
                 params={{ titleId: hero.id }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5 hover:opacity-90"
+                className="inline-flex min-h-12 items-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-black/20 transition-all hover:-translate-y-0.5 hover:brightness-105"
               >
                 <Play className="size-4" fill="currentColor" />
                 View title
@@ -111,7 +111,7 @@ function HomePage() {
                 type="button"
                 onClick={surpriseMe}
                 disabled={surprisePool.length === 0}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md border border-foreground/25 bg-background/55 px-5 py-2.5 text-sm font-medium text-foreground backdrop-blur-sm transition-colors hover:border-primary hover:bg-background/80 disabled:opacity-50"
+                className="inline-flex min-h-12 items-center gap-2 rounded-md border border-foreground/25 bg-background/50 px-6 py-3 text-sm font-medium text-foreground backdrop-blur-md transition-colors hover:border-primary hover:bg-background/80 disabled:opacity-50"
               >
                 <Dices className="size-4" />
                 Surprise me
