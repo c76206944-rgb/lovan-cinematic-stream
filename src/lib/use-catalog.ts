@@ -38,6 +38,10 @@ export const catalogQuery = queryOptions({
   queryFn: async () => {
     const cached = readCatalogCache();
     if (typeof navigator !== "undefined" && !navigator.onLine) return cached;
+    const connection = typeof navigator !== "undefined"
+      ? (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }).connection
+      : undefined;
+    if (cached.length > 0 && (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? ""))) return cached;
     try {
       const fresh = (await getCatalog()).map((t) => ({ ...t, image: t.image || fallbackImage(t.id) }));
       // The server function safely returns an empty array on transient server failures.
