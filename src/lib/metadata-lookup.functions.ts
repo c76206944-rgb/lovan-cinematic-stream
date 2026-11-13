@@ -73,68 +73,114 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
 
     const query = data.query.trim();
     const imdbId = imdbIdFromQuery(query);
-    const omdbUrl = new URL("https://www.omdbapi.com/");
-    omdbUrl.searchParams.set("apikey", omdbKey);
-    if (imdbId) omdbUrl.searchParams.set("i", imdbId);
-    else omdbUrl.searchParams.set("t", query);
-    const omdb = await readJson<OmdbTitle>(omdbUrl.toString(), "OMDb");
-    if (omdb.Response !== "True" || !omdb.Title) {
-      if (/limit|key|invalid/i.test(omdb.Error ?? "")) throw new Error(`OMDb: ${omdb.Error}`);
-      throw new Error("No matching movie or series was found. Try a more exact title or an IMDb ID/URL.");
-    }
-
-    const type = omdb.Type === "series" ? "tv" : "movie";
+    const omdbBase = "https://www.omdbapi.com/";
     const tmdbBase = "https://api.themoviedb.org/3";
-    let tmdbMatch: TmdbTitle | undefined;
-    if (imdbId || omdb.imdbID) {
-      const id = imdbId ?? omdb.imdbID!;
-      const found = await readJson<{ movie_results?: TmdbTitle[]; tv_results?: TmdbTitle[] }>(
-        `${tmdbBase}/find/${encodeURIComponent(id)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`,
+    const candidates: { imdbID?: string; Title?: string; Year?: string; Type?: string }[] = [];
+
+    if (imdbId) {
+      candidates.push({ imdbID: imdbId });
+    } else {
+      // OMDb's search endpoint returns multiple matches and is case-insensitive.
+      const omdbSearch = new URL(omdbBase);
+      omdbSearch.searchParams.set("apikey", omdbKey);
+      omdbSearch.searchParams.set("s", query);
+      const omdbResults = await readJson<{ Search?: typeof candidates; Response?: string; Error?: string }>(omdbSearch.toString(), "OMDb");
+      candidates.push(...(omdbResults.Search ?? []));
+
+      // TMDB's multi-search broadens results and often recovers titles when the input
+      // contains a minor spelling error or the title is indexed under another type.
+      const tmdbSearch = await readJson<{ results?: (TmdbTitle & { media_type?: string })[] }>(
+        `${tmdbBase}/search/multi?query=${encodeURIComponent(query)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
         "TMDB",
       );
-      tmdbMatch = (type === "tv" ? found.tv_results : found.movie_results)?.[0];
-    }
-    if (!tmdbMatch) {
-      const search = await readJson<{ results?: TmdbTitle[] }>(
-        `${tmdbBase}/search/${type}?query=${encodeURIComponent(omdb.Title)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
-        "TMDB",
-      );
-      const omdbYear = (omdb.Year ?? "").slice(0, 4);
-      tmdbMatch = search.results?.find((item) => {
-        const date = type === "tv" ? item.first_air_date : item.release_date;
-        return !omdbYear || !date || date.startsWith(omdbYear);
-      }) ?? search.results?.[0];
+      for (const item of (tmdbSearch.results ?? []).filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8)) {
+        const mediaType = item.media_type === "tv" ? "series" : "movie";
+        const existing = candidates.some((x) => (x.Title ?? "").toLocaleLowerCase() === (item.title ?? item.name ?? "").toLocaleLowerCase());
+        if (!existing) candidates.push({ Title: item.title ?? item.name, Year: (item.release_date ?? item.first_air_date ?? "").slice(0, 4), Type: mediaType });
+      }
     }
 
-    let posterUrl: string | null = tmdbMatch?.poster_path ? `${TMDB_IMAGE}/w780${tmdbMatch.poster_path}` : null;
-    let backdropUrl: string | null = tmdbMatch?.backdrop_path ? `${TMDB_IMAGE}/w1280${tmdbMatch.backdrop_path}` : null;
-    let genres = (omdb.Genre ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-    if (tmdbMatch) {
-      const detail = await readJson<{ genres?: { id: number; name: string }[]; poster_path?: string | null; backdrop_path?: string | null }>(
-        `${tmdbBase}/${type}/${tmdbMatch.id}?api_key=${encodeURIComponent(tmdbKey)}`,
-        "TMDB",
-      );
-      if (detail.poster_path) posterUrl = `${TMDB_IMAGE}/w780${detail.poster_path}`;
-      if (detail.backdrop_path) backdropUrl = `${TMDB_IMAGE}/w1280${detail.backdrop_path}`;
-      if (detail.genres?.length) genres = detail.genres.map((genre) => genre.name);
-    }
+    if (!candidates.length) throw new Error("No close matches found. Try another spelling, add the release year, or use an IMDb ID/URL.");
 
-    const runtimeMatch = (omdb.Runtime ?? "").match(/(\d+)\s*min/i);
-    return {
-      title: omdb.Title,
-      releaseYear: (omdb.Year ?? "").match(/\d{4}/)?.[0] ?? "",
-      runtimeMinutes: runtimeMatch ? Number(runtimeMatch[1]) : null,
-      synopsis: omdb.Plot && omdb.Plot !== "N/A" ? omdb.Plot : (tmdbMatch?.overview ?? ""),
-      genres,
-      director: omdb.Director === "N/A" ? "" : (omdb.Director ?? ""),
-      cast: omdb.Actors === "N/A" ? "" : (omdb.Actors ?? ""),
-      country: omdb.Country === "N/A" ? "" : (omdb.Country ?? ""),
-      language: omdb.Language === "N/A" ? "" : (omdb.Language ?? ""),
-      maturityRating: omdb.Rated === "N/A" ? "" : (omdb.Rated ?? ""),
-      imdbRating: omdb.imdbRating === "N/A" ? "" : (omdb.imdbRating ?? ""),
-      posterUrl,
-      backdropUrl,
-    };
+    const results = await Promise.all(candidates.slice(0, 10).map(async (candidate) => {
+      let omdb: OmdbTitle | null = null;
+      if (candidate.imdbID) {
+        const detailUrl = new URL(omdbBase);
+        detailUrl.searchParams.set("apikey", omdbKey);
+        detailUrl.searchParams.set("i", candidate.imdbID);
+        detailUrl.searchParams.set("plot", "full");
+        omdb = await readJson<OmdbTitle>(detailUrl.toString(), "OMDb").catch(() => null);
+      } else if (candidate.Title) {
+        const detailUrl = new URL(omdbBase);
+        detailUrl.searchParams.set("apikey", omdbKey);
+        detailUrl.searchParams.set("t", candidate.Title);
+        if (candidate.Year) detailUrl.searchParams.set("y", candidate.Year.slice(0, 4));
+        detailUrl.searchParams.set("plot", "full");
+        omdb = await readJson<OmdbTitle>(detailUrl.toString(), "OMDb").catch(() => null);
+      }
+      if (!omdb || omdb.Response !== "True" || !omdb.Title) return null;
+
+      const type = omdb.Type === "series" ? "tv" : "movie";
+      let tmdbMatch: TmdbTitle | undefined;
+      if (omdb.imdbID) {
+        const found = await readJson<{ movie_results?: TmdbTitle[]; tv_results?: TmdbTitle[] }>(
+          `${tmdbBase}/find/${encodeURIComponent(omdb.imdbID)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`,
+          "TMDB",
+        ).catch(() => ({}));
+        tmdbMatch = (type === "tv" ? found.tv_results : found.movie_results)?.[0];
+      }
+      if (!tmdbMatch) {
+        const search = await readJson<{ results?: TmdbTitle[] }>(
+          `${tmdbBase}/search/${type}?query=${encodeURIComponent(omdb.Title)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
+          "TMDB",
+        ).catch(() => ({}));
+        const omdbYear = (omdb.Year ?? "").slice(0, 4);
+        tmdbMatch = search.results?.find((item) => {
+          const date = type === "tv" ? item.first_air_date : item.release_date;
+          return !omdbYear || !date || date.startsWith(omdbYear);
+        }) ?? search.results?.[0];
+      }
+
+      let posterUrl: string | null = tmdbMatch?.poster_path ? `${TMDB_IMAGE}/w780${tmdbMatch.poster_path}` : null;
+      let backdropUrl: string | null = tmdbMatch?.backdrop_path ? `${TMDB_IMAGE}/w1280${tmdbMatch.backdrop_path}` : null;
+      let genres = (omdb.Genre ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+      if (tmdbMatch) {
+        const detail = await readJson<{ genres?: { id: number; name: string }[]; poster_path?: string | null; backdrop_path?: string | null }>(
+          `${tmdbBase}/${type}/${tmdbMatch.id}?api_key=${encodeURIComponent(tmdbKey)}`,
+          "TMDB",
+        ).catch(() => ({}));
+        if (detail.poster_path) posterUrl = `${TMDB_IMAGE}/w780${detail.poster_path}`;
+        if (detail.backdrop_path) backdropUrl = `${TMDB_IMAGE}/w1280${detail.backdrop_path}`;
+        if (detail.genres?.length) genres = detail.genres.map((genre) => genre.name);
+      }
+
+      const runtimeMatch = (omdb.Runtime ?? "").match(/(\\d+)\\s*min/i);
+      return {
+        title: omdb.Title,
+        releaseYear: (omdb.Year ?? "").match(/\\d{4}/)?.[0] ?? "",
+        runtimeMinutes: runtimeMatch ? Number(runtimeMatch[1]) : null,
+        synopsis: omdb.Plot && omdb.Plot !== "N/A" ? omdb.Plot : (tmdbMatch?.overview ?? ""),
+        genres,
+        director: omdb.Director === "N/A" ? "" : (omdb.Director ?? ""),
+        cast: omdb.Actors === "N/A" ? "" : (omdb.Actors ?? ""),
+        country: omdb.Country === "N/A" ? "" : (omdb.Country ?? ""),
+        language: omdb.Language === "N/A" ? "" : (omdb.Language ?? ""),
+        maturityRating: omdb.Rated === "N/A" ? "" : (omdb.Rated ?? ""),
+        imdbRating: omdb.imdbRating === "N/A" ? "" : (omdb.imdbRating ?? ""),
+        posterUrl,
+        backdropUrl,
+      };
+    }));
+
+    const unique = new Map<string, NonNullable<(typeof results)[number]>>();
+    for (const item of results) {
+      if (!item) continue;
+      const key = `${item.title.toLocaleLowerCase()}|${item.releaseYear}`;
+      if (!unique.has(key)) unique.set(key, item);
+    }
+    const matches = [...unique.values()].slice(0, 8);
+    if (!matches.length) throw new Error("No matching metadata could be retrieved. Try a different spelling or an IMDb ID/URL.");
+    return matches;
   });
 
 export const downloadMetadataPoster = createServerFn({ method: "POST" })
