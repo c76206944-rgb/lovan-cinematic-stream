@@ -142,39 +142,66 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         }) ?? search.results?.[0];
       }
 
-      // Prefer OMDb's IMDb-associated poster artwork because TMDB poster
-      // coverage is inconsistent for this catalogue; use TMDB as the fallback.
-      let posterUrl: string | null =
-        omdb.Poster && omdb.Poster !== "N/A" && omdb.Poster.startsWith("https://")
-          ? omdb.Poster
-          : tmdbMatch?.poster_path
-            ? TMDB_IMAGE + "/w780" + tmdbMatch.poster_path
-            : null;
+      let posterUrl: string | null = null;
       let backdropUrl: string | null = tmdbMatch?.backdrop_path ? TMDB_IMAGE + "/w1280" + tmdbMatch.backdrop_path : null;
       let trailerUrl: string | null = null;
       let genres = (omdb.Genre ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+      let tmdbDetail: {
+        genres?: { id: number; name: string }[];
+        poster_path?: string | null;
+        backdrop_path?: string | null;
+        videos?: { results?: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
+      } | null = null;
+
       if (tmdbMatch) {
-        const detail = await readJson<{
-          genres?: { id: number; name: string }[];
-          poster_path?: string | null;
-          backdrop_path?: string | null;
-          videos?: { results?: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
-        }>(
+        tmdbDetail = await readJson<NonNullable<typeof tmdbDetail>>(
           tmdbBase + "/" + type + "/" + tmdbMatch.id + "?append_to_response=videos&api_key=" + encodeURIComponent(tmdbKey),
           "TMDB",
-        ).catch(() => ({ genres: [], poster_path: null, backdrop_path: null, videos: { results: [] } }));
-        if (detail.poster_path) posterUrl = TMDB_IMAGE + "/w780" + detail.poster_path;
-        if (detail.backdrop_path) backdropUrl = TMDB_IMAGE + "/w1280" + detail.backdrop_path;
-        if (detail.genres?.length) genres = detail.genres.map((genre) => genre.name);
-        const videos = (detail.videos?.results ?? []).filter((video) =>
-          video.site === "YouTube" && video.type === "Trailer" && /^[A-Za-z0-9_-]{6,}$/.test(video.key),
-        );
-        const selectedTrailer = videos.find((video) => video.official && video.iso_639_1 === "en")
-          ?? videos.find((video) => video.official)
-          ?? videos.find((video) => video.iso_639_1 === "en")
-          ?? videos[0];
-        if (selectedTrailer) trailerUrl = "https://www.youtube.com/watch?v=" + selectedTrailer.key;
+        ).catch(() => null);
       }
+
+      // If the IMDb-linked TMDB record has no poster, search other same-title
+      // TMDB results and prefer a result with official poster artwork. Match the
+      // release year where possible to avoid borrowing art from a remake.
+      if (!tmdbDetail?.poster_path && !tmdbMatch?.poster_path) {
+        const alternative = await readJson<{ results?: TmdbTitle[] }>(
+          tmdbBase + "/search/" + type + "?query=" + encodeURIComponent(omdb.Title) + "&include_adult=false&api_key=" + encodeURIComponent(tmdbKey),
+          "TMDB",
+        ).catch(() => ({ results: [] }));
+        const omdbYear = (omdb.Year ?? "").slice(0, 4);
+        const posterMatches = (alternative.results ?? []).filter((item) => item.poster_path);
+        const bestAlternative = posterMatches.find((item) => {
+          const date = type === "tv" ? item.first_air_date : item.release_date;
+          return omdbYear && date?.startsWith(omdbYear);
+        }) ?? posterMatches[0];
+        if (bestAlternative) {
+          tmdbMatch = bestAlternative;
+          tmdbDetail = await readJson<NonNullable<typeof tmdbDetail>>(
+            tmdbBase + "/" + type + "/" + bestAlternative.id + "?append_to_response=videos&api_key=" + encodeURIComponent(tmdbKey),
+            "TMDB",
+          ).catch(() => null);
+        }
+      }
+
+      // Prefer TMDB's poster endpoint at a high-resolution size. OMDb's
+      // IMDb-associated poster is the fallback when TMDB has no usable artwork.
+      const tmdbPosterPath = tmdbDetail?.poster_path ?? tmdbMatch?.poster_path;
+      posterUrl = tmdbPosterPath
+        ? TMDB_IMAGE + "/w780" + tmdbPosterPath
+        : omdb.Poster && omdb.Poster !== "N/A" && /^https:\/\//i.test(omdb.Poster)
+          ? omdb.Poster
+          : null;
+
+      if (tmdbDetail?.backdrop_path) backdropUrl = TMDB_IMAGE + "/w1280" + tmdbDetail.backdrop_path;
+      if (tmdbDetail?.genres?.length) genres = tmdbDetail.genres.map((genre) => genre.name);
+      const videos = (tmdbDetail?.videos?.results ?? []).filter((video) =>
+        video.site === "YouTube" && video.type === "Trailer" && /^[A-Za-z0-9_-]{6,}$/.test(video.key),
+      );
+      const selectedTrailer = videos.find((video) => video.official && video.iso_639_1 === "en")
+        ?? videos.find((video) => video.official)
+        ?? videos.find((video) => video.iso_639_1 === "en")
+        ?? videos[0];
+      if (selectedTrailer) trailerUrl = "https://www.youtube.com/watch?v=" + selectedTrailer.key;
 
       const runtimeMatch = (omdb.Runtime ?? "").match(/(\\d+)\\s*min/i);
       return {
