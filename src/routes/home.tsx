@@ -1,6 +1,6 @@
 import { Fragment } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Play } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Dices, Play } from "lucide-react";
 import { buildRails, collapseSeries } from "@/data/titles";
 import { Rail } from "@/components/site/Rail";
 import { AdSlot } from "@/components/site/AdSlot";
@@ -41,15 +41,25 @@ export const Route = createFileRoute("/home")({
 
 function HomePage() {
   const { titles, loading } = useCatalog();
+  const navigate = useNavigate();
   const collections = useCollections().filter((c) => c.published);
   const progress = useProgress();
   const byId = (id: string) => titles.find((t) => t.id === id);
   const pickIds = (ids: string[]) => ids.map(byId).filter((t): t is Title => Boolean(t));
   const heroList = collections.find((c) => c.placement === "hero");
   const hero = (heroList ? pickIds(heroList.title_ids)[0] : undefined) ?? collapseSeries(titles)[0];
-  const continueItems = pickIds(
-    progress.filter((p) => p.duration_seconds > 0 && p.position_seconds > 30 && p.position_seconds < p.duration_seconds - 30).map((p) => p.title_id),
-  );
+  const unfinishedProgress = progress.filter((p) => p.duration_seconds > 0 && p.position_seconds > 30 && p.position_seconds < p.duration_seconds - 30);
+  const continueItems = pickIds(unfinishedProgress.map((p) => p.title_id));
+  const continuePercent = Object.fromEntries(unfinishedProgress.map((p) => [
+    p.title_id,
+    Math.min(100, Math.round((p.position_seconds / p.duration_seconds) * 100)),
+  ]));
+  const surpriseMe = () => {
+    const available = collapseSeries(titles);
+    if (!available.length) return;
+    const pick = available[Math.floor(Math.random() * available.length)];
+    if (pick) void navigate({ to: "/title/$titleId", params: { titleId: pick.id } });
+  };
   const stats = useRatingStats();
   const topRated = collapseSeries(titles)
     .filter((t) => (stats.get(t.id)?.votes ?? 0) > 0)
@@ -76,13 +86,14 @@ function HomePage() {
 
   return (
     <div className="pb-16">
-      <section className="relative">
-        <img src={hero.image} alt="" width={1536} height={864} className="h-[52vh] min-h-[320px] w-full object-cover object-top" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
+      <section className="relative isolate overflow-hidden">
+        <img src={hero.image} alt="" width={1536} height={864} className="h-[58vh] min-h-[380px] max-h-[720px] w-full object-cover object-center" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/45 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/10" />
         <div className="absolute inset-0 flex items-end">
-          <div className="mx-auto w-full max-w-[1600px] px-4 pb-10 sm:px-6">
-            <p className="text-xs uppercase tracking-[0.3em] text-primary">Free Streaming on LOVAN · Low Data & Offline Playback</p>
-            <h1 className="mt-3 max-w-2xl break-words text-3xl font-semibold text-foreground sm:text-5xl">{hero.name}</h1>
+          <div className="mx-auto w-full max-w-[1600px] px-4 pb-10 sm:px-8 lg:pb-14">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary sm:text-xs">LOVAN original selection</p>
+            <h1 className="mt-3 max-w-2xl break-words text-3xl font-semibold leading-tight text-foreground sm:text-5xl lg:text-6xl">{hero.name}</h1>
             <p className="mt-2 text-xs text-muted-foreground">
               {[hero.year, hero.runtime, hero.country, hero.language, hero.maturity].filter(Boolean).join(" · ")}
             </p>
@@ -91,11 +102,20 @@ function HomePage() {
               <Link
                 to="/title/$titleId"
                 params={{ titleId: hero.id }}
-                className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5 hover:opacity-90"
               >
-                <Play className="size-4" strokeWidth={1.5} />
-                Play
+                <Play className="size-4" fill="currentColor" />
+                View title
               </Link>
+              <button
+                type="button"
+                onClick={surpriseMe}
+                disabled={titles.length === 0}
+                className="inline-flex min-h-11 items-center gap-2 rounded-md border border-foreground/25 bg-background/55 px-5 py-2.5 text-sm font-medium text-foreground backdrop-blur-sm transition-colors hover:border-primary hover:bg-background/80 disabled:opacity-50"
+              >
+                <Dices className="size-4" />
+                Surprise me
+              </button>
             </div>
           </div>
         </div>
@@ -104,7 +124,7 @@ function HomePage() {
       <div className="mx-auto max-w-[1600px]">
         {rails.map((rail, i) => (
           <Fragment key={rail.id}>
-            <Rail rail={rail} />
+            <Rail rail={rail} progress={rail.id === "continue" ? continuePercent : undefined} />
             {i === 1 ? <AdSlot placement="banner" /> : null}
             {i === 0 ? <ComingSoon /> : null}
           </Fragment>
