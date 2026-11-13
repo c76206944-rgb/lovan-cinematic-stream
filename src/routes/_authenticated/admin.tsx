@@ -407,8 +407,9 @@ function AdminPage() {
           ad_placements: adPlacements as ("pre_roll" | "mid_roll" | "post_roll" | "banner" | "sponsored_card")[],
           ad_cues: adCues.trim(),
           ad_notes: adNotes.trim(),
-          video_path: videoPath,
-          poster_url: posterPath,
+          // Omit unchanged paths so attaching metadata or a new poster does not erase existing media.
+          video_path: videoPath ?? undefined,
+          poster_url: posterPath ?? undefined,
           offline_allowed: videoPath ? true : offlineAllowed,
           tmdb_id: tmdbId,
           imdb_id: imdbId,
