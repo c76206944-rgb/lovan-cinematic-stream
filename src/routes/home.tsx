@@ -54,10 +54,10 @@ function HomePage() {
     p.title_id,
     Math.min(100, Math.round((p.position_seconds / p.duration_seconds) * 100)),
   ]));
+  const surprisePool = collapseSeries(titles).filter((title) => title.hasVideo);
   const surpriseMe = () => {
-    const available = collapseSeries(titles);
-    if (!available.length) return;
-    const pick = available[Math.floor(Math.random() * available.length)];
+    if (!surprisePool.length) return;
+    const pick = surprisePool[Math.floor(Math.random() * surprisePool.length)];
     if (pick) void navigate({ to: "/title/$titleId", params: { titleId: pick.id } });
   };
   const stats = useRatingStats();
@@ -92,7 +92,7 @@ function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/10" />
         <div className="absolute inset-0 flex items-end">
           <div className="mx-auto w-full max-w-[1600px] px-4 pb-10 sm:px-8 lg:pb-14">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary sm:text-xs">LOVAN original selection</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary sm:text-xs">FEATURED ON LOVAN</p>
             <h1 className="mt-3 max-w-2xl break-words text-3xl font-semibold leading-tight text-foreground sm:text-5xl lg:text-6xl">{hero.name}</h1>
             <p className="mt-2 text-xs text-muted-foreground">
               {[hero.year, hero.runtime, hero.country, hero.language, hero.maturity].filter(Boolean).join(" · ")}
@@ -110,7 +110,7 @@ function HomePage() {
               <button
                 type="button"
                 onClick={surpriseMe}
-                disabled={titles.length === 0}
+                disabled={surprisePool.length === 0}
                 className="inline-flex min-h-11 items-center gap-2 rounded-md border border-foreground/25 bg-background/55 px-5 py-2.5 text-sm font-medium text-foreground backdrop-blur-sm transition-colors hover:border-primary hover:bg-background/80 disabled:opacity-50"
               >
                 <Dices className="size-4" />
