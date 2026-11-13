@@ -66,6 +66,9 @@ const TitleInput = z
       } catch { return false; }
     }, "Use a valid YouTube trailer URL."),
     offline_allowed: z.boolean().optional(),
+    tmdb_id: z.number().int().positive().nullable().optional(),
+    imdb_id: z.string().regex(/^tt\d{7,10}$/i).nullable().optional(),
+    stream_status: z.enum(["self_hosted", "stream_only", "coming_soon"]).default("self_hosted"),
     upload_key: z.string().uuid().optional(),
     // Copy this poster to other episodes of the same series that have no poster yet.
     apply_series_poster: z.boolean().optional(),
@@ -155,7 +158,8 @@ export const saveTitle = createServerFn({ method: "POST" })
     if (!data.country) warnings.push("No country");
     if (!data.language) warnings.push("No language");
     if (!data.poster_url) warnings.push("No poster");
-    if (data.published && !data.video_path) { data.published = false; warnings.push("Saved as draft: no video"); }
+    if (data.published && !data.video_path && data.stream_status === "self_hosted") { data.published = false; warnings.push("Saved as draft: upload a video or choose Stream Backup / Coming Soon."); }
+    if (data.stream_status === "self_hosted" && !data.video_path && data.published) throw new Error("Self-hosted titles need an uploaded video.");
     // A video the uploader measured must be stored in full. This check is strict.
     if (data.video_path && data.expected_bytes) {
       const stored = await objectInfo(context, data.video_path).catch(() => null);
@@ -364,7 +368,7 @@ export const bulkUpdateTitles = createServerFn({ method: "POST" })
     await assertStaff(context);
     const { add_genres, ...rest } = data.fields;
     const { data: rows, error: readErr } = await context.supabase
-      .from("catalog_titles").select("id, kind, video_path, genres").in("id", data.ids);
+      .from("catalog_titles").select("id, kind, video_path, stream_status, genres").in("id", data.ids);
     if (readErr) throw new Error(readErr.message);
     let updated = 0;
     let noVideo = 0;
@@ -372,7 +376,7 @@ export const bulkUpdateTitles = createServerFn({ method: "POST" })
       const patch: Record<string, unknown> = { ...rest, updated_at: new Date().toISOString() };
       if (row.kind !== "series") { delete patch["series_name"]; delete patch["season"]; }
       if (add_genres?.length) patch["genres"] = Array.from(new Set([...(row.genres ?? []), ...add_genres])).slice(0, 3);
-      if (rest.published && !row.video_path) { delete patch["published"]; noVideo++; }
+      if (rest.published && !row.video_path && row.stream_status === "self_hosted") { delete patch["published"]; noVideo++; }
       if (rest.published) patch["archived"] = false;
       if (rest.archived) patch["published"] = false;
       const { error } = await context.supabase.from("catalog_titles").update(patch as never).eq("id", row.id);
