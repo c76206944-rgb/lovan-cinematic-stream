@@ -298,7 +298,7 @@ export const backfillPublishedTrailers = createServerFn({ method: "POST" })
       if (cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
 
       const search = await readJson<{ results?: TmdbTitle[] }>(
-        \`\${tmdbBase}/search/\${kind}?query=\${encodeURIComponent(cleanName)}&include_adult=false&api_key=\${encodeURIComponent(tmdbKey)}\`, "TMDB",
+        tmdbBase + "/search/" + kind + "?query=" + encodeURIComponent(cleanName) + "&include_adult=false&api_key=" + encodeURIComponent(tmdbKey), "TMDB",
       );
       const normalized = cleanName.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const candidates = (search.results ?? []).filter((item) => {
@@ -313,7 +313,7 @@ export const backfillPublishedTrailers = createServerFn({ method: "POST" })
 
       const detail = await readJson<{
         videos?: { results?: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
-      }>(\`\${tmdbBase}/\${kind}/\${matching.id}?append_to_response=videos&api_key=\${encodeURIComponent(tmdbKey)}\`, "TMDB");
+      }>(tmdbBase + "/" + kind + "/" + matching.id + "?append_to_response=videos&api_key=" + encodeURIComponent(tmdbKey), "TMDB");
       const videos = (detail.videos?.results ?? []).filter((video) =>
         video.site === "YouTube" && video.type === "Trailer" && /^[A-Za-z0-9_-]{6,}$/.test(video.key));
       const selected = videos.find((video) => video.official && video.iso_639_1 === "en")
