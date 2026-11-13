@@ -80,7 +80,16 @@ function DownloadButton({ title }: { title: ViewTitle }) {
   const cls =
     "inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface disabled:opacity-50";
 
-  if (title.streamStatus === "stream_only" || title.streamStatus === "coming_soon") {\n    return (\n      <Button variant="outline" type="button" disabled className={cls} title="Offline downloads are not available yet">\n        <Download className="size-4" strokeWidth={1.5} />\n        Downloads coming soon\n      </Button>\n    );\n  }\n\n  if (!title.canDownload) {
+  if (title.streamStatus === "stream_only" || title.streamStatus === "coming_soon") {
+    return (
+      <Button variant="outline" type="button" disabled className={cls} title="Offline downloads are not available yet">
+        <Download className="size-4" strokeWidth={1.5} />
+        Downloads coming soon
+      </Button>
+    );
+  }
+
+  if (!title.canDownload) {
     return (
       <Button variant="outline" type="button" disabled className={cls} title="This video has not been uploaded yet">
         <Download className="size-4" strokeWidth={1.5} />
@@ -230,7 +239,8 @@ function TitleDetails() {
       <div className={`mx-auto ${videoUrl ? "mt-8" : "-mt-28"} max-w-[1600px] px-4 sm:px-6`}>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div>
-            {title.streamStatus === "coming_soon" ? <span className="inline-flex rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">Arriving Soon on LOVAN</span> : null}\n            <h1 className="mt-3 break-words text-3xl font-semibold text-foreground sm:text-5xl">{title.name}</h1>
+            {title.streamStatus === "coming_soon" ? <span className="inline-flex rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">Arriving Soon on LOVAN</span> : null}
+            <h1 className="mt-3 break-words text-3xl font-semibold text-foreground sm:text-5xl">{title.name}</h1>
             {title.kind === "series" ? (
               <p className="mt-2 text-sm text-foreground">Season {title.season ?? 1}, Episode {title.episode ?? 1}{title.episodeTitle && title.episodeTitle !== title.name ? `: ${title.episodeTitle}` : ""}</p>
             ) : null}
@@ -307,7 +317,8 @@ function TitleDetails() {
               </section>
             ) : null}
 
-            {title.streamStatus === "stream_only" ? <p className="mt-3 rounded-md border border-border bg-surface p-3 text-sm text-muted-foreground">A licensed streaming provider has not been connected for this title yet. You can still add it to My List.</p> : null}\n            {playMsg ? <p className="mt-2 text-xs text-destructive">{playMsg}</p> : null}
+            {title.streamStatus === "stream_only" ? <p className="mt-3 rounded-md border border-border bg-surface p-3 text-sm text-muted-foreground">A licensed streaming provider has not been connected for this title yet. You can still add it to My List.</p> : null}
+            {playMsg ? <p className="mt-2 text-xs text-destructive">{playMsg}</p> : null}
             <div className="mt-8 flex flex-wrap gap-2">
               {title.genres.map((genre) => (
                 <span key={genre} className="rounded-sm border border-border px-2.5 py-1 text-xs text-muted-foreground">
