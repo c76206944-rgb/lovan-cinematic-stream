@@ -1,3 +1,4 @@
+import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
