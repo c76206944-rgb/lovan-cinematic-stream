@@ -19,6 +19,7 @@ type OmdbTitle = {
   Rated?: string;
   imdbRating?: string;
   imdbID?: string;
+  Poster?: string;
   Type?: string;
 };
 
@@ -141,7 +142,13 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         }) ?? search.results?.[0];
       }
 
-      let posterUrl: string | null = tmdbMatch?.poster_path ? TMDB_IMAGE + "/w780" + tmdbMatch.poster_path : null;
+      // Prefer TMDB artwork, then fall back to the poster URL supplied by OMDb
+      // (IMDb-linked catalogue artwork hosted by Amazon) when TMDB has none.
+      let posterUrl: string | null = tmdbMatch?.poster_path
+        ? TMDB_IMAGE + "/w780" + tmdbMatch.poster_path
+        : omdb.Poster && omdb.Poster !== "N/A" && omdb.Poster.startsWith("https://")
+          ? omdb.Poster
+          : null;
       let backdropUrl: string | null = tmdbMatch?.backdrop_path ? TMDB_IMAGE + "/w1280" + tmdbMatch.backdrop_path : null;
       let trailerUrl: string | null = null;
       let genres = (omdb.Genre ?? "").split(",").map((value) => value.trim()).filter(Boolean);
