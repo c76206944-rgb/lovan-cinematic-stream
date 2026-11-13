@@ -409,7 +409,7 @@ function AdminPage() {
           ad_notes: adNotes.trim(),
           video_path: videoPath,
           poster_url: posterPath,
-          offline_allowed: offlineAllowed,
+          offline_allowed: videoPath ? true : offlineAllowed,
           tmdb_id: tmdbId,
           imdb_id: imdbId,
           stream_status: videoPath ? "self_hosted" : streamStatus,
@@ -514,8 +514,8 @@ function AdminPage() {
                   </div>
                 </Field>
                 <div className="mt-2">
-                  <input className={inputClass} value={metadataQuery} onChange={(event) => setMetadataQuery(event.target.value)} placeholder="Optional: IMDb ID or full IMDb URL" aria-label="IMDb ID or URL for metadata lookup" />
-                  <p className="mt-1 text-xs text-muted-foreground">Search by title, IMDb ID (tt…), or IMDb URL.</p>
+                  <input className={inputClass} value={metadataQuery} onChange={(event) => setMetadataQuery(event.target.value)} placeholder="Optional: IMDb ID, TMDb ID, or IMDb URL" aria-label="IMDb ID or URL for metadata lookup" />
+                  <p className="mt-1 text-xs text-muted-foreground">Search by title, IMDb ID (tt…), TMDb numeric ID, or IMDb URL.</p>
                 </div>
               </div>
               <Field label="Release year">
