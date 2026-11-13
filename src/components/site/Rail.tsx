@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Rail as RailType } from "@/data/titles";
 import { TitleCard } from "./TitleCard";
 
-export function Rail({ rail }: { rail: RailType }) {
+export function Rail({ rail, progress }: { rail: RailType; progress?: Record<string, number> }) {
   const ref = useRef<HTMLDivElement>(null);
 
   const scrollBy = (direction: 1 | -1) => {
@@ -45,7 +45,8 @@ export function Rail({ rail }: { rail: RailType }) {
           <TitleCard
             key={`${rail.id}-${item.id}`}
             title={item}
-            className="w-[150px] shrink-0 snap-start sm:w-[190px]"
+            progress={progress?.[item.id]}
+            className="w-[138px] shrink-0 snap-start sm:w-[180px] lg:w-[190px]"
           />
         ))}
       </div>
