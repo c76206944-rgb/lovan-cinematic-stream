@@ -7,19 +7,19 @@ import still01 from "@/assets/still-01.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "LOVAN | Free Movie & Series Streaming — Low Data & Offline Downloads" },
+      { title: "LOVAN | Watch Films and Series" },
       {
         name: "description",
-        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+        content: "Browse films and series on LOVAN. Watch on your phone, tablet or computer, and save supported titles for offline viewing.",
       },
-      { property: "og:title", content: "LOVAN | Free Movie & Series Streaming — Low Data & Offline Downloads" },
+      { property: "og:title", content: "LOVAN | Watch Films and Series" },
       {
         property: "og:description",
-        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+        content: "Browse films and series on LOVAN. Watch on your phone, tablet or computer, and save supported titles for offline viewing.",
       },
       {
         name: "twitter:description",
-        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+        content: "Browse films and series on LOVAN. Watch on your phone, tablet or computer, and save supported titles for offline viewing.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://lovan.site/" },
