@@ -88,11 +88,6 @@ function CatalogPage() {
   const [metadataBusy, setMetadataBusy] = useState(false);
   const [metadataMatches, setMetadataMatches] = useState<MetadataMatch[]>([]);
   const [metadataSelected, setMetadataSelected] = useState<MetadataMatch | null>(null);
-  useEffect(() => {
-    setMetadataQuery("");
-    setMetadataMatches([]);
-    setMetadataSelected(null);
-  }, [editing?.id]);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
@@ -109,6 +104,11 @@ function CatalogPage() {
   const [seriesRows, setSeriesRows] = useState<Row[]>([]);
   useEffect(() => { const timer = setTimeout(() => { setSearchQuery(query.trim()); setPage(0); }, 350); return () => clearTimeout(timer); }, [query]);
   const [editing, setEditing] = useState<Row | null>(null);
+  useEffect(() => {
+    setMetadataQuery("");
+    setMetadataMatches([]);
+    setMetadataSelected(null);
+  }, [editing?.id]);
   const [busy, setBusy] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setSelected((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
