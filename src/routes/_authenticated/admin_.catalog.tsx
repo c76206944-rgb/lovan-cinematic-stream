@@ -107,6 +107,7 @@ function CatalogPage() {
   const [metadataApplying, setMetadataApplying] = useState(false);
   const [metadataMatches, setMetadataMatches] = useState<MetadataMatch[]>([]);
   const [metadataSelected, setMetadataSelected] = useState<MetadataMatch | null>(null);
+  const [metadataPosterUrlImported, setMetadataPosterUrlImported] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
@@ -127,6 +128,7 @@ function CatalogPage() {
     setMetadataQuery("");
     setMetadataMatches([]);
     setMetadataSelected(null);
+    setMetadataPosterUrlImported(null);
   }, [editing?.id]);
   const [busy, setBusy] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -303,6 +305,7 @@ function CatalogPage() {
     setMetadataBusy(true);
     setMetadataMatches([]);
     setMetadataSelected(null);
+    setMetadataPosterUrlImported(null);
     setAiNote(null);
     try {
       const matches = await lookupMetadata({ data: { query } });
@@ -312,6 +315,27 @@ function CatalogPage() {
       setAiNote(cause instanceof Error ? cause.message : "Metadata lookup failed. Check the title and try again.");
     } finally {
       setMetadataBusy(false);
+    }
+  };
+
+  const selectMetadataMatch = async (item: MetadataMatch) => {
+    setMetadataSelected(item);
+    setMetadataPosterUrlImported(null);
+    if (!item.posterUrl) {
+      setAiNote("This TMDB match has no poster. Try another match.");
+      return;
+    }
+    setMetadataApplying(true);
+    setAiNote("Poster found. Automatically importing it into LOVAN storage…");
+    try {
+      const imported = await importPoster({ data: { url: item.posterUrl } });
+      patch({ poster_url: imported.path });
+      setMetadataPosterUrlImported(item.posterUrl);
+      setAiNote("Poster imported automatically. It will appear in the Poster preview; apply the title details and save.");
+    } catch (cause) {
+      setAiNote(cause instanceof Error ? `Automatic poster import failed: ${cause.message}` : "Automatic poster import failed. Use Fetch poster to retry.");
+    } finally {
+      setMetadataApplying(false);
     }
   };
 
@@ -350,7 +374,10 @@ function CatalogPage() {
       trailer_url: item.trailerUrl || editing.trailer_url || null,
     };
     let posterMessage = "No TMDB poster was available; the existing poster was kept.";
-    if (item.posterUrl) {
+    if (item.posterUrl && metadataPosterUrlImported === item.posterUrl && editing.poster_url) {
+      fields.poster_url = editing.poster_url;
+      posterMessage = "TMDB poster was already imported automatically.";
+    } else if (item.posterUrl) {
       try {
         const imported = await importPoster({ data: { url: item.posterUrl } });
         fields.poster_url = imported.path;
@@ -625,7 +652,7 @@ function CatalogPage() {
                 {metadataMatches.length ? (
                   <div className="mt-3 grid gap-2">
                     {metadataMatches.map((item, index) => (
-                      <button key={`${item.title}-${item.releaseYear}-${index}`} type="button" onClick={() => setMetadataSelected(item)} className={`rounded-md border p-3 text-left transition-colors ${metadataSelected === item ? "border-primary bg-primary/5" : "border-border hover:border-primary/60"}`}>
+                      <button key={`${item.title}-${item.releaseYear}-${index}`} type="button" onClick={() => void selectMetadataMatch(item)} className={`rounded-md border p-3 text-left transition-colors ${metadataSelected === item ? "border-primary bg-primary/5" : "border-border hover:border-primary/60"}`}>
                         <span className="block text-sm font-medium text-foreground">{item.title} {item.releaseYear ? `(${item.releaseYear})` : ""}</span>
                         <span className="mt-1 block text-xs text-muted-foreground">{item.genres.slice(0, 3).join(" · ") || "Genres unavailable"}{item.runtimeMinutes ? ` · ${item.runtimeMinutes} min` : ""}{item.imdbRating ? ` · IMDb ${item.imdbRating}` : ""}</span>
                         <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{item.synopsis || "No synopsis available."}</span>
