@@ -87,7 +87,7 @@ function HomePage() {
   return (
     <div className="pb-16">
       <section className="relative isolate overflow-hidden">
-        <img src={hero.image} alt="" width={1536} height={864} className="h-[58vh] min-h-[380px] max-h-[720px] w-full object-cover object-center" />
+        <img src={hero.image} alt="" width={1536} height={864} loading="eager" fetchPriority="high" decoding="async" className="h-[58vh] min-h-[380px] max-h-[720px] w-full object-cover object-center" />
         <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/45 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/10" />
         <div className="absolute inset-0 flex items-end">
