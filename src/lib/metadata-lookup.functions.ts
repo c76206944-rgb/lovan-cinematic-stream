@@ -126,14 +126,14 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         const found = await readJson<{ movie_results?: TmdbTitle[]; tv_results?: TmdbTitle[] }>(
           `${tmdbBase}/find/${encodeURIComponent(omdb.imdbID)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`,
           "TMDB",
-        ).catch(() => ({}));
+        ).catch(() => ({ movie_results: [], tv_results: [] }));
         tmdbMatch = (type === "tv" ? found.tv_results : found.movie_results)?.[0];
       }
       if (!tmdbMatch) {
         const search = await readJson<{ results?: TmdbTitle[] }>(
           `${tmdbBase}/search/${type}?query=${encodeURIComponent(omdb.Title)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
           "TMDB",
-        ).catch(() => ({}));
+        ).catch(() => ({ results: [] }));
         const omdbYear = (omdb.Year ?? "").slice(0, 4);
         tmdbMatch = search.results?.find((item) => {
           const date = type === "tv" ? item.first_air_date : item.release_date;
@@ -148,7 +148,7 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         const detail = await readJson<{ genres?: { id: number; name: string }[]; poster_path?: string | null; backdrop_path?: string | null }>(
           `${tmdbBase}/${type}/${tmdbMatch.id}?api_key=${encodeURIComponent(tmdbKey)}`,
           "TMDB",
-        ).catch(() => ({}));
+        ).catch(() => ({ genres: [], poster_path: null, backdrop_path: null }));
         if (detail.poster_path) posterUrl = `${TMDB_IMAGE}/w780${detail.poster_path}`;
         if (detail.backdrop_path) backdropUrl = `${TMDB_IMAGE}/w1280${detail.backdrop_path}`;
         if (detail.genres?.length) genres = detail.genres.map((genre) => genre.name);
