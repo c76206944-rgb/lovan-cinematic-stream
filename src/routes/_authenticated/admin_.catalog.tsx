@@ -340,9 +340,17 @@ function CatalogPage() {
   };
 
   const fetchSelectedPoster = async () => {
-    if (!metadataSelected?.posterUrl || metadataApplying) return;
+    if (metadataApplying) return;
+    if (!metadataSelected) {
+      setAiNote("Select a metadata match first, then fetch its poster.");
+      return;
+    }
+    if (!metadataSelected.posterUrl) {
+      setAiNote("No poster image link was found for this match. Search again with the exact title and release year, or choose another match.");
+      return;
+    }
     setMetadataApplying(true);
-    setAiNote("Downloading the selected TMDB poster into LOVAN storage…");
+    setAiNote("Downloading the selected poster into LOVAN storage. Please wait…");
     try {
       const imported = await importPoster({ data: { url: metadataSelected.posterUrl } });
       patch({ poster_url: imported.path });
@@ -665,7 +673,7 @@ function CatalogPage() {
                     <p className="text-xs font-medium text-foreground">Selected: {metadataSelected.title} {metadataSelected.releaseYear ? `(${metadataSelected.releaseYear})` : ""}</p>
                     <p className="mt-1 text-xs text-muted-foreground">This fills the editable metadata fields only. Your existing video, poster, publish status and catalogue record remain untouched until you save.</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" disabled={metadataApplying || !metadataSelected.posterUrl} onClick={() => void fetchSelectedPoster()} className="rounded-md border border-primary px-3 py-2 text-xs font-medium text-primary disabled:opacity-50">{metadataApplying ? "Importing…" : "Fetch poster"}</button>
+                      <button type="button" disabled={metadataApplying} onClick={() => void fetchSelectedPoster()} className="rounded-md border border-primary px-3 py-2 text-xs font-medium text-primary disabled:opacity-50">{metadataApplying ? "Importing…" : "Fetch poster"}</button>
                       <button type="button" disabled={metadataApplying} onClick={() => void applyMetadataToEdit()} className="rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50">{metadataApplying ? "Applying…" : "Apply details to form"}</button>
                     </div>
                     {!metadataSelected.posterUrl ? <p className="mt-2 text-xs text-muted-foreground">TMDB did not provide a poster for this match.</p> : null}
