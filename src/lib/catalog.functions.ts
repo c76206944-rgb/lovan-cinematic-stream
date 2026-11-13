@@ -220,7 +220,12 @@ export const saveTitle = createServerFn({ method: "POST" })
     }
 
     if (id) {
-      const { data: before } = await context.supabase.from("catalog_titles").select("video_path, poster_url").eq("id", id).single();
+      const { data: before } = await context.supabase.from("catalog_titles").select("video_path, poster_url, published, premium, ad_enabled, ad_placements, ad_cues, ad_notes, offline_allowed").eq("id", id).single();
+      if (before) {
+        for (const key of ["published", "premium", "ad_enabled", "ad_placements", "ad_cues", "ad_notes", "offline_allowed"]) {
+          if (before[key] !== undefined) row[key] = before[key];
+        }
+      }
       const { error } = await context.supabase.from("catalog_titles").update(row as never).eq("id", id);
       if (error) throw new Error(error.message);
       if (before) {
