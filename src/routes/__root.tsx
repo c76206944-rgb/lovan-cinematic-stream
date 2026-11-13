@@ -112,7 +112,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "LOVAN is a streaming service for films, series, documentaries and short films.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://lovan.site/og-lovan.jpg?v=2" },
+      { property: "og:image:alt", content: "LOVAN" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://lovan.site/og-lovan.jpg?v=2" },
       { name: "twitter:title", content: "LOVAN" },
       {
         name: "twitter:description",
