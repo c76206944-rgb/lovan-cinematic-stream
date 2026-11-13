@@ -63,6 +63,21 @@ type Row = {
 };
 
 type Filter = "all" | "published" | "draft" | "archived";
+type MetadataMatch = {
+  title: string;
+  releaseYear: string;
+  runtimeMinutes: number | null;
+  synopsis: string;
+  genres: string[];
+  director: string;
+  cast: string;
+  country: string;
+  language: string;
+  maturityRating: string;
+  imdbRating: string;
+  posterUrl: string | null;
+  backdropUrl: string | null;
+};
 
 const inputClass =
   "mt-1.5 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
@@ -83,7 +98,6 @@ function CatalogPage() {
   const remove = useServerFn(deleteTitle);
   const enrich = useServerFn(describeTitle);
   const lookupMetadata = useServerFn(lookupTitleMetadata);
-  type MetadataMatch = Awaited<ReturnType<typeof lookupTitleMetadata>>[number];
   const [metadataQuery, setMetadataQuery] = useState("");
   const [metadataBusy, setMetadataBusy] = useState(false);
   const [metadataMatches, setMetadataMatches] = useState<MetadataMatch[]>([]);
