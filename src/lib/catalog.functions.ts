@@ -68,7 +68,8 @@ const TitleInput = z
     offline_allowed: z.boolean().optional(),
     tmdb_id: z.number().int().positive().nullable().optional(),
     imdb_id: z.string().regex(/^tt\d{7,10}$/i).nullable().optional(),
-    stream_status: z.enum(["self_hosted", "stream_only", "coming_soon"]).default("self_hosted"),
+    // Optional so metadata-only updates can leave an existing title status unchanged.
+    stream_status: z.enum(["self_hosted", "stream_only", "coming_soon"]).optional(),
     upload_key: z.string().uuid().optional(),
     // Copy this poster to other episodes of the same series that have no poster yet.
     apply_series_poster: z.boolean().optional(),
@@ -166,8 +167,9 @@ export const saveTitle = createServerFn({ method: "POST" })
     if (!data.country) warnings.push("No country");
     if (!data.language) warnings.push("No language");
     if (!data.poster_url) warnings.push("No poster");
-    if (data.published && !data.video_path && data.stream_status === "self_hosted") { data.published = false; warnings.push("Saved as draft: upload a video or choose Stream Backup / Coming Soon."); }
-    if (data.stream_status === "self_hosted" && !data.video_path && data.published) throw new Error("Self-hosted titles need an uploaded video.");
+    const streamStatus = data.stream_status ?? "self_hosted";
+    if (data.published && !data.video_path && streamStatus === "self_hosted") { data.published = false; warnings.push("Saved as draft: upload a video or choose Stream Backup / Coming Soon."); }
+    if (streamStatus === "self_hosted" && !data.video_path && data.published) throw new Error("Self-hosted titles need an uploaded video.");
     // A video the uploader measured must be stored in full. This check is strict.
     if (data.video_path && data.expected_bytes) {
       const stored = await objectInfo(context, data.video_path).catch(() => null);
