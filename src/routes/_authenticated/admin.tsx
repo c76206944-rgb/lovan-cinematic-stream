@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { describeTitle, type Suggestion, type FieldKey } from "@/lib/metadata.functions";
+import { lookupTitleMetadata, downloadMetadataPoster } from "@/lib/metadata-lookup.functions";
 import { saveTitle } from "@/lib/catalog.functions";
 import { AdminTabs } from "@/components/site/AdminTabs";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,8 @@ function Field(props: { label: string; children: React.ReactNode }) {
 
 function AdminPage() {
   const enrich = useServerFn(describeTitle);
+  const lookupMetadata = useServerFn(lookupTitleMetadata);
+  const fetchMetadataPoster = useServerFn(downloadMetadataPoster);
   const persist = useServerFn(saveTitle);
 
   const [checking, setChecking] = useState(true);
@@ -94,6 +97,13 @@ function AdminPage() {
   const [runtime, setRuntime] = useState("");
   const [maturity, setMaturity] = useState("");
   const [year, setYear] = useState("");
+  const [metadataQuery, setMetadataQuery] = useState("");
+  const [metadataBusy, setMetadataBusy] = useState(false);
+  const [metadataResult, setMetadataResult] = useState<{
+    title: string; releaseYear: string; runtimeMinutes: number | null; synopsis: string;
+    genres: string[]; director: string; cast: string; country: string; maturityRating: string;
+    imdbRating: string; posterUrl: string | null; backdropUrl: string | null;
+  } | null>(null);
   const [premium, setPremium] = useState(false);
   const [published, setPublished] = useState(false);
   const [offlineAllowed, setOfflineAllowed] = useState(false);
@@ -183,6 +193,57 @@ function AdminPage() {
     setAdPlacements((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
+  };
+
+  const runMetadataLookup = async () => {
+    const query = (metadataQuery.trim() || name.trim()).trim();
+    if (!query) {
+      setError("Enter a title, IMDb ID, or IMDb URL to search.");
+      return;
+    }
+    setError(null);
+    setStatus(null);
+    setMetadataBusy(true);
+    setMetadataResult(null);
+    try {
+      const result = await lookupMetadata({ data: { query } });
+      setMetadataResult(result);
+      setStatus("Metadata found. Review it, then apply it to the editable form.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Metadata lookup failed. Try again.");
+    } finally {
+      setMetadataBusy(false);
+    }
+  };
+
+  const applyMetadata = async () => {
+    if (!metadataResult) return;
+    const item = metadataResult;
+    setName(item.title);
+    if (kind === "series") setSeriesName(item.title);
+    setYear(item.releaseYear);
+    setSynopsis(item.synopsis);
+    setGenres(item.genres.join(", "));
+    setRuntime(item.runtimeMinutes ? `${item.runtimeMinutes} min` : "");
+    setDirector(item.director);
+    setCast(item.cast);
+    setCountry(item.country);
+    setMaturity(item.maturityRating);
+    if (item.posterUrl) {
+      try {
+        const poster = await fetchMetadataPoster({ data: { posterUrl: item.posterUrl } });
+        const response = await fetch(poster.dataUrl);
+        const blob = await response.blob();
+        const extension = poster.contentType.includes("png") ? "png" : poster.contentType.includes("webp") ? "webp" : "jpg";
+        setPosterFile(new File([blob], `${item.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-poster.${extension}`, { type: poster.contentType }));
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Poster download failed. You can upload artwork manually.");
+      }
+    } else {
+      setStatus("Metadata applied. TMDB did not have a poster; upload artwork manually.");
+    }
+    setMetadataResult(null);
+    setStatus("Metadata applied. All fields remain editable before upload.");
   };
 
   const runEnrich = async () => {
@@ -416,17 +477,29 @@ function AdminPage() {
           <section className="rounded-lg border border-border p-5">
             <h2 className="text-sm font-medium text-foreground">Title</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label={kind === "series" ? "Series name" : "Film name"}>
-                <input
-                  className={inputClass}
-                  value={name}
-                  onChange={(event) => {
-                    setName(event.target.value);
-                    if (kind === "series") setSeriesName(event.target.value);
-                  }}
-                  required
-                />
-              </Field>
+              <div className="sm:col-span-2">
+                <Field label={kind === "series" ? "Series name" : "Film name"}>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      className={inputClass}
+                      value={name}
+                      onChange={(event) => {
+                        setName(event.target.value);
+                        setMetadataQuery(event.target.value);
+                        if (kind === "series") setSeriesName(event.target.value);
+                      }}
+                      required
+                    />
+                    <button type="button" onClick={runMetadataLookup} disabled={metadataBusy} className="shrink-0 rounded-md border border-primary px-4 py-2 text-sm text-primary disabled:opacity-50">
+                      {metadataBusy ? "Searching…" : "Auto-fill Details"}
+                    </button>
+                  </div>
+                </Field>
+                <div className="mt-2">
+                  <input className={inputClass} value={metadataQuery} onChange={(event) => setMetadataQuery(event.target.value)} placeholder="Optional: IMDb ID or full IMDb URL" aria-label="IMDb ID or URL for metadata lookup" />
+                  <p className="mt-1 text-xs text-muted-foreground">Search by title, IMDb ID (tt…), or IMDb URL.</p>
+                </div>
+              </div>
               <Field label="Release year">
                 <input
                   className={inputClass}
@@ -484,6 +557,24 @@ function AdminPage() {
               {enriching ? "Working" : "Fill in details with AI"}
             </button>
           </section>
+
+          {metadataResult ? (
+            <section className="rounded-lg border border-primary/40 p-5">
+              <h2 className="text-sm font-medium text-foreground">Metadata preview</h2>
+              <div className="mt-3 flex gap-4">
+                {metadataResult.posterUrl ? <img src={metadataResult.posterUrl} alt={`${metadataResult.title} poster`} className="w-24 shrink-0 self-start rounded-md border border-border object-cover" /> : null}
+                <div className="min-w-0 space-y-1 text-sm">
+                  <p className="font-medium text-foreground">{metadataResult.title} {metadataResult.releaseYear ? `(${metadataResult.releaseYear})` : ""}</p>
+                  <p className="text-xs text-muted-foreground">{metadataResult.runtimeMinutes ? `${metadataResult.runtimeMinutes} min · ` : ""}{metadataResult.genres.join(", ") || "Genres unavailable"}{metadataResult.imdbRating ? ` · IMDb ${metadataResult.imdbRating}` : ""}</p>
+                  <p className="text-sm text-muted-foreground">{metadataResult.synopsis || "No synopsis available."}</p>
+                </div>
+              </div>
+              <div className="mt-4 flex gap-2">
+                <button type="button" onClick={() => void applyMetadata()} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Apply to form</button>
+                <button type="button" onClick={() => setMetadataResult(null)} className="rounded-md border border-border px-4 py-2 text-sm text-foreground">Discard</button>
+              </div>
+            </section>
+          ) : null}
 
           {review ? (
             <section className="rounded-lg border border-primary/40 p-5">
