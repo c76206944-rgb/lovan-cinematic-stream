@@ -66,6 +66,10 @@ const TitleInput = z
       } catch { return false; }
     }, "Use a valid YouTube trailer URL."),
     offline_allowed: z.boolean().optional(),
+    tmdb_id: z.number().int().positive().nullable().optional(),
+    imdb_id: z.string().regex(/^tt\d{7,10}$/i).nullable().optional(),
+    // Optional so metadata-only updates can leave an existing title status unchanged.
+    stream_status: z.enum(["self_hosted", "stream_only", "coming_soon"]).optional(),
     upload_key: z.string().uuid().optional(),
     // Copy this poster to other episodes of the same series that have no poster yet.
     apply_series_poster: z.boolean().optional(),
@@ -133,6 +137,14 @@ export const saveTitle = createServerFn({ method: "POST" })
         .from("catalog_titles").select(duplicateFields).eq("upload_key", data.upload_key).maybeSingle();
       if (existing) return { id: existing.id as string, duplicate: true, existing: existingSummary(existing) };
     }
+    if (!data.id && data.tmdb_id) {
+      const { data: byTmdb } = await context.supabase.from("catalog_titles").select(duplicateFields).eq("tmdb_id", data.tmdb_id).limit(1).maybeSingle();
+      if (byTmdb) return { id: byTmdb.id as string, duplicate: true, existing: existingSummary(byTmdb) };
+    }
+    if (!data.id && data.imdb_id) {
+      const { data: byImdb } = await context.supabase.from("catalog_titles").select(duplicateFields).eq("imdb_id", data.imdb_id).limit(1).maybeSingle();
+      if (byImdb) return { id: byImdb.id as string, duplicate: true, existing: existingSummary(byImdb) };
+    }
     if (!data.id) {
       let q = context.supabase.from("catalog_titles").select(duplicateFields).eq("kind", data.kind);
       q = data.kind === "series"
@@ -155,7 +167,9 @@ export const saveTitle = createServerFn({ method: "POST" })
     if (!data.country) warnings.push("No country");
     if (!data.language) warnings.push("No language");
     if (!data.poster_url) warnings.push("No poster");
-    if (data.published && !data.video_path) { data.published = false; warnings.push("Saved as draft: no video"); }
+    const streamStatus = data.stream_status ?? "self_hosted";
+    if (data.published && !data.video_path && streamStatus === "self_hosted") { data.published = false; warnings.push("Saved as draft: upload a video or choose Stream Backup / Coming Soon."); }
+    if (streamStatus === "self_hosted" && !data.video_path && data.published) throw new Error("Self-hosted titles need an uploaded video.");
     // A video the uploader measured must be stored in full. This check is strict.
     if (data.video_path && data.expected_bytes) {
       const stored = await objectInfo(context, data.video_path).catch(() => null);
@@ -208,7 +222,12 @@ export const saveTitle = createServerFn({ method: "POST" })
     }
 
     if (id) {
-      const { data: before } = await context.supabase.from("catalog_titles").select("video_path, poster_url").eq("id", id).single();
+      const { data: before } = await context.supabase.from("catalog_titles").select("video_path, poster_url, published, premium, ad_enabled, ad_placements, ad_cues, ad_notes, offline_allowed").eq("id", id).single();
+      if (before) {
+        for (const key of ["published", "premium", "ad_enabled", "ad_placements", "ad_cues", "ad_notes", "offline_allowed"]) {
+          if (before[key] !== undefined) row[key] = before[key];
+        }
+      }
       const { error } = await context.supabase.from("catalog_titles").update(row as never).eq("id", id);
       if (error) throw new Error(error.message);
       if (before) {
@@ -245,8 +264,11 @@ export const setTitleStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertStaff(context);
     if (data.action === "publish") {
-      const { data: row } = await context.supabase.from("catalog_titles").select("video_path, synopsis, genres").eq("id", data.id).single();
-      if (!row?.video_path) throw new Error("Add a video file before publishing.");
+      const { data: row } = await context.supabase.from("catalog_titles").select("video_path, stream_status").eq("id", data.id).single();
+      if (!row) throw new Error("Title not found.");
+      if (!row.video_path && (row.stream_status ?? "self_hosted") === "self_hosted") {
+        throw new Error("Add a video file or choose Stream Backup / Coming Soon before publishing.");
+      }
     }
     const patch =
       data.action === "publish"
@@ -364,15 +386,15 @@ export const bulkUpdateTitles = createServerFn({ method: "POST" })
     await assertStaff(context);
     const { add_genres, ...rest } = data.fields;
     const { data: rows, error: readErr } = await context.supabase
-      .from("catalog_titles").select("id, kind, video_path, genres").in("id", data.ids);
+      .from("catalog_titles").select("id, kind, video_path, stream_status, genres").in("id", data.ids);
     if (readErr) throw new Error(readErr.message);
     let updated = 0;
     let noVideo = 0;
-    for (const row of (rows ?? []) as { id: string; kind: string; video_path: string | null; genres: string[] | null }[]) {
+    for (const row of (rows ?? []) as { id: string; kind: string; video_path: string | null; stream_status: "self_hosted" | "stream_only" | "coming_soon" | null; genres: string[] | null }[]) {
       const patch: Record<string, unknown> = { ...rest, updated_at: new Date().toISOString() };
       if (row.kind !== "series") { delete patch["series_name"]; delete patch["season"]; }
       if (add_genres?.length) patch["genres"] = Array.from(new Set([...(row.genres ?? []), ...add_genres])).slice(0, 3);
-      if (rest.published && !row.video_path) { delete patch["published"]; noVideo++; }
+      if (rest.published && !row.video_path && row.stream_status === "self_hosted") { delete patch["published"]; noVideo++; }
       if (rest.published) patch["archived"] = false;
       if (rest.archived) patch["published"] = false;
       const { error } = await context.supabase.from("catalog_titles").update(patch as never).eq("id", row.id);

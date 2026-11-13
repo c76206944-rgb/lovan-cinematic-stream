@@ -26,6 +26,7 @@ export type Title = {
   episodeTitle: string;
   hasVideo: boolean;
   canDownload: boolean;
+  streamStatus?: "self_hosted" | "stream_only" | "coming_soon";
   addedAt: string;
   /** Size of the video file in bytes, when known. */
   bytes?: number | null;

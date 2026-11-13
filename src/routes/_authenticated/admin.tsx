@@ -40,7 +40,7 @@ type CatalogRow = {
 type StageState = { state: "idle" | "active" | "complete" | "failed"; progress: number; detail: string };
 type SaveStage = "video" | "poster" | "validation" | "catalogue";
 type ExistingRecord = { id: string; name: string; kind: Kind; seriesName: string; season: number | null; episode: number | null; year: number; published: boolean; archived: boolean };
-type MetadataResult = { title: string; releaseYear: string; runtimeMinutes: number | null; synopsis: string; genres: string[]; director: string; cast: string; country: string; language: string; maturityRating: string; imdbRating: string; posterUrl: string | null; backdropUrl: string | null };
+type MetadataResult = { title: string; releaseYear: string; runtimeMinutes: number | null; synopsis: string; genres: string[]; director: string; cast: string; country: string; language: string; maturityRating: string; imdbRating: string; posterUrl: string | null; backdropUrl: string | null; tmdbId?: number | null; imdbId?: string | null; existing_title_id?: string | null; has_video?: boolean };
 
 const initialStages: Record<SaveStage, StageState> = {
   video: { state: "idle", progress: 0, detail: "Waiting" },
@@ -98,6 +98,10 @@ function AdminPage() {
   const [runtime, setRuntime] = useState("");
   const [maturity, setMaturity] = useState("");
   const [year, setYear] = useState("");
+  const [tmdbId, setTmdbId] = useState<number | null>(null);
+  const [imdbId, setImdbId] = useState<string | null>(null);
+  const [streamStatus, setStreamStatus] = useState<"self_hosted" | "stream_only" | "coming_soon">("self_hosted");
+  const [attachExistingId, setAttachExistingId] = useState<string | null>(null);
   const [metadataQuery, setMetadataQuery] = useState("");
   const [metadataBusy, setMetadataBusy] = useState(false);
   const [metadataResult, setMetadataResult] = useState<MetadataResult | null>(null);
@@ -117,6 +121,7 @@ function AdminPage() {
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [posterFile, setPosterFile] = useState<File | null>(null);
+  const [posterFileSource, setPosterFileSource] = useState<"metadata" | "manual" | null>(null);
   const [posterPreview, setPosterPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [enriching, setEnriching] = useState(false);
@@ -220,6 +225,12 @@ function AdminPage() {
     if (!metadataResult) return;
     const item = metadataResult;
     setName(item.title);
+    setTmdbId(item.tmdbId ?? null);
+    setImdbId(item.imdbId ?? null);
+    // Preserve an explicit attach selection made before applying this metadata.
+    if (item.existing_title_id && attachExistingId !== item.existing_title_id) {
+      setStatus(`This title already exists in your catalogue${item.has_video ? " and already has a video." : " without a video."} Select Attach to Existing Title before saving if you intend to update that record.`);
+    }
     if (kind === "series") setSeriesName(item.title);
     setYear(item.releaseYear);
     setSynopsis(item.synopsis);
@@ -231,23 +242,42 @@ function AdminPage() {
     setLanguage(item.language);
     setMaturity(item.maturityRating);
     let posterUnavailable = !item.posterUrl;
-    if (item.posterUrl) {
+    if (item.existing_title_id) {
+      // Do not silently replace artwork when attaching metadata to an existing title.
+      if (posterFileSource === "metadata") {
+        setPosterFile(null);
+        setPosterFileSource(null);
+      }
+      posterUnavailable = false;
+    } else if (item.posterUrl) {
       try {
         const poster = await fetchMetadataPoster({ data: { posterUrl: item.posterUrl } });
         const response = await fetch(poster.dataUrl);
         const blob = await response.blob();
         const extension = poster.contentType.includes("png") ? "png" : poster.contentType.includes("webp") ? "webp" : "jpg";
         setPosterFile(new File([blob], `${item.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-poster.${extension}`, { type: poster.contentType }));
+        setPosterFileSource("metadata");
       } catch (cause) {
         posterUnavailable = true;
         setError(cause instanceof Error ? cause.message : "Poster download failed. You can upload artwork manually.");
       }
     }
-    setMetadataResult(null);
-    setMetadataMatches([]);
-    setStatus(posterUnavailable
-      ? "Metadata applied. Poster unavailable; upload artwork manually. Review the fields, then select Save title to add it to the catalogue."
-      : "Metadata applied. Review the fields, then select Save title to add it to the catalogue.");
+    const attachingExisting = Boolean(item.existing_title_id && attachExistingId === item.existing_title_id);
+    // Keep the match panel visible until the administrator explicitly chooses
+    // whether to attach to the existing record.
+    if (!item.existing_title_id || attachingExisting) {
+      setMetadataResult(null);
+      setMetadataMatches([]);
+    }
+    if (item.existing_title_id && !attachingExisting) {
+      setStatus("Metadata filled in. This title already exists. Select Attach to Existing Title above, then save; its current video and poster will be kept.");
+    } else if (attachingExisting) {
+      setStatus("Existing title selected. Saving will update its metadata without uploading its existing video or replacing its poster.");
+    } else {
+      setStatus(posterUnavailable
+        ? "Metadata applied. Poster unavailable; upload artwork manually. Review the fields, then select Save title."
+        : "Metadata applied. Review the fields, then select Save title.");
+    }
   };
 
   const runEnrich = async () => {
@@ -350,16 +380,18 @@ function AdminPage() {
     try {
       let videoPath: string | null = null;
       let posterPath: string | null = null;
-      if (videoFile || posterFile) {
+      // An automatic metadata poster must not replace artwork on an existing title.
+      const shouldUploadPoster = Boolean(posterFile && (!attachExistingId || posterFileSource === "manual"));
+      if (videoFile || shouldUploadPoster) {
         setUploading(true);
-        const sig = `${videoFile?.name}:${videoFile?.size}|${posterFile?.name}:${posterFile?.size}`;
+        const sig = `${videoFile?.name}:${videoFile?.size}|${shouldUploadPoster && posterFile ? posterFile.name + ":" + posterFile.size : ""}`;
         if (uploaded.current?.sig === sig) {
           ({ video: videoPath, poster: posterPath } = uploaded.current);
         } else {
           const videoPromise = videoFile
             ? uploadFile(videoFile, "videos", "video").then((path) => { videoPath = path; uploaded.current = { sig, video: path, poster: uploaded.current?.sig === sig ? uploaded.current.poster : null }; })
             : Promise.resolve();
-          const posterPromise = posterFile
+          const posterPromise = shouldUploadPoster && posterFile
             ? uploadFile(posterFile, "posters", "poster").then((path) => { posterPath = path; uploaded.current = { sig, video: uploaded.current?.sig === sig ? uploaded.current.video : null, poster: path }; })
             : Promise.resolve();
           const results = await Promise.allSettled([videoPromise, posterPromise]);
@@ -375,6 +407,7 @@ function AdminPage() {
       updateStage("catalogue", { state: "active", progress: 10, detail: "Saving record" });
       const saved = await persist({
         data: {
+          ...(attachExistingId ? { id: attachExistingId } : {}),
           name: displayName.trim() || name.trim(),
           kind,
           series_name: kind === "series" ? seriesName.trim() || name.trim() : "",
@@ -396,9 +429,14 @@ function AdminPage() {
           ad_placements: adPlacements as ("pre_roll" | "mid_roll" | "post_roll" | "banner" | "sponsored_card")[],
           ad_cues: adCues.trim(),
           ad_notes: adNotes.trim(),
-          video_path: videoPath,
-          poster_url: posterPath,
-          offline_allowed: offlineAllowed,
+          // Omit unchanged paths so attaching metadata or a new poster does not erase existing media.
+          video_path: videoPath ?? undefined,
+          poster_url: posterPath ?? undefined,
+          offline_allowed: videoPath ? true : offlineAllowed,
+          tmdb_id: tmdbId,
+          imdb_id: imdbId,
+          // Metadata-only attachment preserves the existing stream status.
+          ...(!attachExistingId || videoPath ? { stream_status: videoPath ? "self_hosted" : streamStatus } : {}),
           upload_key: uploadKey.current,
         },
       });
@@ -411,6 +449,7 @@ function AdminPage() {
       uploaded.current = null;
       setVideoFile(null);
       setPosterFile(null);
+      setPosterFileSource(null);
       void loadRows();
     } catch (cause) {
       const tagged = cause as Error & { uploadStage?: SaveStage };
@@ -500,8 +539,8 @@ function AdminPage() {
                   </div>
                 </Field>
                 <div className="mt-2">
-                  <input className={inputClass} value={metadataQuery} onChange={(event) => setMetadataQuery(event.target.value)} placeholder="Optional: IMDb ID or full IMDb URL" aria-label="IMDb ID or URL for metadata lookup" />
-                  <p className="mt-1 text-xs text-muted-foreground">Search by title, IMDb ID (tt…), or IMDb URL.</p>
+                  <input className={inputClass} value={metadataQuery} onChange={(event) => setMetadataQuery(event.target.value)} placeholder="Optional: IMDb ID, TMDb ID, or IMDb URL" aria-label="IMDb ID or URL for metadata lookup" />
+                  <p className="mt-1 text-xs text-muted-foreground">Search by title, IMDb ID (tt…), TMDb numeric ID, or IMDb URL.</p>
                 </div>
               </div>
               <Field label="Release year">
@@ -571,7 +610,10 @@ function AdminPage() {
                   <button
                     key={`${item.title}-${item.releaseYear}-${index}`}
                     type="button"
-                    onClick={() => setMetadataResult(item)}
+                    onClick={() => {
+                      setMetadataResult(item);
+                      setAttachExistingId(null);
+                    }}
                     className={`flex gap-3 rounded-md border p-3 text-left transition-colors ${metadataResult === item ? "border-primary bg-primary/5" : "border-border hover:border-primary/60"}`}
                   >
                     {item.posterUrl ? <img src={item.posterUrl} alt="" className="h-24 w-16 shrink-0 rounded object-cover" /> : <div className="h-24 w-16 shrink-0 rounded bg-surface" />}
@@ -583,6 +625,22 @@ function AdminPage() {
                   </button>
                 ))}
               </div>
+            </section>
+          ) : null}
+
+          {metadataResult?.existing_title_id ? (
+            <section className="rounded-lg border border-destructive/50 bg-destructive/5 p-4">
+              <p className="text-sm font-semibold text-foreground">This title already exists in your catalogue</p>
+              <Link to="/title/$titleId" params={{ titleId: metadataResult.existing_title_id }} className="mt-2 inline-block text-sm text-primary underline">Open Existing Title</Link>
+              <button
+                type="button"
+                onClick={() => setAttachExistingId(metadataResult.existing_title_id ?? null)}
+                aria-pressed={attachExistingId === metadataResult.existing_title_id}
+                className={`ml-3 rounded-md border px-3 py-1.5 text-sm ${attachExistingId === metadataResult.existing_title_id ? "border-primary bg-primary/10 text-primary" : "border-primary text-primary"}`}
+              >
+                {attachExistingId === metadataResult.existing_title_id ? "Selected for attachment" : "Attach to Existing Title"}
+              </button>
+              <p className="mt-2 text-xs text-muted-foreground">Attaching a video updates the existing record and keeps its title ID, bookmarks and comments.</p>
             </section>
           ) : null}
 
@@ -775,7 +833,11 @@ function AdminPage() {
                 <input
                   type="file"
                   accept="image/*"
-                  onChange={(event) => setPosterFile(event.target.files?.[0] ?? null)}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    setPosterFile(file);
+                    setPosterFileSource(file ? "manual" : null);
+                  }}
                   className="mt-2 w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-sm file:text-foreground"
                 />
               </Field>
