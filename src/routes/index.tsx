@@ -7,19 +7,19 @@ import still01 from "@/assets/still-01.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "LOVAN | Free Movie & Series Streaming — Low Data & Offline Downloads" },
+      { title: "LOVAN | Watch Films and Series" },
       {
         name: "description",
-        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+        content: "Browse films and series on LOVAN. Watch on your phone, tablet or computer, and save supported titles for offline viewing.",
       },
-      { property: "og:title", content: "LOVAN | Free Movie & Series Streaming — Low Data & Offline Downloads" },
+      { property: "og:title", content: "LOVAN | Watch Films and Series" },
       {
         property: "og:description",
-        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+        content: "Browse films and series on LOVAN. Watch on your phone, tablet or computer, and save supported titles for offline viewing.",
       },
       {
         name: "twitter:description",
-        content: "Watch full movies and TV series online free without subscription. Download titles on your phone to watch offline with low data usage on LOVAN.",
+        content: "Browse films and series on LOVAN. Watch on your phone, tablet or computer, and save supported titles for offline viewing.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://lovan.site/" },
@@ -40,42 +40,42 @@ export const Route = createFileRoute("/")({
 const sections = [
   {
     title: "Discover & Stream",
-    body: "Browse top movies, TV series, K-dramas with English subtitles, and African films. Fast streaming with no subscription, registration, or credit card required.",
+    body: "Browse movies, series, K-dramas and African films in one place. No paid subscription is required.",
   },
   {
     title: "Low-Data & Mobile Friendly",
-    body: "Optimized for smooth playback on Android phones, iPhones, tablets, and laptops without burning through expensive mobile data bundles.",
+    body: "Watch on Android, iPhone, tablet or computer. Choose a playback quality that suits your connection when the option is available.",
   },
   {
     title: "Save for Offline",
-    body: "Download movies and episodes directly to your phone or computer to watch offline anywhere without an active internet connection.",
+    body: "Save supported titles to your device and watch them later, even when you are offline.",
   },
   {
-    title: "Clean & Free Experience",
-    body: "LOVAN is 100% free with clean playback, no forced redirects, and no deceptive pop-up cascades.",
+    title: "Free to Watch",
+    body: "Watch without a paid subscription. LOVAN may show adverts to support the service.",
   },
 ];
 
 const faq = [
   {
     q: "Is LOVAN really free without a subscription?",
-    a: "Yes. LOVAN is 100% free with zero subscription, no credit card, and no registration required. You can start streaming immediately.",
+    a: "Yes. You can watch on LOVAN without paying for a subscription. The service may show adverts.",
   },
   {
     q: "Can I watch movies offline without using mobile data?",
-    a: "Yes! Every title can be saved directly in your browser or phone so you can enjoy offline playback anywhere with zero active data usage.",
+    a: "Some titles support offline saving. When the download option is available, save the title while connected and watch it later without streaming data.",
   },
   {
     q: "Which devices and browsers work with LOVAN?",
-    a: "LOVAN works smoothly on Android phones, iPhones, iPads, Mac, and Windows PCs. You can also install LOVAN as an app on your home screen.",
+    a: "LOVAN works in modern browsers on Android phones, iPhones, tablets and computers. You can also add the site to your device's home screen.",
   },
   {
     q: "How is LOVAN different from other movie sites?",
-    a: "Unlike sites overloaded with malicious redirects, spam tabs, and pop-up traps, LOVAN delivers clean, direct streaming and fast low-data downloads.",
+    a: "LOVAN brings films and series together with mobile-friendly playback and offline saving for titles that support it.",
   },
   {
     q: "Can I request specific movies, series, or K-dramas?",
-    a: "Yes! Use the Request a title link in the footer to suggest films or series you want uploaded to the catalog.",
+    a: "Use the Request a title link in the footer to suggest a film or series for the catalogue.",
   },
 ];
 
@@ -94,14 +94,14 @@ function Landing() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-background/60 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-primary backdrop-blur-md sm:text-xs">
               <span className="size-1.5 rounded-full bg-primary" />
-              The LOVAN experience
+              Films and series to watch
             </div>
             <h1 className="mt-6 max-w-2xl text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
-              Great stories.
-              <span className="block text-primary">Any screen. Anywhere.</span>
+              Films and series.
+              <span className="block text-primary">Watch on your terms.</span>
             </h1>
             <p className="mt-5 max-w-xl text-sm leading-7 text-foreground/75 sm:text-base">
-              Find your next film, settle into a series, and keep watching wherever life takes you. A cinematic library designed for your phone, your data bundle, and your time.
+              Browse films and series, pick a title and press play. LOVAN is built for everyday viewing on phones, tablets and computers.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/home" className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-black/20 transition-all hover:-translate-y-0.5 hover:brightness-105">
@@ -122,8 +122,8 @@ function Landing() {
 
       <section className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:py-20">
         <div className="mb-9 max-w-xl">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Made for the way you watch</p>
-          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Your screen. Your pace. Your next favourite.</h2>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Made for everyday viewing</p>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Pick a title. Press play.</h2>
         </div>
         <div className="grid gap-8 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-4">
           {sections.map((section) => (

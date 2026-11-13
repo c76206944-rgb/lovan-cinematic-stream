@@ -6,16 +6,16 @@ export const Route = createFileRoute("/terms")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { title: "Terms | LOVAN" },
-      { name: "description", content: "The terms that apply when you use LOVAN." },
-      { property: "og:title", content: "Terms | LOVAN" },
-      { property: "og:description", content: "The terms that apply when you use LOVAN." },
+      { title: "Terms of Use | LOVAN" },
+      { name: "description", content: "The rules that apply when you use LOVAN." },
+      { property: "og:title", content: "Terms of Use | LOVAN" },
+      { property: "og:description", content: "The rules that apply when you use LOVAN." },
     ],
   }),
   component: () => (
     <Prose
       title="Terms of Use"
-      description="A plain summary of the rules for using LOVAN. This demo text is not legal advice."
+      description="Read the rules that apply when you use LOVAN."
       sections={[
         {
           heading: "Your account",
