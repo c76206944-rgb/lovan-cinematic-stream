@@ -286,6 +286,27 @@ function TitleDetails() {
               </button>
             </div>
 
+            {title.trailerUrl ? (
+              <section className="mt-10 max-w-4xl" aria-label="Official trailer">
+                <h2 className="mb-3 text-xl font-semibold text-foreground">Official trailer</h2>
+                <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-black">
+                  <iframe
+                    src={(() => {
+                      const match = title.trailerUrl?.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+                      return match ? "https://www.youtube-nocookie.com/embed/" + match[1] + "?rel=0" : "";
+                    })()}
+                    title={title.name + " trailer"}
+                    className="absolute inset-0 h-full w-full"
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+                <a href={title.trailerUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Watch on YouTube</a>
+              </section>
+            ) : null}
+
             {playMsg ? <p className="mt-2 text-xs text-destructive">{playMsg}</p> : null}
             <div className="mt-8 flex flex-wrap gap-2">
               {title.genres.map((genre) => (
