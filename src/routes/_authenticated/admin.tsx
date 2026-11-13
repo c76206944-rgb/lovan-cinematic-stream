@@ -226,7 +226,7 @@ function AdminPage() {
     setName(item.title);
     setTmdbId(item.tmdbId ?? null);
     setImdbId(item.imdbId ?? null);
-    setAttachExistingId(item.existing_title_id ?? null);
+    setAttachExistingId(null);
     if (item.existing_title_id) {
       setStatus(`This title already exists in your catalogue${item.has_video ? " and already has a video." : " without a video."} Choose Attach to Existing Title only if you intend to update that record.`);
     }
