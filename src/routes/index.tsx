@@ -86,31 +86,46 @@ function Landing() {
 
   return (
     <div>
-      <section className="relative">
-        <img src={featured?.image ?? still01} alt="" width={1536} height={864} className="h-[70vh] min-h-[420px] w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
-        <div className="absolute inset-0 flex items-end">
-          <div className="mx-auto w-full max-w-[1600px] px-4 pb-12 sm:px-6">
-            <h1 className="max-w-3xl text-4xl font-semibold leading-tight text-foreground sm:text-6xl">
-              Cinema, wherever your story takes you.
+      <section className="relative isolate min-h-[620px] overflow-hidden sm:min-h-[700px]">
+        <img src={featured?.image ?? still01} alt="" width={1536} height={864} fetchPriority="high" decoding="async" className="absolute inset-0 h-full w-full object-cover object-center" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/65 to-background/10" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/15" />
+        <div className="relative mx-auto flex min-h-[620px] max-w-[1600px] items-end px-5 pb-16 pt-28 sm:min-h-[700px] sm:px-10 sm:pb-20 lg:items-center">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-background/60 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-primary backdrop-blur-md sm:text-xs">
+              <span className="size-1.5 rounded-full bg-primary" />
+              The LOVAN experience
+            </div>
+            <h1 className="mt-6 max-w-2xl text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
+              Great stories.
+              <span className="block text-primary">Any screen. Anywhere.</span>
             </h1>
-            <p className="mt-4 max-w-xl text-sm text-muted-foreground sm:text-base">
-              Stream full movies and series online free or download to watch offline without internet. Fast, low-data mobile streaming with no subscription required.
+            <p className="mt-5 max-w-xl text-sm leading-7 text-foreground/75 sm:text-base">
+              Find your next film, settle into a series, and keep watching wherever life takes you. A cinematic library designed for your phone, your data bundle, and your time.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/home" className="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90">
-                Start watching
+              <Link to="/home" className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-black/20 transition-all hover:-translate-y-0.5 hover:brightness-105">
+                Explore the library <span aria-hidden="true" className="ml-2">→</span>
               </Link>
-              <Link to="/search" className="rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface">
-                Search
+              <Link to="/search" className="inline-flex min-h-12 items-center justify-center rounded-md border border-foreground/25 bg-background/45 px-6 text-sm font-semibold text-foreground backdrop-blur-md transition-colors hover:border-primary/60 hover:bg-background/70">
+                Find a title
               </Link>
+            </div>
+            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 border-t border-foreground/15 pt-5 text-xs text-foreground/65">
+              <span>Built for mobile viewing</span>
+              <span>Save titles for later</span>
+              <span>No subscription required</span>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6">
-        <div className="grid gap-10 border-t border-border pt-10 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:py-20">
+        <div className="mb-9 max-w-xl">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Made for the way you watch</p>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Your screen. Your pace. Your next favourite.</h2>
+        </div>
+        <div className="grid gap-8 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-4">
           {sections.map((section) => (
             <div key={section.title}>
               <h2 className="text-lg font-semibold text-foreground">{section.title}</h2>
@@ -121,9 +136,15 @@ function Landing() {
       </section>
 
       {shown.length ? (
-        <section className="mx-auto max-w-[1600px] px-4 sm:px-6">
-          <h2 className="text-xl font-semibold text-foreground">Latest titles</h2>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Fresh from the library</p>
+              <h2 className="mt-2 text-2xl font-semibold text-foreground">Latest titles</h2>
+            </div>
+            <Link to="/home" className="shrink-0 text-xs font-semibold text-primary transition-opacity hover:opacity-75">View all <span aria-hidden="true">→</span></Link>
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {shown.slice(0, 8).map((title) => (
               <TitleCard key={title.id} title={title} />
             ))}
