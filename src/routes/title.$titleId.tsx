@@ -1,4 +1,3 @@
-import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,6 +7,7 @@ import { TitleCard } from "@/components/site/TitleCard";
 import { Comments } from "@/components/site/Comments";
 import { AdSlot } from "@/components/site/AdSlot";
 import { Player } from "@/components/site/Player";
+import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { getOfflineVideoUrl } from "@/lib/offline.functions";
 import { getSubtitleTracks } from "@/lib/subtitles.functions";
 import { getPlaybackUrl } from "@/lib/public-catalog.functions";
@@ -142,6 +142,7 @@ function TitleDetails() {
   const play = useServerFn(getPlaybackUrl);
   const loadTracks = useServerFn(getSubtitleTracks);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [showEmbed, setShowEmbed] = useState(false);
   const [tracks, setTracks] = useState<{ lang: string; label: string; url: string }[]>([]);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
   const [startAt, setStartAt] = useState(0);
@@ -149,7 +150,14 @@ function TitleDetails() {
   const account = useAccount();
   const list = useWatchlist();
   const saved = list.ids.includes(title.id);
-  useEffect(() => { setVideoUrl(null); setPlayMsg(null); setTracks([]); }, [title.id]);
+
+  useEffect(() => {
+    setVideoUrl(null);
+    setShowEmbed(false);
+    setPlayMsg(null);
+    setTracks([]);
+  }, [title.id]);
+
   const liveEpisodes = title.kind === "series"
     ? titles.filter((t) => t.kind === "series" && t.seriesName.toLowerCase() === title.seriesName.toLowerCase())
         .sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0))
@@ -164,6 +172,7 @@ function TitleDetails() {
   const related = collapseSeries(titles)
     .filter((t) => t.id !== title.id && t.seriesName !== title.seriesName && t.genres.some((g) => title.genres.includes(g)))
     .slice(0, 8);
+
   const startPlay = async () => {
     setPlayMsg(null);
     try {
@@ -176,6 +185,7 @@ function TitleDetails() {
       setPlayMsg(e instanceof Error ? e.message : "Could not start playback.");
     }
   };
+
   const progressUserId = account.userId;
   const kids = useKidsMode();
   const idx = episodes.findIndex((e) => e.id === title.id);
@@ -188,6 +198,7 @@ function TitleDetails() {
       }
     : undefined;
   const autoPlay = (Route.useSearch() as { play?: number }).play === 1;
+
   useEffect(() => {
     if (autoPlay && title.hasVideo) void startPlay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,7 +216,18 @@ function TitleDetails() {
 
   return (
     <div className="pb-16">
-      {videoUrl ? (
+      {showEmbed ? (
+        <section className="bg-background">
+          <EmbedPlayer
+            title={title.name}
+            year={title.year}
+            type={title.kind === "series" ? "tv" : "movie"}
+            season={title.season ?? 1}
+            episode={title.episode ?? 1}
+            onClose={() => setShowEmbed(false)}
+          />
+        </section>
+      ) : videoUrl ? (
         <section className="bg-background">
           <Player title={title.seriesName || title.name} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
             if (Date.now() - lastRefresh.current < 15000) return;
@@ -236,8 +258,7 @@ function TitleDetails() {
       </section>
       )}
 
-
-      <div className={`mx-auto ${videoUrl ? "mt-8" : "-mt-28"} max-w-[1600px] px-4 sm:px-6`}>
+      <div className={`mx-auto ${videoUrl || showEmbed ? "mt-8" : "-mt-28"} max-w-[1600px] px-4 sm:px-6`}>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div>
             {title.streamStatus === "coming_soon" ? <span className="inline-flex rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">Arriving Soon on LOVAN</span> : null}
@@ -256,13 +277,35 @@ function TitleDetails() {
             <div className="mt-7 flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => void startPlay()}
-                disabled={!title.hasVideo}
-                className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                onClick={() => {
+                  if (title.hasVideo) {
+                    setShowEmbed(false);
+                    void startPlay();
+                  } else {
+                    setVideoUrl(null);
+                    setShowEmbed(true);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
               >
                 <Play className="size-4" strokeWidth={1.5} />
                 Play
               </button>
+              {title.hasVideo ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoUrl(null);
+                    setShowEmbed(true);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+                >
+                  <Play className="size-4" strokeWidth={1.5} />
+                  Stream Online
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={async () => { const ok = await list.toggle(title.id); if (!ok) setPlayMsg("Sign in to save titles to My List."); }}
