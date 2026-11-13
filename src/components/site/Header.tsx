@@ -11,12 +11,15 @@ const desktopLinks = [
   { to: "/explore", label: "Explore" },
   { to: "/movies", label: "Movies" },
   { to: "/series", label: "Series" },
+  { to: "/trending", label: "Trending" },
+  { to: "/my-list", label: "My List" },
+] as const;
+
+const moreLinks = [
   { to: "/genres", label: "Genres" },
   { to: "/new-releases", label: "New Releases" },
-  { to: "/trending", label: "Trending" },
-  { to: "/mood", label: "Mood" },
+  { to: "/mood", label: "Pick by Mood" },
   { to: "/for-you", label: "For You" },
-  { to: "/my-list", label: "My List" },
   { to: "/requests", label: "Requests" },
 ] as const;
 
@@ -48,6 +51,18 @@ export function Header() {
               {link.label}
             </Link>
           ))}
+          <details className="relative shrink-0">
+            <summary className="cursor-pointer list-none rounded-md px-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              More <span aria-hidden="true">⌄</span>
+            </summary>
+            <div className="absolute right-0 top-full z-50 mt-2 min-w-44 rounded-lg border border-border bg-surface p-1 shadow-xl">
+              {moreLinks.map((link) => (
+                <Link key={link.to} to={link.to} className="block rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </details>
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
