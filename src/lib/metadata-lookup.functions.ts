@@ -256,3 +256,127 @@ export const downloadMetadataPoster = createServerFn({ method: "POST" })
     }
     return { dataUrl: `data:${type};base64,${btoa(binary)}`, contentType: type };
   });
+
+
+/**
+ * Backfill YouTube trailers for already-published catalogue titles.
+ * Only exact title matches are accepted; existing trailer URLs are never overwritten.
+ */
+export const backfillPublishedTrailers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({}).parse(input ?? {}))
+  .handler(async ({ context }) => {
+    const { data: staff } = await context.supabase.rpc("is_staff", { _user_id: context.userId });
+    if (!staff) throw new Error("Only studio staff can add catalogue trailers.");
+
+    const tmdbKey = process.env.TMDB_API_KEY;
+    if (!tmdbKey) throw new Error("Trailer lookup is not configured. Add TMDB_API_KEY to the server environment.");
+
+    const { data: initial, error: countError } = await context.supabase
+      .from("catalog_titles")
+      .select("id", { count: "exact", head: true })
+      .eq("published", true)
+      .eq("archived", false)
+      .is("trailer_url", null);
+    if (countError) throw new Error("Could not read published catalogue titles: " + countError.message);
+
+    const titles: { id: string; name: string; kind: string; series_name: string | null; year: number | null }[] = [];
+    for (let from = 0; from < 20000; from += 500) {
+      const { data, error } = await context.supabase
+        .from("catalog_titles")
+        .select("id,name,kind,series_name,year")
+        .eq("published", true)
+        .eq("archived", false)
+        .is("trailer_url", null)
+        .order("id")
+        .range(from, from + 499);
+      if (error) throw new Error("Could not load published titles: " + error.message);
+      titles.push(...(data ?? []));
+      if (!data || data.length < 500) break;
+    }
+
+    const cache = new Map<string, string | null>();
+    let updated = 0;
+    let noMatch = 0;
+    let errors = 0;
+
+    const findTrailer = async (title: typeof titles[number]): Promise<string | null> => {
+      const kind = title.kind === "series" ? "tv" : "movie";
+      const rawName = (title.series_name || title.name || "").trim();
+      const cleanName = rawName
+        .replace(/downloaded from.*$/i, "")
+        .replace(/[([][^)\\]]*[)\\]]/g, " ")
+        .replace(/\\b(web[- ]?rip|web[- ]?dl|bluray|brrip|hdrip|dvdrip|hdtv|x26[45]|h\\.?26[45]|hevc|aac|\\d{3,4}p|yts|rarbg)\\b.*$/i, "")
+        .replace(/[._]+/g, " ")
+        .replace(/\\s+/g, " ")
+        .trim();
+      if (!cleanName) return null;
+      const cacheKey = kind + "|" + cleanName.toLocaleLowerCase() + "|" + (title.year ?? "");
+      if (cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
+
+      const search = await readJson<{ results?: (TmdbTitle & { original_name?: string; original_title?: string })[] }>(
+        `${tmdbBase}/search/${kind}?query=${encodeURIComponent(cleanName)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
+        "TMDB",
+      );
+      const normalized = cleanName.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const candidates = (search.results ?? []).filter((item) => {
+        const candidateName = (kind === "tv" ? item.name : item.title) ?? "";
+        return candidateName.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === normalized;
+      });
+      const matching = candidates.find((item) => {
+        const date = kind === "tv" ? item.first_air_date : item.release_date;
+        return title.year && date?.slice(0, 4) === String(title.year);
+      }) ?? candidates[0];
+      if (!matching) {
+        cache.set(cacheKey, null);
+        return null;
+      }
+
+      const detail = await readJson<{
+        videos?: { results?: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
+      }>(
+        `${tmdbBase}/${kind}/${matching.id}?append_to_response=videos&api_key=${encodeURIComponent(tmdbKey)}`,
+        "TMDB",
+      );
+      const videos = (detail.videos?.results ?? []).filter((video) =>
+        video.site === "YouTube" && video.type === "Trailer" && /^[A-Za-z0-9_-]{6,}$/.test(video.key),
+      );
+      const selected = videos.find((video) => video.official && video.iso_639_1 === "en")
+        ?? videos.find((video) => video.official)
+        ?? videos.find((video) => video.iso_639_1 === "en")
+        ?? videos[0];
+      const url = selected ? "https://www.youtube.com/watch?v=" + selected.key : null;
+      cache.set(cacheKey, url);
+      return url;
+    };
+
+    for (let index = 0; index < titles.length; index += 4) {
+      const batch = titles.slice(index, index + 4);
+      const results = await Promise.all(batch.map(async (title) => {
+        try {
+          const trailerUrl = await findTrailer(title);
+          if (!trailerUrl) return { id: title.id, result: "missing" as const };
+          const { data, error } = await context.supabase
+            .from("catalog_titles")
+            .update({ trailer_url: trailerUrl })
+            .eq("id", title.id)
+            .eq("published", true)
+            .eq("archived", false)
+            .is("trailer_url", null)
+            .select("id")
+            .maybeSingle();
+          if (error) throw error;
+          return { id: title.id, result: data ? "updated" as const : "missing" as const };
+        } catch {
+          return { id: title.id, result: "error" as const };
+        }
+      }));
+      for (const result of results) {
+        if (result.result === "updated") updated++;
+        else if (result.result === "error") errors++;
+        else noMatch++;
+      }
+    }
+
+    return { checked: titles.length, updated, noMatch, errors, alreadyHadTrailer: 0 };
+  });
