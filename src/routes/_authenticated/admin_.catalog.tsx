@@ -88,6 +88,11 @@ function CatalogPage() {
   const [metadataBusy, setMetadataBusy] = useState(false);
   const [metadataMatches, setMetadataMatches] = useState<MetadataMatch[]>([]);
   const [metadataSelected, setMetadataSelected] = useState<MetadataMatch | null>(null);
+  useEffect(() => {
+    setMetadataQuery("");
+    setMetadataMatches([]);
+    setMetadataSelected(null);
+  }, [editing?.id]);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
