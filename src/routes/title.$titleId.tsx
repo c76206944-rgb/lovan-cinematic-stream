@@ -80,7 +80,7 @@ function DownloadButton({ title }: { title: ViewTitle }) {
   const cls =
     "inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface disabled:opacity-50";
 
-  if (!title.canDownload) {
+  if (title.streamStatus === "stream_only" || title.streamStatus === "coming_soon") {\n    return (\n      <Button variant="outline" type="button" disabled className={cls} title="Offline downloads are not available yet">\n        <Download className="size-4" strokeWidth={1.5} />\n        Downloads coming soon\n      </Button>\n    );\n  }\n\n  if (!title.canDownload) {
     return (
       <Button variant="outline" type="button" disabled className={cls} title="This video has not been uploaded yet">
         <Download className="size-4" strokeWidth={1.5} />
