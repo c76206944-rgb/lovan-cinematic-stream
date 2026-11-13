@@ -16,6 +16,7 @@ export type Title = {
   runtime: string;
   maturity: string;
   image: string;
+  trailerUrl?: string | null;
   synopsis: string;
   director: string;
   cast: string[];
