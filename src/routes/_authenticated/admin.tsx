@@ -244,9 +244,10 @@ function AdminPage() {
       }
     }
     setMetadataResult(null);
+    setMetadataMatches([]);
     setStatus(posterUnavailable
-      ? "Metadata applied. Poster unavailable; upload artwork manually. All fields remain editable."
-      : "Metadata applied. All fields remain editable before upload.");
+      ? "Metadata applied. Poster unavailable; upload artwork manually. Review the fields, then select Save title to add it to the catalogue."
+      : "Metadata applied. Review the fields, then select Save title to add it to the catalogue.");
   };
 
   const runEnrich = async () => {
