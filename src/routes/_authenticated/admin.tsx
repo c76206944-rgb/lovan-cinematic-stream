@@ -262,11 +262,22 @@ function AdminPage() {
         setError(cause instanceof Error ? cause.message : "Poster download failed. You can upload artwork manually.");
       }
     }
-    setMetadataResult(null);
-    setMetadataMatches([]);
-    setStatus(posterUnavailable
-      ? "Metadata applied. Poster unavailable; upload artwork manually. Review the fields, then select Save title to add it to the catalogue."
-      : "Metadata applied. Review the fields, then select Save title to add it to the catalogue.");
+    const attachingExisting = Boolean(item.existing_title_id && attachExistingId === item.existing_title_id);
+    // Keep the match panel visible until the administrator explicitly chooses
+    // whether to attach to the existing record.
+    if (!item.existing_title_id || attachingExisting) {
+      setMetadataResult(null);
+      setMetadataMatches([]);
+    }
+    if (item.existing_title_id && !attachingExisting) {
+      setStatus("Metadata filled in. This title already exists. Select Attach to Existing Title above, then save; its current video and poster will be kept.");
+    } else if (attachingExisting) {
+      setStatus("Existing title selected. Saving will update its metadata without uploading its existing video or replacing its poster.");
+    } else {
+      setStatus(posterUnavailable
+        ? "Metadata applied. Poster unavailable; upload artwork manually. Review the fields, then select Save title."
+        : "Metadata applied. Review the fields, then select Save title.");
+    }
   };
 
   const runEnrich = async () => {
