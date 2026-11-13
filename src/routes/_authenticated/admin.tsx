@@ -600,7 +600,7 @@ function AdminPage() {
             </section>
           ) : null}
 
-          {metadataResult ? (
+          {metadataResult?.existing_title_id ? (\n            <section className="rounded-lg border border-destructive/50 bg-destructive/5 p-4">\n              <p className="text-sm font-semibold text-foreground">This title already exists in your catalogue</p>\n              <Link to="/title/$titleId" params={{ titleId: metadataResult.existing_title_id }} className="mt-2 inline-block text-sm text-primary underline">Open Existing Title</Link>\n              <button type="button" onClick={() => setAttachExistingId(metadataResult.existing_title_id ?? null)} className="ml-3 rounded-md border border-primary px-3 py-1.5 text-sm text-primary">Attach to Existing Title</button>\n              <p className="mt-2 text-xs text-muted-foreground">Attaching a video updates the existing record and keeps its title ID, bookmarks and comments.</p>\n            </section>\n          ) : null}\n\n          {metadataResult ? (
             <section className="rounded-lg border border-primary/40 p-5">
               <h2 className="text-sm font-medium text-foreground">Metadata preview</h2>
               <div className="mt-3 flex gap-4">
