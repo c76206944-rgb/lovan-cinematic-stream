@@ -262,8 +262,11 @@ export const setTitleStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertStaff(context);
     if (data.action === "publish") {
-      const { data: row } = await context.supabase.from("catalog_titles").select("video_path, synopsis, genres").eq("id", data.id).single();
-      if (!row?.video_path) throw new Error("Add a video file before publishing.");
+      const { data: row } = await context.supabase.from("catalog_titles").select("video_path, stream_status").eq("id", data.id).single();
+      if (!row) throw new Error("Title not found.");
+      if (!row.video_path && (row.stream_status ?? "self_hosted") === "self_hosted") {
+        throw new Error("Add a video file or choose Stream Backup / Coming Soon before publishing.");
+      }
     }
     const patch =
       data.action === "publish"
@@ -385,7 +388,7 @@ export const bulkUpdateTitles = createServerFn({ method: "POST" })
     if (readErr) throw new Error(readErr.message);
     let updated = 0;
     let noVideo = 0;
-    for (const row of (rows ?? []) as { id: string; kind: string; video_path: string | null; genres: string[] | null }[]) {
+    for (const row of (rows ?? []) as { id: string; kind: string; video_path: string | null; stream_status: "self_hosted" | "stream_only" | "coming_soon" | null; genres: string[] | null }[]) {
       const patch: Record<string, unknown> = { ...rest, updated_at: new Date().toISOString() };
       if (row.kind !== "series") { delete patch["series_name"]; delete patch["season"]; }
       if (add_genres?.length) patch["genres"] = Array.from(new Set([...(row.genres ?? []), ...add_genres])).slice(0, 3);
