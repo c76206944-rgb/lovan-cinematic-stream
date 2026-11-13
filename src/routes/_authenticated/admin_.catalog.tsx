@@ -10,7 +10,7 @@ import { SubtitleManager } from "@/components/site/SubtitleManager";
 import { Button } from "@/components/ui/button";
 
 import { deleteTitle, postToTelegram, saveTitle, setTitleStatus } from "@/lib/catalog.functions";
-import { lookupTitleMetadata } from "@/lib/metadata-lookup.functions";
+import { backfillPublishedTrailers, lookupTitleMetadata } from "@/lib/metadata-lookup.functions";
 import { importPosterFromUrl } from "@/lib/subtitles.functions";
 import { describeTitle } from "@/lib/metadata.functions";
 import { MetadataHistory } from "@/components/site/MetadataHistory";
@@ -101,6 +101,7 @@ function CatalogPage() {
   const remove = useServerFn(deleteTitle);
   const enrich = useServerFn(describeTitle);
   const lookupMetadata = useServerFn(lookupTitleMetadata);
+  const backfillTrailers = useServerFn(backfillPublishedTrailers);
   const importPoster = useServerFn(importPosterFromUrl);
   const [metadataQuery, setMetadataQuery] = useState("");
   const [metadataBusy, setMetadataBusy] = useState(false);
@@ -134,6 +135,7 @@ function CatalogPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setSelected((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [trailersBusy, setTrailersBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -406,6 +408,24 @@ function CatalogPage() {
     setMetadataApplying(false);
   };
 
+  const addMissingTrailers = async () => {
+    if (trailersBusy) return;
+    setTrailersBusy(true);
+    setMessage({ text: "Checking published titles and searching TMDB for matching YouTube trailers…", error: false });
+    try {
+      const result = await backfillTrailers({ data: {} });
+      setMessage({
+        text: `Trailer backfill finished: ${result.updated} added, ${result.noMatch} had no exact trailer match, ${result.errors} lookup errors (checked ${result.checked} published titles without trailers).`,
+        error: result.errors > 0,
+      });
+      await load();
+    } catch (cause) {
+      setMessage({ text: cause instanceof Error ? cause.message : "Could not add trailers.", error: true });
+    } finally {
+      setTrailersBusy(false);
+    }
+  };
+
   const fillWithAi = async () => {
     if (!editing) return;
     setAiBusy(true);
@@ -499,6 +519,10 @@ function CatalogPage() {
             ))}
           </div>
           <span className="text-sm text-muted-foreground">{total} titles{loading ? " · Loading" : ""}</span>
+          <button type="button" onClick={() => void addMissingTrailers()} disabled={trailersBusy || !account.staff}
+            className="rounded-md border border-primary px-3 py-2 text-sm font-medium text-primary hover:bg-primary/5 disabled:opacity-50">
+            {trailersBusy ? "Finding trailers…" : "Add missing trailers to published titles"}
+          </button>
         </div>
 
         {message ? (
