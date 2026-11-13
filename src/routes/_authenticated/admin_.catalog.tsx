@@ -10,6 +10,7 @@ import { SubtitleManager } from "@/components/site/SubtitleManager";
 import { Button } from "@/components/ui/button";
 
 import { deleteTitle, postToTelegram, saveTitle, setTitleStatus } from "@/lib/catalog.functions";
+import { lookupTitleMetadata } from "@/lib/metadata-lookup.functions";
 import { describeTitle } from "@/lib/metadata.functions";
 import { MetadataHistory } from "@/components/site/MetadataHistory";
 import { addHistory, snapshot, type HistoryFields } from "@/lib/ai-history";
@@ -81,6 +82,12 @@ function CatalogPage() {
   const tg = useServerFn(postToTelegram);
   const remove = useServerFn(deleteTitle);
   const enrich = useServerFn(describeTitle);
+  const lookupMetadata = useServerFn(lookupTitleMetadata);
+  type MetadataMatch = Awaited<ReturnType<typeof lookupTitleMetadata>>[number];
+  const [metadataQuery, setMetadataQuery] = useState("");
+  const [metadataBusy, setMetadataBusy] = useState(false);
+  const [metadataMatches, setMetadataMatches] = useState<MetadataMatch[]>([]);
+  const [metadataSelected, setMetadataSelected] = useState<MetadataMatch | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
@@ -260,6 +267,55 @@ function CatalogPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [editing, closeEdit]);
+
+  const findMetadata = async () => {
+    if (!editing) return;
+    const query = (metadataQuery.trim() || editing.series_name || editing.name).trim();
+    if (!query) {
+      setAiNote("Enter a title name before searching.");
+      return;
+    }
+    setMetadataBusy(true);
+    setMetadataMatches([]);
+    setMetadataSelected(null);
+    setAiNote(null);
+    try {
+      const matches = await lookupMetadata({ data: { query } });
+      setMetadataMatches(matches);
+      setAiNote(matches.length ? `Found ${matches.length} metadata matches. Select the correct title to preview it.` : "No matches found.");
+    } catch (cause) {
+      setAiNote(cause instanceof Error ? cause.message : "Metadata lookup failed. Check the title and try again.");
+    } finally {
+      setMetadataBusy(false);
+    }
+  };
+
+  const applyMetadataToEdit = () => {
+    if (!editing || !metadataSelected) return;
+    const item = metadataSelected;
+    const fields: Partial<Row> = {
+      name: item.title,
+      ...(editing.kind === "series" ? { series_name: item.title } : {}),
+      year: Number(item.releaseYear) || editing.year,
+      synopsis: item.synopsis || editing.synopsis,
+      genres: item.genres.length ? item.genres : editing.genres,
+      director: item.director || editing.director,
+      cast_members: item.cast ? splitList(item.cast) : editing.cast_members,
+      country: item.country || editing.country,
+      language: item.language || editing.language,
+      runtime: item.runtimeMinutes ? `${item.runtimeMinutes} min` : editing.runtime,
+      maturity: item.maturityRating || editing.maturity,
+    };
+    const before = snapshot(editing as unknown as Record<string, unknown>);
+    const after = snapshot({ ...editing, ...fields } as unknown as Record<string, unknown>);
+    addHistory(editing.id, "Applied metadata lookup", before, after);
+    setHistoryKey((v) => v + 1);
+    patch(fields);
+    setMetadataMatches([]);
+    setMetadataSelected(null);
+    setMetadataQuery("");
+    setAiNote("Metadata copied into the edit form. Review the fields and press Save changes when ready.");
+  };
 
   const fillWithAi = async () => {
     if (!editing) return;
@@ -498,6 +554,39 @@ function CatalogPage() {
                 </button>
                 {aiNote ? <span className="text-xs text-muted-foreground">{aiNote}</span> : null}
               </div>
+              <section className="mt-5 rounded-lg border border-border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-medium text-foreground">Find official metadata</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">Search OMDb and TMDB, compare matches, then copy details into this edit form.</p>
+                  </div>
+                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Does not save automatically</span>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <input className={inputClass} value={metadataQuery} onChange={(e) => setMetadataQuery(e.target.value)} placeholder={editing.series_name || editing.name || "Film or series title"} />
+                  <button type="button" disabled={metadataBusy} onClick={() => void findMetadata()} className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50">
+                    {metadataBusy ? "Searching…" : "Search"}
+                  </button>
+                </div>
+                {metadataMatches.length ? (
+                  <div className="mt-3 grid gap-2">
+                    {metadataMatches.map((item, index) => (
+                      <button key={`${item.title}-${item.releaseYear}-${index}`} type="button" onClick={() => setMetadataSelected(item)} className={`rounded-md border p-3 text-left transition-colors ${metadataSelected === item ? "border-primary bg-primary/5" : "border-border hover:border-primary/60"}`}>
+                        <span className="block text-sm font-medium text-foreground">{item.title} {item.releaseYear ? `(${item.releaseYear})` : ""}</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">{item.genres.slice(0, 3).join(" · ") || "Genres unavailable"}{item.runtimeMinutes ? ` · ${item.runtimeMinutes} min` : ""}{item.imdbRating ? ` · IMDb ${item.imdbRating}` : ""}</span>
+                        <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{item.synopsis || "No synopsis available."}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {metadataSelected ? (
+                  <div className="mt-3 rounded-md border border-primary/40 p-3">
+                    <p className="text-xs font-medium text-foreground">Selected: {metadataSelected.title} {metadataSelected.releaseYear ? `(${metadataSelected.releaseYear})` : ""}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">This fills the editable metadata fields only. Your existing video, poster, publish status and catalogue record remain untouched until you save.</p>
+                    <button type="button" onClick={applyMetadataToEdit} className="mt-3 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground">Apply details to form</button>
+                  </div>
+                ) : null}
+              </section>
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
 
                 <L label="Name" wide><input className={inputClass} value={editing.name} onChange={(e) => patch({ name: e.target.value })} /></L>
