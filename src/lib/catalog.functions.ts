@@ -136,6 +136,14 @@ export const saveTitle = createServerFn({ method: "POST" })
         .from("catalog_titles").select(duplicateFields).eq("upload_key", data.upload_key).maybeSingle();
       if (existing) return { id: existing.id as string, duplicate: true, existing: existingSummary(existing) };
     }
+    if (!data.id && data.tmdb_id) {
+      const { data: byTmdb } = await context.supabase.from("catalog_titles").select(duplicateFields).eq("tmdb_id", data.tmdb_id).limit(1).maybeSingle();
+      if (byTmdb) return { id: byTmdb.id as string, duplicate: true, existing: existingSummary(byTmdb) };
+    }
+    if (!data.id && data.imdb_id) {
+      const { data: byImdb } = await context.supabase.from("catalog_titles").select(duplicateFields).eq("imdb_id", data.imdb_id).limit(1).maybeSingle();
+      if (byImdb) return { id: byImdb.id as string, duplicate: true, existing: existingSummary(byImdb) };
+    }
     if (!data.id) {
       let q = context.supabase.from("catalog_titles").select(duplicateFields).eq("kind", data.kind);
       q = data.kind === "series"
