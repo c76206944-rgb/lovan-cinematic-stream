@@ -101,7 +101,7 @@ function AdminPage() {
   const [metadataBusy, setMetadataBusy] = useState(false);
   const [metadataResult, setMetadataResult] = useState<{
     title: string; releaseYear: string; runtimeMinutes: number | null; synopsis: string;
-    genres: string[]; director: string; cast: string; country: string; maturityRating: string;
+    genres: string[]; director: string; cast: string; country: string; language: string; maturityRating: string;
     imdbRating: string; posterUrl: string | null; backdropUrl: string | null;
   } | null>(null);
   const [premium, setPremium] = useState(false);
@@ -228,7 +228,9 @@ function AdminPage() {
     setDirector(item.director);
     setCast(item.cast);
     setCountry(item.country);
+    setLanguage(item.language);
     setMaturity(item.maturityRating);
+    let posterUnavailable = !item.posterUrl;
     if (item.posterUrl) {
       try {
         const poster = await fetchMetadataPoster({ data: { posterUrl: item.posterUrl } });
@@ -237,13 +239,14 @@ function AdminPage() {
         const extension = poster.contentType.includes("png") ? "png" : poster.contentType.includes("webp") ? "webp" : "jpg";
         setPosterFile(new File([blob], `${item.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-poster.${extension}`, { type: poster.contentType }));
       } catch (cause) {
+        posterUnavailable = true;
         setError(cause instanceof Error ? cause.message : "Poster download failed. You can upload artwork manually.");
       }
-    } else {
-      setStatus("Metadata applied. TMDB did not have a poster; upload artwork manually.");
     }
     setMetadataResult(null);
-    setStatus("Metadata applied. All fields remain editable before upload.");
+    setStatus(posterUnavailable
+      ? "Metadata applied. Poster unavailable; upload artwork manually. All fields remain editable."
+      : "Metadata applied. All fields remain editable before upload.");
   };
 
   const runEnrich = async () => {
