@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Play } from "lucide-react";
 import type { Title } from "@/data/titles";
 
 type Props = {
@@ -12,9 +13,14 @@ export function TitleCard({ title, progress, className }: Props) {
     <Link
       to="/title/$titleId"
       params={{ titleId: title.id }}
-      className={`group block ${className ?? ""}`}
+      className={`group block rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${className ?? ""}`}
     >
-      <div className="relative overflow-hidden rounded-md border border-border bg-surface">
+      <div className="relative overflow-hidden rounded-lg border border-border bg-surface">
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/25 group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
+            <Play className="ml-0.5 size-5" fill="currentColor" />
+          </span>
+        </div>
         <img
           src={title.image}
           alt={title.name}
@@ -23,16 +29,16 @@ export function TitleCard({ title, progress, className }: Props) {
 
           width={1000}
           height={1500}
-          className="aspect-[2/3] w-full object-cover object-center"
+          className="aspect-[2/3] w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.035]"
         />
 
         {typeof progress === "number" ? (
-          <div className="absolute inset-x-0 bottom-0 h-0.5 bg-border">
-            <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+          <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-black/60">
+            <div className="h-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
           </div>
         ) : null}
       </div>
-      <p className="mt-2 truncate text-sm text-foreground">{title.name}</p>
+      <p className="mt-2 truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary">{title.name}</p>
       <p className="truncate text-xs text-muted-foreground">
         {[title.kind === "series" ? "Series" : "Film", title.year, title.language].filter(Boolean).join(" · ")}
       </p>
