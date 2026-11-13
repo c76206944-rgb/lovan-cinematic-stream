@@ -33,6 +33,7 @@ type TmdbTitle = {
   poster_path?: string | null;
   backdrop_path?: string | null;
   genre_ids?: number[];
+  imdb_id?: string | null;
 };
 
 const TMDB_IMAGE = "https://image.tmdb.org/t/p";
@@ -76,10 +77,15 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
     const imdbId = imdbIdFromQuery(query);
     const omdbBase = "https://www.omdbapi.com/";
     const tmdbBase = "https://api.themoviedb.org/3";
-    const candidates: { imdbID?: string; Title?: string; Year?: string; Type?: string }[] = [];
+    const candidates: { imdbID?: string; Title?: string; Year?: string; Type?: string; tmdbID?: number }[] = [];
 
+    const tmdbId = /^\d{1,12}$/.test(query) ? Number(query) : null;
     if (imdbId) {
       candidates.push({ imdbID: imdbId });
+    } else if (tmdbId) {
+      const detail = await readJson<TmdbTitle>(`${tmdbBase}/movie/${tmdbId}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB").catch(async () =>
+        readJson<TmdbTitle>(`${tmdbBase}/tv/${tmdbId}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB"));
+      candidates.push({ Title: detail.title ?? detail.name, Year: (detail.release_date ?? detail.first_air_date ?? "").slice(0, 4), Type: detail.title ? "movie" : "series", tmdbID: tmdbId });
     } else {
       // OMDb's search endpoint returns multiple matches and is case-insensitive.
       const omdbSearch = new URL(omdbBase);
@@ -123,7 +129,11 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
 
       const type = omdb.Type === "series" ? "tv" : "movie";
       let tmdbMatch: TmdbTitle | undefined;
-      if (omdb.imdbID) {
+      if (candidate.tmdbID) {
+        const type = candidate.Type === "series" ? "tv" : "movie";
+        tmdbMatch = await readJson<TmdbTitle>(`${tmdbBase}/${type}/${candidate.tmdbID}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB").catch(() => undefined);
+      }
+      if (!tmdbMatch && omdb.imdbID) {
         const found = await readJson<{ movie_results?: TmdbTitle[]; tv_results?: TmdbTitle[] }>(
           `${tmdbBase}/find/${encodeURIComponent(omdb.imdbID)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`,
           "TMDB",
@@ -204,8 +214,27 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
       if (selectedTrailer) trailerUrl = "https://www.youtube.com/watch?v=" + selectedTrailer.key;
 
       const runtimeMatch = (omdb.Runtime ?? "").match(/(\\d+)\\s*min/i);
+      const resolvedTmdbId = tmdbMatch?.id ?? candidate.tmdbID ?? null;
+      const resolvedImdbId = omdb.imdbID ?? null;
+      let duplicate: { id: string; video_path: string | null } | null = null;
+      if (resolvedTmdbId) {
+        const found = await context.supabase.from("catalog_titles").select("id,video_path").eq("tmdb_id", resolvedTmdbId).limit(1).maybeSingle();
+        duplicate = found.data ?? null;
+      }
+      if (!duplicate && resolvedImdbId) {
+        const found = await context.supabase.from("catalog_titles").select("id,video_path").eq("imdb_id", resolvedImdbId).limit(1).maybeSingle();
+        duplicate = found.data ?? null;
+      }
+      if (!duplicate) {
+        const found = await context.supabase.from("catalog_titles").select("id,video_path").ilike("name", omdb.Title).eq("year", Number((omdb.Year ?? "").slice(0, 4)) || 0).limit(1).maybeSingle();
+        duplicate = found.data ?? null;
+      }
       return {
         title: omdb.Title,
+        tmdbId: resolvedTmdbId,
+        imdbId: resolvedImdbId,
+        existing_title_id: duplicate?.id ?? null,
+        has_video: Boolean(duplicate?.video_path),
         releaseYear: (omdb.Year ?? "").match(/\\d{4}/)?.[0] ?? "",
         runtimeMinutes: runtimeMatch ? Number(runtimeMatch[1]) : null,
         synopsis: omdb.Plot && omdb.Plot !== "N/A" ? omdb.Plot : (tmdbMatch?.overview ?? ""),
