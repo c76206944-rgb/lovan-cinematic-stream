@@ -141,17 +141,31 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         }) ?? search.results?.[0];
       }
 
-      let posterUrl: string | null = tmdbMatch?.poster_path ? `${TMDB_IMAGE}/w780${tmdbMatch.poster_path}` : null;
-      let backdropUrl: string | null = tmdbMatch?.backdrop_path ? `${TMDB_IMAGE}/w1280${tmdbMatch.backdrop_path}` : null;
+      let posterUrl: string | null = tmdbMatch?.poster_path ? TMDB_IMAGE + "/w780" + tmdbMatch.poster_path : null;
+      let backdropUrl: string | null = tmdbMatch?.backdrop_path ? TMDB_IMAGE + "/w1280" + tmdbMatch.backdrop_path : null;
+      let trailerUrl: string | null = null;
       let genres = (omdb.Genre ?? "").split(",").map((value) => value.trim()).filter(Boolean);
       if (tmdbMatch) {
-        const detail = await readJson<{ genres?: { id: number; name: string }[]; poster_path?: string | null; backdrop_path?: string | null }>(
-          `${tmdbBase}/${type}/${tmdbMatch.id}?api_key=${encodeURIComponent(tmdbKey)}`,
+        const detail = await readJson<{
+          genres?: { id: number; name: string }[];
+          poster_path?: string | null;
+          backdrop_path?: string | null;
+          videos?: { results?: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
+        }>(
+          tmdbBase + "/" + type + "/" + tmdbMatch.id + "?append_to_response=videos&api_key=" + encodeURIComponent(tmdbKey),
           "TMDB",
-        ).catch(() => ({ genres: [], poster_path: null, backdrop_path: null }));
-        if (detail.poster_path) posterUrl = `${TMDB_IMAGE}/w780${detail.poster_path}`;
-        if (detail.backdrop_path) backdropUrl = `${TMDB_IMAGE}/w1280${detail.backdrop_path}`;
+        ).catch(() => ({ genres: [], poster_path: null, backdrop_path: null, videos: { results: [] } }));
+        if (detail.poster_path) posterUrl = TMDB_IMAGE + "/w780" + detail.poster_path;
+        if (detail.backdrop_path) backdropUrl = TMDB_IMAGE + "/w1280" + detail.backdrop_path;
         if (detail.genres?.length) genres = detail.genres.map((genre) => genre.name);
+        const videos = (detail.videos?.results ?? []).filter((video) =>
+          video.site === "YouTube" && video.type === "Trailer" && /^[A-Za-z0-9_-]{6,}$/.test(video.key),
+        );
+        const selectedTrailer = videos.find((video) => video.official && video.iso_639_1 === "en")
+          ?? videos.find((video) => video.official)
+          ?? videos.find((video) => video.iso_639_1 === "en")
+          ?? videos[0];
+        if (selectedTrailer) trailerUrl = "https://www.youtube.com/watch?v=" + selectedTrailer.key;
       }
 
       const runtimeMatch = (omdb.Runtime ?? "").match(/(\\d+)\\s*min/i);
@@ -169,6 +183,7 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         imdbRating: omdb.imdbRating === "N/A" ? "" : (omdb.imdbRating ?? ""),
         posterUrl,
         backdropUrl,
+        trailerUrl,
       };
     }));
 
