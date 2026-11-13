@@ -208,6 +208,9 @@ function TitleDetails() {
         <img
           src={title.image}
           alt=""
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
           width={1536}
           height={864}
           className="h-[58vh] min-h-[340px] w-full object-cover object-center"
