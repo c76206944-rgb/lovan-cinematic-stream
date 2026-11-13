@@ -1,0 +1,161 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+const LookupInput = z.object({ query: z.string().trim().min(1).max(300) });
+
+type OmdbTitle = {
+  Response?: string;
+  Error?: string;
+  Title?: string;
+  Year?: string;
+  Runtime?: string;
+  Plot?: string;
+  Genre?: string;
+  Director?: string;
+  Actors?: string;
+  Country?: string;
+  Language?: string;
+  Rated?: string;
+  imdbRating?: string;
+  imdbID?: string;
+  Type?: string;
+};
+
+type TmdbTitle = {
+  id: number;
+  title?: string;
+  name?: string;
+  overview?: string;
+  release_date?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  genre_ids?: number[];
+};
+
+const TMDB_IMAGE = "https://image.tmdb.org/t/p";
+const TMDB_GENRES: Record<number, string> = {
+  28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime",
+  99: "Documentary", 18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History",
+  27: "Horror", 10402: "Music", 9648: "Mystery", 10749: "Romance",
+  878: "Science Fiction", 10770: "TV Movie", 53: "Thriller", 10752: "War",
+  37: "Western", 10759: "Action & Adventure", 10762: "Kids", 10763: "News",
+  10764: "Reality", 10765: "Sci-Fi & Fantasy", 10766: "Soap", 10767: "Talk",
+  10768: "War & Politics",
+};
+
+function imdbIdFromQuery(query: string): string | null {
+  const trimmed = query.trim();
+  const match = trimmed.match(/(?:^|\/)(tt\d{7,10})(?:\b|\/|\?|$)/i);
+  return match?.[1]?.toLowerCase() ?? null;
+}
+
+async function readJson<T>(url: string, label: string): Promise<T> {
+  const response = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+  if (response.status === 429) throw new Error(`${label} rate limit reached. Wait a moment and try again.`);
+  if (!response.ok) throw new Error(`${label} returned an error (${response.status}). Try again later.`);
+  return response.json() as Promise<T>;
+}
+
+export const lookupTitleMetadata = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => LookupInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: staff } = await context.supabase.rpc("is_staff", { _user_id: context.userId });
+    if (!staff) throw new Error("Only studio staff can look up title metadata.");
+
+    const omdbKey = process.env.OMDB_API_KEY;
+    const tmdbKey = process.env.TMDB_API_KEY;
+    if (!omdbKey || !tmdbKey) {
+      throw new Error("Metadata lookup is not configured. Add OMDB_API_KEY and TMDB_API_KEY to the server environment.");
+    }
+
+    const query = data.query.trim();
+    const imdbId = imdbIdFromQuery(query);
+    const omdbUrl = new URL("https://www.omdbapi.com/");
+    omdbUrl.searchParams.set("apikey", omdbKey);
+    if (imdbId) omdbUrl.searchParams.set("i", imdbId);
+    else omdbUrl.searchParams.set("t", query);
+    const omdb = await readJson<OmdbTitle>(omdbUrl.toString(), "OMDb");
+    if (omdb.Response !== "True" || !omdb.Title) {
+      if (/limit|key|invalid/i.test(omdb.Error ?? "")) throw new Error(`OMDb: ${omdb.Error}`);
+      throw new Error("No matching movie or series was found. Try a more exact title or an IMDb ID/URL.");
+    }
+
+    const type = omdb.Type === "series" ? "tv" : "movie";
+    const tmdbBase = "https://api.themoviedb.org/3";
+    let tmdbMatch: TmdbTitle | undefined;
+    if (imdbId || omdb.imdbID) {
+      const id = imdbId ?? omdb.imdbID!;
+      const found = await readJson<{ movie_results?: TmdbTitle[]; tv_results?: TmdbTitle[] }>(
+        `${tmdbBase}/find/${encodeURIComponent(id)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`,
+        "TMDB",
+      );
+      tmdbMatch = (type === "tv" ? found.tv_results : found.movie_results)?.[0];
+    }
+    if (!tmdbMatch) {
+      const search = await readJson<{ results?: TmdbTitle[] }>(
+        `${tmdbBase}/search/${type}?query=${encodeURIComponent(omdb.Title)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
+        "TMDB",
+      );
+      const omdbYear = (omdb.Year ?? "").slice(0, 4);
+      tmdbMatch = search.results?.find((item) => {
+        const date = type === "tv" ? item.first_air_date : item.release_date;
+        return !omdbYear || !date || date.startsWith(omdbYear);
+      }) ?? search.results?.[0];
+    }
+
+    let posterUrl: string | null = tmdbMatch?.poster_path ? `${TMDB_IMAGE}/w780${tmdbMatch.poster_path}` : null;
+    let backdropUrl: string | null = tmdbMatch?.backdrop_path ? `${TMDB_IMAGE}/w1280${tmdbMatch.backdrop_path}` : null;
+    let genres = (omdb.Genre ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+    if (tmdbMatch) {
+      const detail = await readJson<{ genres?: { id: number; name: string }[]; poster_path?: string | null; backdrop_path?: string | null }>(
+        `${tmdbBase}/${type}/${tmdbMatch.id}?api_key=${encodeURIComponent(tmdbKey)}`,
+        "TMDB",
+      );
+      if (detail.poster_path) posterUrl = `${TMDB_IMAGE}/w780${detail.poster_path}`;
+      if (detail.backdrop_path) backdropUrl = `${TMDB_IMAGE}/w1280${detail.backdrop_path}`;
+      if (detail.genres?.length) genres = detail.genres.map((genre) => genre.name);
+    }
+
+    const runtimeMatch = (omdb.Runtime ?? "").match(/(\d+)\s*min/i);
+    return {
+      title: omdb.Title,
+      releaseYear: (omdb.Year ?? "").match(/\d{4}/)?.[0] ?? "",
+      runtimeMinutes: runtimeMatch ? Number(runtimeMatch[1]) : null,
+      synopsis: omdb.Plot && omdb.Plot !== "N/A" ? omdb.Plot : (tmdbMatch?.overview ?? ""),
+      genres,
+      director: omdb.Director === "N/A" ? "" : (omdb.Director ?? ""),
+      cast: omdb.Actors === "N/A" ? "" : (omdb.Actors ?? ""),
+      country: omdb.Country === "N/A" ? "" : (omdb.Country ?? ""),
+      maturityRating: omdb.Rated === "N/A" ? "" : (omdb.Rated ?? ""),
+      imdbRating: omdb.imdbRating === "N/A" ? "" : (omdb.imdbRating ?? ""),
+      posterUrl,
+      backdropUrl,
+    };
+  });
+
+export const downloadMetadataPoster = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    posterUrl: z.string().url().refine((value) => {
+      const url = new URL(value);
+      return url.protocol === "https:" && url.hostname === "image.tmdb.org" && url.pathname.startsWith("/t/p/");
+    }, "Only official TMDB poster URLs are allowed."),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: staff } = await context.supabase.rpc("is_staff", { _user_id: context.userId });
+    if (!staff) throw new Error("Only studio staff can download poster artwork.");
+    const response = await fetch(data.posterUrl, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("The high-resolution poster could not be downloaded. You can still use the metadata and upload artwork manually.");
+    const type = response.headers.get("content-type") ?? "";
+    if (!/^image\/(jpeg|png|webp)$/i.test(type)) throw new Error("TMDB returned an unsupported poster image.");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > 12 * 1024 * 1024) throw new Error("The poster is larger than 12 MB. Upload a smaller image manually.");
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return { dataUrl: `data:${type};base64,${btoa(binary)}`, contentType: type };
+  });
