@@ -40,6 +40,7 @@ type CatalogRow = {
 type StageState = { state: "idle" | "active" | "complete" | "failed"; progress: number; detail: string };
 type SaveStage = "video" | "poster" | "validation" | "catalogue";
 type ExistingRecord = { id: string; name: string; kind: Kind; seriesName: string; season: number | null; episode: number | null; year: number; published: boolean; archived: boolean };
+type MetadataResult = { title: string; releaseYear: string; runtimeMinutes: number | null; synopsis: string; genres: string[]; director: string; cast: string; country: string; language: string; maturityRating: string; imdbRating: string; posterUrl: string | null; backdropUrl: string | null };
 
 const initialStages: Record<SaveStage, StageState> = {
   video: { state: "idle", progress: 0, detail: "Waiting" },
@@ -99,11 +100,8 @@ function AdminPage() {
   const [year, setYear] = useState("");
   const [metadataQuery, setMetadataQuery] = useState("");
   const [metadataBusy, setMetadataBusy] = useState(false);
-  const [metadataResult, setMetadataResult] = useState<{
-    title: string; releaseYear: string; runtimeMinutes: number | null; synopsis: string;
-    genres: string[]; director: string; cast: string; country: string; language: string; maturityRating: string;
-    imdbRating: string; posterUrl: string | null; backdropUrl: string | null;
-  } | null>(null);
+  const [metadataResult, setMetadataResult] = useState<MetadataResult | null>(null);
+  const [metadataMatches, setMetadataMatches] = useState<MetadataResult[]>([]);
   const [premium, setPremium] = useState(false);
   const [published, setPublished] = useState(false);
   const [offlineAllowed, setOfflineAllowed] = useState(false);
@@ -205,10 +203,12 @@ function AdminPage() {
     setStatus(null);
     setMetadataBusy(true);
     setMetadataResult(null);
+    setMetadataMatches([]);
     try {
       const result = await lookupMetadata({ data: { query } });
-      setMetadataResult(result);
-      setStatus("Metadata found. Review it, then apply it to the editable form.");
+      setMetadataMatches(result);
+      setMetadataResult(null);
+      setStatus(`Found ${result.length} possible match(es). Choose the correct title below.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Metadata lookup failed. Try again.");
     } finally {
@@ -560,6 +560,30 @@ function AdminPage() {
               {enriching ? "Working" : "Fill in details with AI"}
             </button>
           </section>
+
+          {metadataMatches.length > 0 ? (
+            <section className="rounded-lg border border-border p-5">
+              <h2 className="text-sm font-medium text-foreground">Search matches ({metadataMatches.length})</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Choose the correct film or series. Search ignores capitalisation and checks both OMDb and TMDB results.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {metadataMatches.map((item, index) => (
+                  <button
+                    key={`${item.title}-${item.releaseYear}-${index}`}
+                    type="button"
+                    onClick={() => setMetadataResult(item)}
+                    className={`flex gap-3 rounded-md border p-3 text-left transition-colors ${metadataResult === item ? "border-primary bg-primary/5" : "border-border hover:border-primary/60"}`}
+                  >
+                    {item.posterUrl ? <img src={item.posterUrl} alt="" className="h-24 w-16 shrink-0 rounded object-cover" /> : <div className="h-24 w-16 shrink-0 rounded bg-surface" />}
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-foreground">{item.title}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{item.releaseYear || "Year unavailable"} · {item.genres.slice(0, 2).join(", ") || "Genre unavailable"}</span>
+                      {item.imdbRating ? <span className="mt-1 block text-xs text-muted-foreground">IMDb {item.imdbRating}</span> : null}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           {metadataResult ? (
             <section className="rounded-lg border border-primary/40 p-5">
