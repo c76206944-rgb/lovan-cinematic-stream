@@ -312,7 +312,7 @@ export function Player({
           crossOrigin={corsOk ? "anonymous" : undefined}
           autoPlay
           playsInline
-          preload="auto"
+          preload="metadata"
           controlsList="nodownload nofullscreen"
           onContextMenu={(e) => e.preventDefault()}
           onError={(e) => onLinkExpired?.(e.currentTarget.currentTime || 0)}
