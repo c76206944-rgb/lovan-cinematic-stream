@@ -9,7 +9,7 @@ export function ConnectionBanner() {
     const conn = (navigator as Navigator & { connection?: Conn }).connection;
     const check = () => {
       if (!navigator.onLine) setState("offline");
-      else if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType ?? ""))) setState("slow");
+      else if (conn && (conn.saveData || /(^|-)2g$|^3g$/.test(conn.effectiveType ?? ""))) setState("slow");
       else setState("ok");
     };
     check();
@@ -24,9 +24,9 @@ export function ConnectionBanner() {
   }, []);
   if (state === "ok") return null;
   return (
-    <div className="border-b border-border bg-surface px-4 py-2 text-center text-xs text-muted-foreground">
-      {state === "offline" ? "You are offline. " : "Your connection is slow. "}
-      <Link to="/downloads" className="text-primary underline">Watch your saved downloads</Link>
+    <div role="status" aria-live="polite" className="border-b border-border bg-surface px-4 py-2 text-center text-xs text-muted-foreground">
+      {state === "offline" ? "You're offline. " : "Slow connection detected — images and video may take longer. "}
+      <Link to="/downloads" className="text-primary underline">Watch saved downloads</Link>
     </div>
   );
 }
