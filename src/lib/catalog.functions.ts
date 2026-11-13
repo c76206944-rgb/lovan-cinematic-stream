@@ -55,6 +55,16 @@ const TitleInput = z
     ad_notes: z.string().trim().max(2000),
     video_path: z.string().regex(/^((r2|b2)\/)?videos\/[A-Za-z0-9._-]+$/).nullable().optional(),
     poster_url: z.string().regex(/^posters\/[A-Za-z0-9._-]+$/).nullable().optional(),
+    trailer_url: z.string().trim().max(500).nullable().default(null).refine((value) => {
+      if (!value) return true;
+      try {
+        const url = new URL(value);
+        if (url.protocol !== "https:" || !["youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"].includes(url.hostname)) return false;
+        return (url.pathname === "/watch" && Boolean(url.searchParams.get("v"))) ||
+          /^\/(embed|shorts)\/[A-Za-z0-9_-]{6,}/.test(url.pathname) ||
+          (url.hostname === "youtu.be" && /^\/[A-Za-z0-9_-]{6,}/.test(url.pathname));
+      } catch { return false; }
+    }, "Use a valid YouTube trailer URL."),
     offline_allowed: z.boolean().optional(),
     upload_key: z.string().uuid().optional(),
     // Copy this poster to other episodes of the same series that have no poster yet.
