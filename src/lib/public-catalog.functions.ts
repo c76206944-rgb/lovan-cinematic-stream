@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Title } from "@/data/titles";
 
 const fields =
-  "id, name, kind, year, country, language, genres, runtime, maturity, synopsis, director, cast_members, poster_url, series_name, season, episode, episode_title, video_path, video_bytes, offline_allowed, created_at";
+  "id, name, kind, year, country, language, genres, runtime, maturity, synopsis, director, cast_members, poster_url, trailer_url, series_name, season, episode, episode_title, video_path, video_bytes, offline_allowed, created_at";
 
 /** Every published title, with short lived poster links. Storage paths are never returned. */
 export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Promise<Title[]> => {
@@ -69,6 +69,7 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
       runtime: r.runtime ?? "",
       maturity: r.maturity ?? "",
       image: (r.poster_url && signed.get(r.poster_url)) || "",
+      trailerUrl: r.trailer_url ?? null,
       synopsis: r.synopsis ?? "",
       director: r.director ?? "",
       cast: r.cast_members ?? [],
