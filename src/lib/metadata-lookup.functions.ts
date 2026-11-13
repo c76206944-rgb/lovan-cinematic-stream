@@ -129,6 +129,7 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
       director: omdb.Director === "N/A" ? "" : (omdb.Director ?? ""),
       cast: omdb.Actors === "N/A" ? "" : (omdb.Actors ?? ""),
       country: omdb.Country === "N/A" ? "" : (omdb.Country ?? ""),
+      language: omdb.Language === "N/A" ? "" : (omdb.Language ?? ""),
       maturityRating: omdb.Rated === "N/A" ? "" : (omdb.Rated ?? ""),
       imdbRating: omdb.imdbRating === "N/A" ? "" : (omdb.imdbRating ?? ""),
       posterUrl,
