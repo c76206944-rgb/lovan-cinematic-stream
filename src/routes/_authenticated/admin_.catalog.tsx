@@ -16,6 +16,52 @@ import { describeTitle } from "@/lib/metadata.functions";
 import { MetadataHistory } from "@/components/site/MetadataHistory";
 import { addHistory, snapshot, type HistoryFields } from "@/lib/ai-history";
 
+export type StreamStatusOption = "self_hosted" | "stream_only" | "coming_soon";
+
+export const STREAMING_MODE_OPTIONS: Array<{ value: StreamStatusOption; label: string }> = [
+  { value: "stream_only", label: "Stream Online (VidLink / External embed)" },
+  { value: "self_hosted", label: "Self-Hosted Video (B2 / R2 storage)" },
+  { value: "coming_soon", label: "Coming Soon" },
+];
+
+export function resolveEditorStreamStatus(editing: {
+  stream_status?: StreamStatusOption | null;
+  video_path?: string | null;
+}): StreamStatusOption {
+  return editing.stream_status ?? (editing.video_path ? "self_hosted" : "stream_only");
+}
+
+export function StreamingModeSelector({
+  value,
+  onChange,
+  className,
+}: {
+  value: StreamStatusOption;
+  onChange?: (val: StreamStatusOption) => void;
+  className?: string;
+}) {
+  return (
+    <div data-testid="streaming-mode-field">
+      <label className="block text-xs font-semibold text-foreground mb-1.5">Streaming Mode</label>
+      <select
+        data-testid="streaming-mode-select"
+        className={className}
+        value={value}
+        onChange={(e) => onChange?.(e.target.value as StreamStatusOption)}
+      >
+        {STREAMING_MODE_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+      <span className="mt-1 block text-[11px] text-muted-foreground">
+        Stream Online enables immediate playback via external embed (VidLink) even when no self-hosted video file is uploaded.
+      </span>
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/_authenticated/admin_/catalog")({
   validateSearch: (search: Record<string, unknown>): { edit?: string } =>
     typeof search["edit"] === "string" ? { edit: search["edit"] } : {},
@@ -771,20 +817,11 @@ function CatalogPage() {
               </div>
               <div className="mt-6 rounded-lg border border-border bg-surface/40 p-4">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">Streaming & Publishing</p>
-                <L label="Streaming Mode" wide>
-                  <select
-                    className={inputClass}
-                    value={editing.stream_status ?? (editing.video_path ? "self_hosted" : "stream_only")}
-                    onChange={(e) => patch({ stream_status: e.target.value as "self_hosted" | "stream_only" | "coming_soon" })}
-                  >
-                    <option value="stream_only">Stream Online (VidLink / External embed)</option>
-                    <option value="self_hosted">Self-Hosted Video (B2 / R2 storage)</option>
-                    <option value="coming_soon">Coming Soon</option>
-                  </select>
-                  <span className="mt-1 block text-[11px] text-muted-foreground">
-                    Stream Online enables immediate playback via external embed (VidLink) even when no self-hosted video file is uploaded.
-                  </span>
-                </L>
+                <StreamingModeSelector
+                  className={inputClass}
+                  value={resolveEditorStreamStatus(editing)}
+                  onChange={(val) => patch({ stream_status: val })}
+                />
                 <div className="mt-4 space-y-3 text-sm text-foreground">
                   <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.premium} onChange={(e) => patch({ premium: e.target.checked })} />Premium only</label>
                   <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.ad_enabled} onChange={(e) => patch({ ad_enabled: e.target.checked })} />Show adverts to free viewers</label>

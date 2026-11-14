@@ -5,6 +5,23 @@ import type { Title } from "@/data/titles";
 const fields =
   "id, name, kind, year, country, language, genres, runtime, maturity, synopsis, director, cast_members, poster_url, trailer_url, series_name, season, episode, episode_title, video_path, video_bytes, offline_allowed, stream_status, tmdb_id, imdb_id, created_at";
 
+export function mapCatalogStreamFields(r: {
+  video_path?: string | null;
+  stream_status?: "self_hosted" | "stream_only" | "coming_soon" | null;
+}): {
+  streamStatus: "self_hosted" | "stream_only" | "coming_soon";
+  hasVideo: boolean;
+  canDownload: boolean;
+} {
+  const streamStatus = r.stream_status ?? (r.video_path ? "self_hosted" : "stream_only");
+  const hasVideo = Boolean(r.video_path) && streamStatus === "self_hosted";
+  return {
+    streamStatus,
+    hasVideo,
+    canDownload: hasVideo,
+  };
+}
+
 /** Every published title, with short lived poster links. Storage paths are never returned. */
 export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Promise<Title[]> => {
   try {
@@ -77,9 +94,9 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
       season: r.season,
       episode: r.episode,
       episodeTitle: r.episode_title || (r.kind === "series" ? r.name : ""),
-      hasVideo: Boolean(r.video_path) && (r.stream_status ?? (r.video_path ? "self_hosted" : "stream_only")) === "self_hosted",
-      canDownload: Boolean(r.video_path) && (r.stream_status ?? (r.video_path ? "self_hosted" : "stream_only")) === "self_hosted",
-      streamStatus: r.stream_status ?? (r.video_path ? "self_hosted" : "stream_only"),
+      hasVideo: mapCatalogStreamFields(r).hasVideo,
+      canDownload: mapCatalogStreamFields(r).canDownload,
+      streamStatus: mapCatalogStreamFields(r).streamStatus,
       tmdbId: r.tmdb_id ?? null,
       imdbId: r.imdb_id ?? null,
       addedAt: r.created_at,

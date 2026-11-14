@@ -28,6 +28,63 @@ function formatSize(bytes: number): string {
 
 type ViewTitle = Title;
 
+export function resolvePlaybackAction(title: {
+  hasVideo?: boolean;
+  streamStatus?: "self_hosted" | "stream_only" | "coming_soon" | null;
+}) {
+  const isSelfHosted = Boolean(title.hasVideo && title.streamStatus === "self_hosted");
+  return {
+    isSelfHosted,
+    primaryButtonText: isSelfHosted ? "Play" : "Stream Online",
+    showSecondaryStreamButton: isSelfHosted,
+  };
+}
+
+export function TitlePlaybackButtons({
+  title,
+  onPlay,
+  onStreamOnline,
+}: {
+  title: {
+    hasVideo?: boolean;
+    streamStatus?: "self_hosted" | "stream_only" | "coming_soon" | null;
+  };
+  onPlay?: () => void;
+  onStreamOnline?: () => void;
+}) {
+  const action = resolvePlaybackAction(title);
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="primary-playback-button"
+        onClick={() => {
+          if (action.isSelfHosted) {
+            onPlay?.();
+          } else {
+            onStreamOnline?.();
+          }
+        }}
+        className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+      >
+        <Play className="size-4" strokeWidth={1.5} />
+        {action.primaryButtonText}
+      </button>
+      {action.showSecondaryStreamButton ? (
+        <button
+          type="button"
+          data-testid="secondary-stream-button"
+          onClick={() => onStreamOnline?.()}
+          className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+        >
+          <Play className="size-4" strokeWidth={1.5} />
+          Stream Online
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export const Route = createFileRoute("/title/$titleId")({
   loader: async ({ params, context }): Promise<{ title: ViewTitle; seriesEpisodes: ViewTitle[] }> => {
     const all = await context.queryClient.ensureQueryData(catalogQuery);
@@ -278,37 +335,18 @@ function TitleDetails() {
             <TitleRating titleId={title.id} />
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  if (title.hasVideo && title.streamStatus === "self_hosted") {
-                    setShowEmbed(false);
-                    void startPlay();
-                  } else {
-                    setVideoUrl(null);
-                    setShowEmbed(true);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }
+              <TitlePlaybackButtons
+                title={title}
+                onPlay={() => {
+                  setShowEmbed(false);
+                  void startPlay();
                 }}
-                className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-              >
-                <Play className="size-4" strokeWidth={1.5} />
-                {title.hasVideo && title.streamStatus === "self_hosted" ? "Play" : "Stream Online"}
-              </button>
-              {title.hasVideo && title.streamStatus === "self_hosted" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVideoUrl(null);
-                    setShowEmbed(true);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface"
-                >
-                  <Play className="size-4" strokeWidth={1.5} />
-                  Stream Online
-                </button>
-              ) : null}
+                onStreamOnline={() => {
+                  setVideoUrl(null);
+                  setShowEmbed(true);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
               <button
                 type="button"
                 onClick={async () => { const ok = await list.toggle(title.id); if (!ok) setPlayMsg("Sign in to save titles to My List."); }}
