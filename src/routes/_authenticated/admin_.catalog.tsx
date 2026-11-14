@@ -727,6 +727,26 @@ function CatalogPage() {
                 </button>
                 {aiNote ? <span className="text-xs text-muted-foreground">{aiNote}</span> : null}
               </div>
+              <div className="mt-4 rounded-lg border border-border bg-surface/40 p-4">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">Streaming & Publishing</p>
+                <StreamingModeSelector
+                  className={inputClass}
+                  value={resolveEditorStreamStatus(editing)}
+                  hasVideo={Boolean(editing.video_path)}
+                  onChange={(val) => patch({ stream_status: val })}
+                />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {editing.video_path
+                    ? "MP4 uploaded: LOVAN will play your own video. The external Stream Online option is automatically disabled."
+                    : "No MP4 uploaded: Stream Online can be used temporarily. Uploading an MP4 automatically switches this title to your own video."}
+                </p>
+                <div className="mt-4 space-y-3 text-sm text-foreground">
+                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.premium} onChange={(e) => patch({ premium: e.target.checked })} />Premium only</label>
+                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.ad_enabled} onChange={(e) => patch({ ad_enabled: e.target.checked })} />Show adverts to free viewers</label>
+                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.published} onChange={(e) => patch({ published: e.target.checked })} />Published</label>
+                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.offline_allowed} onChange={(e) => patch({ offline_allowed: e.target.checked })} />Approved for offline viewing</label>
+                </div>
+              </div>
               <section className="mt-5 rounded-lg border border-border p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -818,26 +838,6 @@ function CatalogPage() {
                   }}
                 />
 
-              </div>
-              <div className="mt-6 rounded-lg border border-border bg-surface/40 p-4">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">Streaming & Publishing</p>
-                <StreamingModeSelector
-                  className={inputClass}
-                  value={resolveEditorStreamStatus(editing)}
-                  hasVideo={Boolean(editing.video_path)}
-                  onChange={(val) => patch({ stream_status: val })}
-                />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {editing.video_path
-                    ? "MP4 uploaded: LOVAN will play your own video. The external Stream Online option is automatically disabled."
-                    : "No MP4 uploaded: Stream Online can be used temporarily. Uploading an MP4 automatically switches this title to your own video."}
-                </p>
-                <div className="mt-4 space-y-3 text-sm text-foreground">
-                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.premium} onChange={(e) => patch({ premium: e.target.checked })} />Premium only</label>
-                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.ad_enabled} onChange={(e) => patch({ ad_enabled: e.target.checked })} />Show adverts to free viewers</label>
-                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.published} onChange={(e) => patch({ published: e.target.checked })} />Published</label>
-                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.offline_allowed} onChange={(e) => patch({ offline_allowed: e.target.checked })} />Approved for offline viewing</label>
-                </div>
               </div>
               <MetadataHistory titleId={editing.id} refreshKey={historyKey} onApply={applyHistory} />
               <button type="submit" disabled={busy === editing.id} className="mt-6 w-full rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
