@@ -138,13 +138,15 @@ export const resolveExternalStreamIds = createServerFn({ method: "POST" })
     const exactName = normalize(data.title);
     const matches = (payload.results ?? []).filter((item) => {
       const candidate = normalize(type === "tv" ? item.name ?? "" : item.title ?? "");
-      const date = type === "tv" ? item.first_air_date : item.release_date;
-      return candidate === exactName && (!data.year || !date || date.slice(0, 4) === String(data.year));
+      return candidate === exactName;
     });
-    const match = matches.find((item) => {
+    const yearMatch = matches.find((item) => {
       const date = type === "tv" ? item.first_air_date : item.release_date;
       return data.year && date?.slice(0, 4) === String(data.year);
-    }) ?? matches[0];
+    });
+    // Prefer the exact year. If the catalogue year is wrong, accept a single
+    // unambiguous exact-title result rather than failing on stale metadata.
+    const match = yearMatch ?? (matches.length === 1 ? matches[0] : undefined);
     if (!match) throw new Error("No exact TMDB match was found for this title and year.");
     const detailUrl = new URL(`https://api.themoviedb.org/3/${type}/${match.id}`);
     detailUrl.searchParams.set("api_key", apiKey);
