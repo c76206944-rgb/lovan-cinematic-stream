@@ -460,4 +460,502 @@ function AdminPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[14
+    <div className="mx-auto max-w-[1400px] px-4 py-10 sm:px-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">Upload studio</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Signed in as {email}. Add a film or an episode to the catalogue.
+          </p>
+        </div>
+        <div className="flex gap-2 rounded-md border border-border p-1">
+          {(["movie", "series"] as Kind[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setKind(option)}
+              className={`rounded px-4 py-1.5 text-sm transition-colors ${
+                kind === option
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {option === "movie" ? "Film" : "Series"}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div className="mt-4">
+        <AdminTabs />
+      </div>
+
+      <form id="upload-form" onSubmit={save} className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-8">
+          <section className="rounded-lg border border-border p-5">
+            <h2 className="text-sm font-medium text-foreground">Title</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Field label={kind === "series" ? "Series name" : "Film name"}>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      className={inputClass}
+                      value={name}
+                      onChange={(event) => {
+                        setName(event.target.value);
+                        setMetadataQuery(event.target.value);
+                        if (kind === "series") setSeriesName(event.target.value);
+                      }}
+                      required
+                    />
+                    <button type="button" onClick={runMetadataLookup} disabled={metadataBusy} className="shrink-0 rounded-md border border-primary px-4 py-2 text-sm text-primary disabled:opacity-50">
+                      {metadataBusy ? "Searching…" : "Auto-fill Details"}
+                    </button>
+                  </div>
+                </Field>
+                <div className="mt-2">
+                  <input className={inputClass} value={metadataQuery} onChange={(event) => setMetadataQuery(event.target.value)} placeholder="Optional: IMDb ID, TMDb ID, or IMDb URL" aria-label="IMDb ID or URL for metadata lookup" />
+                  <p className="mt-1 text-xs text-muted-foreground">Search by title, IMDb ID (tt…), TMDb numeric ID, or IMDb URL.</p>
+                </div>
+              </div>
+              <Field label="Release year">
+                <input
+                  className={inputClass}
+                  inputMode="numeric"
+                  value={year}
+                  onChange={(event) => setYear(event.target.value)}
+                />
+              </Field>
+              {kind === "series" ? (
+                <>
+                  <Field label="Season">
+                    <input
+                      className={inputClass}
+                      inputMode="numeric"
+                      value={season}
+                      onChange={(event) => setSeason(event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Episode number">
+                    <input
+                      className={inputClass}
+                      inputMode="numeric"
+                      value={episode}
+                      onChange={(event) => setEpisode(event.target.value)}
+                    />
+                  </Field>
+                  <div className="sm:col-span-2">
+                    <Field label="Episode title">
+                      <input
+                        className={inputClass}
+                        value={episodeTitle}
+                        onChange={(event) => setEpisodeTitle(event.target.value)}
+                      />
+                    </Field>
+                  </div>
+                </>
+              ) : null}
+              <div className="sm:col-span-2">
+                <Field label="Notes for the assistant">
+                  <textarea
+                    className={`${inputClass} min-h-24`}
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder="A few lines about the story, the cast and where it was filmed."
+                  />
+                </Field>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={runEnrich}
+              disabled={enriching}
+              className="mt-4 rounded-md border border-primary px-4 py-2 text-sm text-primary transition-opacity hover:opacity-80 disabled:opacity-50"
+            >
+              {enriching ? "Working" : "Fill in details with AI"}
+            </button>
+          </section>
+
+          {metadataMatches.length > 0 ? (
+            <section className="rounded-lg border border-border p-5">
+              <h2 className="text-sm font-medium text-foreground">Search matches ({metadataMatches.length})</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Choose the correct film or series. Search ignores capitalisation and checks both OMDb and TMDB results.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {metadataMatches.map((item, index) => (
+                  <button
+                    key={`${item.title}-${item.releaseYear}-${index}`}
+                    type="button"
+                    onClick={() => {
+                      setMetadataResult(item);
+                      setAttachExistingId(null);
+                    }}
+                    className={`flex gap-3 rounded-md border p-3 text-left transition-colors ${metadataResult === item ? "border-primary bg-primary/5" : "border-border hover:border-primary/60"}`}
+                  >
+                    {item.posterUrl ? <img src={item.posterUrl} alt="" className="h-24 w-16 shrink-0 rounded object-cover" /> : <div className="h-24 w-16 shrink-0 rounded bg-surface" />}
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-foreground">{item.title}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{item.releaseYear || "Year unavailable"} · {item.genres.slice(0, 2).join(", ") || "Genre unavailable"}</span>
+                      {item.imdbRating ? <span className="mt-1 block text-xs text-muted-foreground">IMDb {item.imdbRating}</span> : null}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {metadataResult?.existing_title_id ? (
+            <section className="rounded-lg border border-destructive/50 bg-destructive/5 p-4">
+              <p className="text-sm font-semibold text-foreground">This title already exists in your catalogue</p>
+              <Link to="/title/$titleId" params={{ titleId: metadataResult.existing_title_id }} className="mt-2 inline-block text-sm text-primary underline">Open Existing Title</Link>
+              <button
+                type="button"
+                onClick={() => setAttachExistingId(metadataResult.existing_title_id ?? null)}
+                aria-pressed={attachExistingId === metadataResult.existing_title_id}
+                className={`ml-3 rounded-md border px-3 py-1.5 text-sm ${attachExistingId === metadataResult.existing_title_id ? "border-primary bg-primary/10 text-primary" : "border-primary text-primary"}`}
+              >
+                {attachExistingId === metadataResult.existing_title_id ? "Selected for attachment" : "Attach to Existing Title"}
+              </button>
+              <p className="mt-2 text-xs text-muted-foreground">Attaching a video updates the existing record and keeps its title ID, bookmarks and comments.</p>
+            </section>
+          ) : null}
+
+          {metadataResult ? (
+            <section className="rounded-lg border border-primary/40 p-5">
+              <h2 className="text-sm font-medium text-foreground">Metadata preview</h2>
+              <div className="mt-3 flex gap-4">
+                {metadataResult.posterUrl ? <img src={metadataResult.posterUrl} alt={`${metadataResult.title} poster`} className="w-24 shrink-0 self-start rounded-md border border-border object-cover" /> : null}
+                <div className="min-w-0 space-y-1 text-sm">
+                  <p className="font-medium text-foreground">{metadataResult.title} {metadataResult.releaseYear ? `(${metadataResult.releaseYear})` : ""}</p>
+                  <p className="text-xs text-muted-foreground">{metadataResult.runtimeMinutes ? `${metadataResult.runtimeMinutes} min · ` : ""}{metadataResult.genres.join(", ") || "Genres unavailable"}{metadataResult.imdbRating ? ` · IMDb ${metadataResult.imdbRating}` : ""}</p>
+                  <p className="text-sm text-muted-foreground">{metadataResult.synopsis || "No synopsis available."}</p>
+                </div>
+              </div>
+              <div className="mt-4 flex gap-2">
+                <button type="button" onClick={() => void applyMetadata()} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Apply to form</button>
+                <button type="button" onClick={() => setMetadataResult(null)} className="rounded-md border border-border px-4 py-2 text-sm text-foreground">Discard</button>
+              </div>
+            </section>
+          ) : null}
+
+          {review ? (
+            <section className="rounded-lg border border-primary/40 p-5">
+              <h2 className="text-sm font-medium text-foreground">Review AI suggestions</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {review.recognized ? `Matched: ${review.matchedTitle || "known title"}.` : "Not recognized as a known title."} Overall confidence {review.confidence}. Verified items are ticked. Cast, director and year that could not be confirmed were removed.
+              </p>
+              <ul className="mt-4 divide-y divide-border rounded-md border border-border">
+                {review.items.map((item) => (
+                  <li key={item.key} className="flex gap-3 p-3 text-sm">
+                    <input
+                      type="checkbox"
+                      disabled={!item.value}
+                      checked={Boolean(accepted[item.key])}
+                      onChange={(e) => setAccepted((c) => ({ ...c, [item.key]: e.target.checked }))}
+                      className="mt-1 h-4 w-4 accent-[var(--color-primary)]"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                        {item.key} · {item.source === "known_title" ? "known title" : item.source} · {item.confidence}
+                        {item.verified ? " · verified" : ""}
+                      </p>
+                      <p className="mt-1 break-words text-foreground">{item.value || "No suggestion"}</p>
+                      {item.warning ? <p className="mt-1 text-xs text-primary">{item.warning}</p> : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 flex gap-2">
+                <button type="button" onClick={applyReview} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">
+                  Apply selected
+                </button>
+                <button type="button" onClick={() => setReview(null)} className="rounded-md border border-border px-4 py-2 text-sm text-foreground">
+                  Discard
+                </button>
+              </div>
+            </section>
+          ) : null}
+
+          <section className="rounded-lg border border-border p-5">
+            <h2 className="text-sm font-medium text-foreground">Details</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Field label="Synopsis">
+                  <textarea
+                    className={`${inputClass} min-h-28`}
+                    value={synopsis}
+                    onChange={(event) => setSynopsis(event.target.value)}
+                  />
+                </Field>
+              </div>
+              <Field label="Genres, separated by commas">
+                <input
+                  className={inputClass}
+                  value={genres}
+                  onChange={(event) => setGenres(event.target.value)}
+                />
+              </Field>
+              <Field label="Cast, separated by commas">
+                <input
+                  className={inputClass}
+                  value={castMembers}
+                  onChange={(event) => setCast(event.target.value)}
+                />
+              </Field>
+              <Field label="Director">
+                <input
+                  className={inputClass}
+                  value={director}
+                  onChange={(event) => setDirector(event.target.value)}
+                />
+              </Field>
+              <Field label="Country">
+                <input
+                  className={inputClass}
+                  value={country}
+                  onChange={(event) => setCountry(event.target.value)}
+                />
+              </Field>
+              <Field label="Language">
+                <input
+                  className={inputClass}
+                  value={language}
+                  onChange={(event) => setLanguage(event.target.value)}
+                />
+              </Field>
+              <Field label="Runtime">
+                <input
+                  className={inputClass}
+                  value={runtime}
+                  onChange={(event) => setRuntime(event.target.value)}
+                />
+              </Field>
+              <Field label="Maturity">
+                <input
+                  className={inputClass}
+                  value={maturity}
+                  onChange={(event) => setMaturity(event.target.value)}
+                />
+              </Field>
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-border p-5">
+            <h2 className="text-sm font-medium text-foreground">Advertising</h2>
+            <label className="mt-4 flex items-center gap-3 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={adEnabled}
+                onChange={(event) => setAdEnabled(event.target.checked)}
+                className="h-4 w-4 accent-[var(--color-primary)]"
+              />
+              Show adverts on this title for free viewers
+            </label>
+            {adEnabled ? (
+              <div className="mt-4 space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  {placements.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => togglePlacement(item.id)}
+                      className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
+                        adPlacements.includes(item.id)
+                          ? "border-primary text-primary"
+                          : "border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                <Field label="Mid roll cue points, for example 00:14:30, 00:38:00">
+                  <input
+                    className={inputClass}
+                    value={adCues}
+                    onChange={(event) => setAdCues(event.target.value)}
+                  />
+                </Field>
+                <Field label="Advert notes">
+                  <textarea
+                    className={`${inputClass} min-h-20`}
+                    value={adNotes}
+                    onChange={(event) => setAdNotes(event.target.value)}
+                  />
+                </Field>
+              </div>
+            ) : null}
+          </section>
+        </div>
+
+        <div className="space-y-8">
+          <section className="rounded-lg border border-border p-5">
+            <h2 className="text-sm font-medium text-foreground">Files</h2>
+            <div className="mt-4 space-y-5">
+              <Field label="Video file, MP4">
+                <input
+                  type="file"
+                  accept="video/mp4,video/*,.m3u8"
+                  onChange={(event) => setVideoFile(event.target.files?.[0] ?? null)}
+                  className="mt-2 w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-sm file:text-foreground"
+                />
+              </Field>
+              {videoFile ? (
+                <p className="text-xs text-muted-foreground">
+                  {videoFile.name}, {(videoFile.size / 1024 / 1024).toFixed(1)} MB
+                </p>
+              ) : null}
+              <Field label="Poster artwork">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    setPosterFile(file);
+                    setPosterFileSource(file ? "manual" : null);
+                  }}
+                  className="mt-2 w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-sm file:text-foreground"
+                />
+              </Field>
+              {posterPreview ? (
+                <img
+                  src={posterPreview}
+                  alt="Poster preview"
+                  className="w-full rounded-md border border-border object-cover"
+                />
+              ) : null}
+              {saving && !uploading ? (
+                <p className="text-xs text-muted-foreground">Checking files and saving.</p>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-border p-5" aria-live="polite">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-medium text-foreground">Upload and save status</h2>
+              {failedStage ? <Button type="submit" form="upload-form" size="sm">Retry</Button> : null}
+            </div>
+            <div className="mt-4 space-y-3">
+              {(["video", "poster", "validation", "catalogue"] as SaveStage[]).map((stage) => {
+                const item = stages[stage];
+                return (
+                  <div key={stage}>
+                    <div className="flex justify-between gap-4 text-xs">
+                      <span className="capitalize text-foreground">{stage}</span>
+                      <span className={item.state === "failed" ? "text-primary" : "text-muted-foreground"}>{item.detail}</span>
+                    </div>
+                    {item.state === "active" ? <div className="mt-1 h-1 overflow-hidden rounded-sm bg-surface"><div className="h-full bg-primary transition-[width]" style={{ width: `${item.progress}%` }} /></div> : null}
+                  </div>
+                );
+              })}
+            </div>
+            {existingRecord ? (
+              <div className="mt-4 border-t border-border pt-4">
+                <p className="text-sm font-medium text-foreground">Existing record</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {existingRecord.kind === "series" ? `${existingRecord.seriesName || existingRecord.name}, season ${existingRecord.season}, episode ${existingRecord.episode}` : `${existingRecord.name} (${existingRecord.year})`} · {existingRecord.archived ? "Archived" : existingRecord.published ? "Published" : "Draft"}
+                </p>
+                <Link to="/admin/catalog" search={{}} className="mt-3 inline-block text-sm text-primary">Open in Catalogue</Link>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="rounded-lg border border-border p-5">
+            <h2 className="text-sm font-medium text-foreground">Publishing</h2>
+            <div className="mt-4">
+              <Field label="Streaming Mode">
+                <select
+                  value={streamStatus}
+                  onChange={(event) => setStreamStatus(event.target.value as "stream_only" | "self_hosted" | "coming_soon")}
+                  className={inputClass}
+                >
+                  <option value="stream_only">Stream Online</option>
+                  <option value="self_hosted">Self-Hosted Video</option>
+                  <option value="coming_soon">Coming Soon</option>
+                </select>
+              </Field>
+            </div>
+            <label className="mt-4 flex items-center gap-3 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={premium}
+                onChange={(event) => setPremium(event.target.checked)}
+                className="h-4 w-4 accent-[var(--color-primary)]"
+              />
+              Premium only
+            </label>
+            <label className="mt-3 flex items-center gap-3 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={published}
+                onChange={(event) => setPublished(event.target.checked)}
+                className="h-4 w-4 accent-[var(--color-primary)]"
+              />
+              Publish to the catalogue now
+            </label>
+            <label className="mt-3 flex items-center gap-3 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={offlineAllowed}
+                onChange={(event) => setOfflineAllowed(event.target.checked)}
+                className="h-4 w-4 accent-[var(--color-primary)]"
+              />
+              Approve for offline viewing in the app
+            </label>
+            {error ? <p className="mt-4 text-sm text-primary">{error}</p> : null}
+            {status ? <p className="mt-4 text-sm text-muted-foreground">{status}</p> : null}
+            <button
+              type="submit"
+              disabled={saving}
+              className="mt-5 w-full rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {saving ? "Saving" : "Save title"}
+            </button>
+          </section>
+        </div>
+      </form>
+
+      <section className="mt-12">
+        <h2 className="text-sm font-medium text-foreground">Recent uploads</h2>
+        <div className="mt-4 overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b border-border">
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Genres</th>
+                <th className="px-4 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-muted-foreground">
+                    Nothing uploaded yet.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => (
+                  <tr key={row.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-3 text-foreground">{row.name}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {row.kind === "series"
+                        ? `Series S${row.season ?? "?"} E${row.episode ?? "?"}`
+                        : "Film"}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {row.genres.join(", ") || "Not set"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={row.published ? "text-primary" : "text-muted-foreground"}>
+                        {row.published ? "Published" : "Draft"}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

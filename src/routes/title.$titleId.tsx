@@ -219,12 +219,15 @@ function TitleDetails() {
       {showEmbed ? (
         <section className="bg-background">
           <EmbedPlayer
-            title={title.name}
+            tmdbId={title.tmdbId}
+            imdbId={title.imdbId}
+            titleName={title.name}
             year={title.year}
-            type={title.kind === "series" ? "tv" : "movie"}
+            kind={title.kind}
             season={title.season ?? 1}
             episode={title.episode ?? 1}
             onClose={() => setShowEmbed(false)}
+            onExit={() => setShowEmbed(false)}
           />
         </section>
       ) : videoUrl ? (
@@ -278,7 +281,7 @@ function TitleDetails() {
               <button
                 type="button"
                 onClick={() => {
-                  if (title.hasVideo) {
+                  if (title.hasVideo && title.streamStatus === "self_hosted") {
                     setShowEmbed(false);
                     void startPlay();
                   } else {
@@ -292,7 +295,7 @@ function TitleDetails() {
                 <Play className="size-4" strokeWidth={1.5} />
                 Play
               </button>
-              {title.hasVideo ? (
+              {title.hasVideo && title.streamStatus === "self_hosted" ? (
                 <button
                   type="button"
                   onClick={() => {

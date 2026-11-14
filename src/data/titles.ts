@@ -27,6 +27,8 @@ export type Title = {
   hasVideo: boolean;
   canDownload: boolean;
   streamStatus?: "self_hosted" | "stream_only" | "coming_soon";
+  tmdbId?: number | null;
+  imdbId?: string | null;
   addedAt: string;
   /** Size of the video file in bytes, when known. */
   bytes?: number | null;

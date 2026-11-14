@@ -61,12 +61,17 @@ type Row = {
   video_path: string | null;
   poster_url: string | null;
   trailer_url: string | null;
+  stream_status?: "self_hosted" | "stream_only" | "coming_soon" | null;
+  tmdb_id?: number | null;
+  imdb_id?: string | null;
   updated_at: string;
 };
 
 type Filter = "all" | "published" | "draft" | "archived";
 type MetadataMatch = {
   title: string;
+  tmdbId?: number | null;
+  imdbId?: string | null;
   releaseYear: string;
   runtimeMinutes: number | null;
   synopsis: string;
@@ -246,6 +251,9 @@ function CatalogPage() {
             poster_url: e.poster_url,
             trailer_url: e.trailer_url,
             video_path: e.video_path,
+            stream_status: e.stream_status ?? undefined,
+            tmdb_id: e.tmdb_id ?? undefined,
+            imdb_id: e.imdb_id ?? undefined,
             apply_series_poster: e.kind === "series" && applySeriesPoster,
           },
         }).then(() => closeEdit()),
@@ -382,6 +390,8 @@ function CatalogPage() {
       runtime: item.runtimeMinutes ? `${item.runtimeMinutes} min` : editing.runtime,
       maturity: item.maturityRating || editing.maturity,
       trailer_url: item.trailerUrl || editing.trailer_url || null,
+      tmdb_id: item.tmdbId ?? editing.tmdb_id ?? null,
+      imdb_id: item.imdbId ?? editing.imdb_id ?? null,
     };
     let posterMessage = "No TMDB poster was available; the existing poster was kept.";
     if (item.posterUrl && metadataPosterUrlImported === item.posterUrl && editing.poster_url) {
@@ -738,6 +748,17 @@ function CatalogPage() {
                 <L label="Language"><input className={inputClass} value={editing.language} onChange={(e) => patch({ language: e.target.value })} /></L>
                 <L label="Runtime"><input className={inputClass} value={editing.runtime} onChange={(e) => patch({ runtime: e.target.value })} /></L>
                 <L label="Maturity"><input className={inputClass} value={editing.maturity} onChange={(e) => patch({ maturity: e.target.value })} /></L>
+                <L label="Streaming Mode">
+                  <select
+                    className={inputClass}
+                    value={editing.stream_status ?? (editing.video_path ? "self_hosted" : "stream_only")}
+                    onChange={(e) => patch({ stream_status: e.target.value as "self_hosted" | "stream_only" | "coming_soon" })}
+                  >
+                    <option value="stream_only">Stream Online</option>
+                    <option value="self_hosted">Self-Hosted Video</option>
+                    <option value="coming_soon">Coming Soon</option>
+                  </select>
+                </L>
                 <L label="YouTube trailer URL" wide><input className={inputClass} type="url" value={editing.trailer_url ?? ""} onChange={(e) => patch({ trailer_url: e.target.value || null })} placeholder="https://www.youtube.com/watch?v=…" /><span className="mt-1 block text-[11px] text-muted-foreground">Automatically filled when TMDB has an official trailer. You can change or clear it.</span></L>
                 <L label="Mid roll cue points" wide><input className={inputClass} value={editing.ad_cues} onChange={(e) => patch({ ad_cues: e.target.value })} /></L>
                 <PosterField posterPath={editing.poster_url} onChange={(path) => patch({ poster_url: path })} titleName={editing.series_name || editing.name} />

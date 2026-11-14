@@ -1,3 +1,18 @@
+export function inferStreamStatus(
+  explicitStatus?: "self_hosted" | "stream_only" | "coming_soon",
+  videoPath?: string | null,
+  published?: boolean,
+): "self_hosted" | "stream_only" | "coming_soon" {
+  if (explicitStatus) {
+    if (explicitStatus === "self_hosted" && !videoPath && published) {
+      return "stream_only";
+    }
+    return explicitStatus;
+  }
+  if (videoPath) return "self_hosted";
+  return "stream_only";
+}
+
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -167,9 +182,10 @@ export const saveTitle = createServerFn({ method: "POST" })
     if (!data.country) warnings.push("No country");
     if (!data.language) warnings.push("No language");
     if (!data.poster_url) warnings.push("No poster");
-    const streamStatus = data.stream_status ?? "self_hosted";
-    if (data.published && !data.video_path && streamStatus === "self_hosted") { data.published = false; warnings.push("Saved as draft: upload a video or choose Stream Backup / Coming Soon."); }
-    if (streamStatus === "self_hosted" && !data.video_path && data.published) throw new Error("Self-hosted titles need an uploaded video.");
+    const streamStatus = inferStreamStatus(data.stream_status, data.video_path, data.published);
+    if (data.published && !data.video_path && streamStatus === "self_hosted") {
+      warnings.push("No video provided: stream status defaulted to stream online.");
+    }
     // A video the uploader measured must be stored in full. This check is strict.
     if (data.video_path && data.expected_bytes) {
       const stored = await objectInfo(context, data.video_path).catch(() => null);
@@ -209,7 +225,15 @@ export const saveTitle = createServerFn({ method: "POST" })
         .neq("id", selfId)
         .or("poster_url.is.null,poster_url.eq.");
     };
-    const row: Record<string, any> = { ...fields, ...extra, updated_at: new Date().toISOString() };
+    const row: Record<string, any> = {
+      ...fields,
+      ...extra,
+      stream_status: streamStatus,
+      tmdb_id: data.tmdb_id ?? null,
+      imdb_id: data.imdb_id ?? null,
+      trailer_url: data.trailer_url ?? null,
+      updated_at: new Date().toISOString(),
+    };
     if (row["video_path"] === undefined) delete row["video_path"];
     if (row["poster_url"] === undefined) delete row["poster_url"];
     if (row["offline_allowed"] === undefined) delete row["offline_allowed"];
@@ -224,8 +248,9 @@ export const saveTitle = createServerFn({ method: "POST" })
     if (id) {
       const { data: before } = await context.supabase.from("catalog_titles").select("video_path, poster_url, published, premium, ad_enabled, ad_placements, ad_cues, ad_notes, offline_allowed").eq("id", id).single();
       if (before) {
+        const b = before as Record<string, any>;
         for (const key of ["published", "premium", "ad_enabled", "ad_placements", "ad_cues", "ad_notes", "offline_allowed"]) {
-          if (before[key] !== undefined) row[key] = before[key];
+          if (b[key] !== undefined) row[key] = b[key];
         }
       }
       const { error } = await context.supabase.from("catalog_titles").update(row as never).eq("id", id);

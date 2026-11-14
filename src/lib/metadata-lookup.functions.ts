@@ -4,7 +4,7 @@ import { z } from "zod";
 
 const LookupInput = z.object({ query: z.string().trim().min(1).max(300) });
 
-type OmdbTitle = {
+export interface OmdbTitle {
   Response?: string;
   Error?: string;
   Title?: string;
@@ -21,9 +21,45 @@ type OmdbTitle = {
   imdbID?: string;
   Poster?: string;
   Type?: string;
-};
+}
 
-type TmdbTitle = {
+export interface TmdbVideo {
+  key: string;
+  site: string;
+  type: string;
+  official?: boolean;
+  iso_639_1?: string;
+}
+
+export interface TmdbGenre {
+  id: number;
+  name: string;
+}
+
+export interface TmdbMovie {
+  id: number;
+  title?: string;
+  overview?: string;
+  release_date?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  genre_ids?: number[];
+  imdb_id?: string | null;
+  media_type?: string;
+}
+
+export interface TmdbTv {
+  id: number;
+  name?: string;
+  overview?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  genre_ids?: number[];
+  media_type?: string;
+}
+
+export interface TmdbDetails {
   id: number;
   title?: string;
   name?: string;
@@ -32,20 +68,42 @@ type TmdbTitle = {
   first_air_date?: string;
   poster_path?: string | null;
   backdrop_path?: string | null;
-  genre_ids?: number[];
-  imdb_id?: string | null;
-};
+  genres?: TmdbGenre[];
+  videos?: { results?: TmdbVideo[] };
+}
+
+export interface Candidate {
+  imdbID?: string | undefined;
+  Title?: string | undefined;
+  Year?: string | undefined;
+  Type?: string | undefined;
+  tmdbID?: number | undefined;
+}
+
+export interface MetadataMatch {
+  title: string;
+  tmdbId: number | null;
+  imdbId: string | null;
+  existing_title_id: string | null;
+  has_video: boolean;
+  releaseYear: string;
+  runtimeMinutes: number | null;
+  synopsis: string;
+  genres: string[];
+  director: string;
+  cast: string;
+  country: string;
+  language: string;
+  maturityRating: string;
+  imdbRating: string;
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  trailerUrl: string | null;
+}
 
 const TMDB_IMAGE = "https://image.tmdb.org/t/p";
-const TMDB_GENRES: Record<number, string> = {
-  28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime",
-  99: "Documentary", 18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History",
-  27: "Horror", 10402: "Music", 9648: "Mystery", 10749: "Romance",
-  878: "Science Fiction", 10770: "TV Movie", 53: "Thriller", 10752: "War",
-  37: "Western", 10759: "Action & Adventure", 10762: "Kids", 10763: "News",
-  10764: "Reality", 10765: "Sci-Fi & Fantasy", 10766: "Soap", 10767: "Talk",
-  10768: "War & Politics",
-};
+const tmdbBase = "https://api.themoviedb.org/3";
+const omdbBase = "https://www.omdbapi.com/";
 
 function imdbIdFromQuery(query: string): string | null {
   const trimmed = query.trim();
@@ -63,40 +121,43 @@ async function readJson<T>(url: string, label: string): Promise<T> {
 export const lookupTitleMetadata = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => LookupInput.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }): Promise<MetadataMatch[]> => {
     const { data: staff } = await context.supabase.rpc("is_staff", { _user_id: context.userId });
     if (!staff) throw new Error("Only studio staff can look up title metadata.");
 
-    const omdbKey = process.env.OMDB_API_KEY;
-    const tmdbKey = process.env.TMDB_API_KEY;
+    const omdbKey = process.env["OMDB_API_KEY"];
+    const tmdbKey = process.env["TMDB_API_KEY"];
     if (!omdbKey || !tmdbKey) {
       throw new Error("Metadata lookup is not configured. Add OMDB_API_KEY and TMDB_API_KEY to the server environment.");
     }
 
     const query = data.query.trim();
     const imdbId = imdbIdFromQuery(query);
-    const omdbBase = "https://www.omdbapi.com/";
-    const tmdbBase = "https://api.themoviedb.org/3";
-    const candidates: { imdbID?: string; Title?: string; Year?: string; Type?: string; tmdbID?: number }[] = [];
+    const candidates: Candidate[] = [];
 
     const tmdbId = /^\d{1,12}$/.test(query) ? Number(query) : null;
     if (imdbId) {
       candidates.push({ imdbID: imdbId });
     } else if (tmdbId) {
-      const detail = await readJson<TmdbTitle>(`${tmdbBase}/movie/${tmdbId}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB").catch(async () =>
-        readJson<TmdbTitle>(`${tmdbBase}/tv/${tmdbId}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB"));
-      candidates.push({ Title: detail.title ?? detail.name, Year: (detail.release_date ?? detail.first_air_date ?? "").slice(0, 4), Type: detail.title ? "movie" : "series", tmdbID: tmdbId });
+      const detail = await readJson<TmdbDetails>(`${tmdbBase}/movie/${tmdbId}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB").catch(async () =>
+        readJson<TmdbDetails>(`${tmdbBase}/tv/${tmdbId}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB"));
+      candidates.push({
+        Title: detail.title ?? detail.name,
+        Year: (detail.release_date ?? detail.first_air_date ?? "").slice(0, 4),
+        Type: detail.title ? "movie" : "series",
+        tmdbID: tmdbId,
+      });
     } else {
       // OMDb's search endpoint returns multiple matches and is case-insensitive.
       const omdbSearch = new URL(omdbBase);
       omdbSearch.searchParams.set("apikey", omdbKey);
       omdbSearch.searchParams.set("s", query);
-      const omdbResults = await readJson<{ Search?: typeof candidates; Response?: string; Error?: string }>(omdbSearch.toString(), "OMDb");
+      const omdbResults = await readJson<{ Search?: Candidate[]; Response?: string; Error?: string }>(omdbSearch.toString(), "OMDb");
       candidates.push(...(omdbResults.Search ?? []));
 
       // TMDB's multi-search broadens results and often recovers titles when the input
       // contains a minor spelling error or the title is indexed under another type.
-      const tmdbSearch = await readJson<{ results?: (TmdbTitle & { media_type?: string })[] }>(
+      const tmdbSearch = await readJson<{ results?: (TmdbMovie & TmdbTv & { media_type?: string })[] }>(
         `${tmdbBase}/search/multi?query=${encodeURIComponent(query)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
         "TMDB",
       );
@@ -109,7 +170,7 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
 
     if (!candidates.length) throw new Error("No close matches found. Try another spelling, add the release year, or use an IMDb ID/URL.");
 
-    const results = await Promise.all(candidates.slice(0, 10).map(async (candidate) => {
+    const results = await Promise.all(candidates.slice(0, 10).map(async (candidate): Promise<MetadataMatch | null> => {
       let omdb: OmdbTitle | null = null;
       if (candidate.imdbID) {
         const detailUrl = new URL(omdbBase);
@@ -128,20 +189,20 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
       if (!omdb || omdb.Response !== "True" || !omdb.Title) return null;
 
       const type = omdb.Type === "series" ? "tv" : "movie";
-      let tmdbMatch: TmdbTitle | undefined;
+      let tmdbMatch: (TmdbMovie & TmdbTv) | undefined;
       if (candidate.tmdbID) {
-        const type = candidate.Type === "series" ? "tv" : "movie";
-        tmdbMatch = await readJson<TmdbTitle>(`${tmdbBase}/${type}/${candidate.tmdbID}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB").catch(() => undefined);
+        tmdbMatch = await readJson<TmdbMovie & TmdbTv>(`${tmdbBase}/${type}/${candidate.tmdbID}?api_key=${encodeURIComponent(tmdbKey)}`, "TMDB").catch(() => undefined);
       }
       if (!tmdbMatch && omdb.imdbID) {
-        const found = await readJson<{ movie_results?: TmdbTitle[]; tv_results?: TmdbTitle[] }>(
+        const found = await readJson<{ movie_results?: TmdbMovie[]; tv_results?: TmdbTv[] }>(
           `${tmdbBase}/find/${encodeURIComponent(omdb.imdbID)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`,
           "TMDB",
         ).catch(() => ({ movie_results: [], tv_results: [] }));
-        tmdbMatch = (type === "tv" ? found.tv_results : found.movie_results)?.[0];
+        const match = (type === "tv" ? found.tv_results : found.movie_results)?.[0];
+        if (match) tmdbMatch = match as TmdbMovie & TmdbTv;
       }
       if (!tmdbMatch) {
-        const search = await readJson<{ results?: TmdbTitle[] }>(
+        const search = await readJson<{ results?: (TmdbMovie & TmdbTv)[] }>(
           `${tmdbBase}/search/${type}?query=${encodeURIComponent(omdb.Title)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
           "TMDB",
         ).catch(() => ({ results: [] }));
@@ -156,26 +217,18 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
       let backdropUrl: string | null = tmdbMatch?.backdrop_path ? TMDB_IMAGE + "/w1280" + tmdbMatch.backdrop_path : null;
       let trailerUrl: string | null = null;
       let genres = (omdb.Genre ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-      let tmdbDetail: {
-        genres?: { id: number; name: string }[];
-        poster_path?: string | null;
-        backdrop_path?: string | null;
-        videos?: { results?: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
-      } | null = null;
+      let tmdbDetail: TmdbDetails | null = null;
 
       if (tmdbMatch) {
-        tmdbDetail = await readJson<NonNullable<typeof tmdbDetail>>(
-          tmdbBase + "/" + type + "/" + tmdbMatch.id + "?append_to_response=videos&api_key=" + encodeURIComponent(tmdbKey),
+        tmdbDetail = await readJson<TmdbDetails>(
+          `${tmdbBase}/${type}/${tmdbMatch.id}?append_to_response=videos&api_key=${encodeURIComponent(tmdbKey)}`,
           "TMDB",
         ).catch(() => null);
       }
 
-      // If the IMDb-linked TMDB record has no poster, search other same-title
-      // TMDB results and prefer a result with official poster artwork. Match the
-      // release year where possible to avoid borrowing art from a remake.
       if (!tmdbDetail?.poster_path && !tmdbMatch?.poster_path) {
-        const alternative = await readJson<{ results?: TmdbTitle[] }>(
-          tmdbBase + "/search/" + type + "?query=" + encodeURIComponent(omdb.Title) + "&include_adult=false&api_key=" + encodeURIComponent(tmdbKey),
+        const alternative = await readJson<{ results?: (TmdbMovie & TmdbTv)[] }>(
+          `${tmdbBase}/search/${type}?query=${encodeURIComponent(omdb.Title)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
           "TMDB",
         ).catch(() => ({ results: [] }));
         const omdbYear = (omdb.Year ?? "").slice(0, 4);
@@ -186,15 +239,13 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         }) ?? posterMatches[0];
         if (bestAlternative) {
           tmdbMatch = bestAlternative;
-          tmdbDetail = await readJson<NonNullable<typeof tmdbDetail>>(
-            tmdbBase + "/" + type + "/" + bestAlternative.id + "?append_to_response=videos&api_key=" + encodeURIComponent(tmdbKey),
+          tmdbDetail = await readJson<TmdbDetails>(
+            `${tmdbBase}/${type}/${bestAlternative.id}?append_to_response=videos&api_key=${encodeURIComponent(tmdbKey)}`,
             "TMDB",
           ).catch(() => null);
         }
       }
 
-      // Prefer TMDB's poster endpoint at a high-resolution size. OMDb's
-      // IMDb-associated poster is the fallback when TMDB has no usable artwork.
       const tmdbPosterPath = tmdbDetail?.poster_path ?? tmdbMatch?.poster_path;
       posterUrl = tmdbPosterPath
         ? TMDB_IMAGE + "/w780" + tmdbPosterPath
@@ -213,7 +264,7 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         ?? videos[0];
       if (selectedTrailer) trailerUrl = "https://www.youtube.com/watch?v=" + selectedTrailer.key;
 
-      const runtimeMatch = (omdb.Runtime ?? "").match(/(\\d+)\\s*min/i);
+      const runtimeMatch = (omdb.Runtime ?? "").match(/(\d+)\s*min/i);
       const resolvedTmdbId = tmdbMatch?.id ?? candidate.tmdbID ?? null;
       const resolvedImdbId = omdb.imdbID ?? null;
       let duplicate: { id: string; video_path: string | null } | null = null;
@@ -229,13 +280,14 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         const found = await context.supabase.from("catalog_titles").select("id,video_path").ilike("name", omdb.Title).eq("year", Number((omdb.Year ?? "").slice(0, 4)) || 0).limit(1).maybeSingle();
         duplicate = found.data ?? null;
       }
+
       return {
         title: omdb.Title,
         tmdbId: resolvedTmdbId,
         imdbId: resolvedImdbId,
         existing_title_id: duplicate?.id ?? null,
         has_video: Boolean(duplicate?.video_path),
-        releaseYear: (omdb.Year ?? "").match(/\\d{4}/)?.[0] ?? "",
+        releaseYear: (omdb.Year ?? "").match(/\d{4}/)?.[0] ?? "",
         runtimeMinutes: runtimeMatch ? Number(runtimeMatch[1]) : null,
         synopsis: omdb.Plot && omdb.Plot !== "N/A" ? omdb.Plot : (tmdbMatch?.overview ?? ""),
         genres,
@@ -251,7 +303,7 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
       };
     }));
 
-    const unique = new Map<string, NonNullable<(typeof results)[number]>>();
+    const unique = new Map<string, MetadataMatch>();
     for (const item of results) {
       if (!item) continue;
       const key = `${item.title.toLocaleLowerCase()}|${item.releaseYear}`;
@@ -286,13 +338,6 @@ export const downloadMetadataPoster = createServerFn({ method: "POST" })
     return { dataUrl: `data:${type};base64,${btoa(binary)}`, contentType: type };
   });
 
-
-/**
- * Backfill YouTube trailers for already-published catalogue titles.
- * Only exact title matches are accepted; existing trailer URLs are never overwritten.
- */
-
-
 /** Backfill trailers for published titles only; never overwrite an existing trailer. */
 export const backfillPublishedTrailers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -300,7 +345,7 @@ export const backfillPublishedTrailers = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { data: staff } = await context.supabase.rpc("is_staff", { _user_id: context.userId });
     if (!staff) throw new Error("Only studio staff can add catalogue trailers.");
-    const tmdbKey = process.env.TMDB_API_KEY;
+    const tmdbKey = process.env["TMDB_API_KEY"];
     if (!tmdbKey) throw new Error("Trailer lookup is not configured. Add TMDB_API_KEY to the server environment.");
 
     const titles: { id: string; name: string; kind: string; series_name: string | null; year: number | null }[] = [];
@@ -326,7 +371,7 @@ export const backfillPublishedTrailers = createServerFn({ method: "POST" })
       const cacheKey = kind + "|" + cleanName.toLocaleLowerCase() + "|" + (title.year ?? "");
       if (cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
 
-      const search = await readJson<{ results?: TmdbTitle[] }>(
+      const search = await readJson<{ results?: (TmdbMovie & TmdbTv)[] }>(
         tmdbBase + "/search/" + kind + "?query=" + encodeURIComponent(cleanName) + "&include_adult=false&api_key=" + encodeURIComponent(tmdbKey), "TMDB",
       );
       const normalized = cleanName.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -340,9 +385,9 @@ export const backfillPublishedTrailers = createServerFn({ method: "POST" })
       }) ?? candidates[0];
       if (!matching) { cache.set(cacheKey, null); return null; }
 
-      const detail = await readJson<{
-        videos?: { results?: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
-      }>(tmdbBase + "/" + kind + "/" + matching.id + "?append_to_response=videos&api_key=" + encodeURIComponent(tmdbKey), "TMDB");
+      const detail = await readJson<TmdbDetails>(
+        tmdbBase + "/" + kind + "/" + matching.id + "?append_to_response=videos&api_key=" + encodeURIComponent(tmdbKey), "TMDB",
+      );
       const videos = (detail.videos?.results ?? []).filter((video) =>
         video.site === "YouTube" && video.type === "Trailer" && /^[A-Za-z0-9_-]{6,}$/.test(video.key));
       const selected = videos.find((video) => video.official && video.iso_639_1 === "en")

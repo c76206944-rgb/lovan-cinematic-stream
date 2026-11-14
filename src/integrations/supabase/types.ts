@@ -50,6 +50,10 @@ export type Database = {
           video_bytes: number | null
           video_path: string | null
           year: number
+          stream_status: "self_hosted" | "stream_only" | "coming_soon" | null
+          tmdb_id: number | null
+          imdb_id: string | null
+          trailer_url: string | null
         }
         Insert: {
           ad_cues?: string
@@ -86,6 +90,10 @@ export type Database = {
           video_bytes?: number | null
           video_path?: string | null
           year?: number
+          stream_status?: "self_hosted" | "stream_only" | "coming_soon" | null
+          tmdb_id?: number | null
+          imdb_id?: string | null
+          trailer_url?: string | null
         }
         Update: {
           ad_cues?: string
@@ -122,6 +130,10 @@ export type Database = {
           video_bytes?: number | null
           video_path?: string | null
           year?: number
+          stream_status?: "self_hosted" | "stream_only" | "coming_soon" | null
+          tmdb_id?: number | null
+          imdb_id?: string | null
+          trailer_url?: string | null
         }
         Relationships: []
       }
