@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Server, AlertTriangle, ShieldCheck, ArrowLeft, Film } from "lucide-react";
+import { Server, AlertTriangle, ShieldCheck, ArrowLeft, Film, Sparkles } from "lucide-react";
 
 export interface EmbedPlayerProps {
   tmdbId?: number | string | null | undefined;
@@ -18,30 +18,53 @@ export interface EmbedPlayerProps {
 interface ServerDef {
   id: string;
   name: string;
-  getUrl: (id: string | number, isTv: boolean, s: number, ep: number) => string;
+  badge?: string;
+  getUrl: (
+    id: string | number,
+    isTv: boolean,
+    s: number,
+    ep: number,
+    tmdbId?: number | string | null,
+    imdbId?: string | null
+  ) => string;
 }
 
 const SERVERS: ServerDef[] = [
   {
+    id: "vidlink",
+    name: "Server 1 (VidLink)",
+    badge: "Fast & Clean",
+    getUrl: (id, isTv, s, ep, tmdbId) => {
+      const vidId = tmdbId ?? id;
+      const saffron = "F2A93B";
+      const darkBg = "1C1C24";
+      const params = `primaryColor=${saffron}&secondaryColor=${darkBg}&iconColor=${saffron}&icons=vid`;
+      return isTv
+        ? `https://vidlink.pro/tv/${vidId}/${s}/${ep}?${params}`
+        : `https://vidlink.pro/movie/${vidId}?${params}`;
+    },
+  },
+  {
     id: "vidsrc",
-    name: "Server 1 (vidsrc)",
+    name: "Server 2 (VidSrc)",
     getUrl: (id, isTv, s, ep) =>
       isTv ? `https://vidsrc.to/embed/tv/${id}/${s}/${ep}` : `https://vidsrc.to/embed/movie/${id}`,
   },
   {
     id: "superembed",
-    name: "Server 2 (superembed)",
-    getUrl: (id, isTv, s, ep) => {
-      const isTmdb = typeof id === "number" || /^\d+$/.test(String(id));
+    name: "Server 3 (SuperEmbed)",
+    getUrl: (id, isTv, s, ep, tmdbId) => {
+      const useId = tmdbId ?? id;
+      const isTmdb = typeof useId === "number" || /^\d+$/.test(String(useId));
       const param = isTmdb ? `&tmdb=1` : "";
       return isTv
-        ? `https://multiembed.mov/?video_id=${id}${param}&s=${s}&e=${ep}`
-        : `https://multiembed.mov/?video_id=${id}${param}`;
+        ? `https://multiembed.mov/?video_id=${useId}${param}&s=${s}&e=${ep}`
+        : `https://multiembed.mov/?video_id=${useId}${param}`;
     },
   },
   {
     id: "2embed",
-    name: "Server 3 (2embed)",
+    name: "Server 4 (2Embed)",
     getUrl: (id, isTv, s, ep) =>
       isTv ? `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${ep}` : `https://www.2embed.cc/embed/${id}`,
   },
@@ -91,11 +114,11 @@ export function EmbedPlayer({
   }
 
   const activeServer = SERVERS[currentServer] ?? SERVERS[0]!;
-  const embedUrl = activeServer.getUrl(primaryId, isTv, season, episode);
+  const embedUrl = activeServer.getUrl(primaryId, isTv, season, episode, tmdbId, imdbId);
 
   return (
     <div className="relative flex flex-col aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border text-ivory shadow-2xl">
-      {/* 3-server switch toolbar */}
+      {/* Server switch toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#1C1C24] border-b border-border/80 z-10">
         <div className="flex items-center gap-3 min-w-0">
           {handleClose && (
@@ -120,8 +143,8 @@ export function EmbedPlayer({
         </div>
 
         {/* Server Pill Buttons */}
-        <div className="flex items-center gap-1.5">
-          <Server className="w-3.5 h-3.5 text-muted-foreground hidden md:block" />
+        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full">
+          <Server className="w-3.5 h-3.5 text-muted-foreground hidden lg:block" />
           <div className="flex items-center rounded-lg bg-[#0D0D11] p-1 border border-border/60">
             {SERVERS.map((server, idx) => {
               const isActive = idx === currentServer;
@@ -130,13 +153,14 @@ export function EmbedPlayer({
                   key={server.id}
                   type="button"
                   onClick={() => setCurrentServer(idx)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-all ${
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-all whitespace-nowrap flex items-center gap-1 ${
                     isActive
                       ? "bg-[#F2A93B] text-black shadow-sm"
                       : "text-muted-foreground hover:text-ivory"
                   }`}
                 >
-                  {server.name}
+                  {server.id === "vidlink" && <Sparkles className="w-3 h-3 text-current" />}
+                  <span>{server.name}</span>
                 </button>
               );
             })}
@@ -162,7 +186,7 @@ export function EmbedPlayer({
       <div className="flex items-center justify-between px-4 py-1.5 bg-[#1C1C24]/90 text-[11px] text-muted-foreground border-t border-border/60">
         <div className="flex items-center gap-1.5">
           <AlertTriangle className="w-3.5 h-3.5 text-[#F2A93B] shrink-0" />
-          <span>If video fails or buffers, switch server above.</span>
+          <span>Server 1 (VidLink) is optimized for new releases with saffron controls. If it buffers, switch servers.</span>
         </div>
         <span className="text-muted-foreground/60 hidden sm:inline">
           Official B2 file will replace this stream once uploaded.
