@@ -13,7 +13,9 @@ export function mapCatalogStreamFields(r: {
   hasVideo: boolean;
   canDownload: boolean;
 } {
-  const streamStatus = r.stream_status ?? (r.video_path ? "self_hosted" : "stream_only");
+  // A stored MP4 is the authoritative playback source, even if an older row
+  // still has stream_status set to stream_only.
+  const streamStatus = r.video_path ? "self_hosted" : (r.stream_status ?? "stream_only");
   const hasVideo = Boolean(r.video_path) && streamStatus === "self_hosted";
   return {
     streamStatus,
