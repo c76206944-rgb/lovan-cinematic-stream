@@ -21,7 +21,6 @@ describe("Regression: Stream-only titles and playback buttons", () => {
 
     expect(action.primaryButtonText).toBe("Stream Online");
     expect(action.isSelfHosted).toBe(false);
-    expect(action.showSecondaryStreamButton).toBe(false);
 
     const html = renderToStaticMarkup(
       React.createElement(TitlePlaybackButtons, {
@@ -40,7 +39,6 @@ describe("Regression: Stream-only titles and playback buttons", () => {
     });
 
     expect(action.primaryButtonText).toBe("Stream Online");
-    expect(action.showSecondaryStreamButton).toBe(false);
   });
 
   it("shows 'Play' as primary and offers 'Stream Online' as secondary fallback for self-hosted titles", () => {
@@ -51,7 +49,6 @@ describe("Regression: Stream-only titles and playback buttons", () => {
 
     expect(action.primaryButtonText).toBe("Play");
     expect(action.isSelfHosted).toBe(true);
-    expect(action.showSecondaryStreamButton).toBe(true);
 
     const html = renderToStaticMarkup(
       React.createElement(TitlePlaybackButtons, {
@@ -60,7 +57,8 @@ describe("Regression: Stream-only titles and playback buttons", () => {
     );
 
     expect(html).toContain(">Play<");
-    expect(html).toContain("Stream Online");
+    expect(html).not.toContain("secondary-stream-button");
+    expect(html).not.toContain("Stream Online");
   });
 
   it("correctly maps public catalog titles for stream-only titles", () => {
