@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { resolveExternalStreamIds } from "@/lib/public-catalog.functions";
 import { Server, AlertTriangle, ShieldCheck, ArrowLeft, Film, Sparkles } from "lucide-react";
 
 export interface EmbedPlayerProps {
@@ -84,11 +86,30 @@ export function EmbedPlayer({
   onClose,
 }: EmbedPlayerProps) {
   const [currentServer, setCurrentServer] = useState(0);
+  const resolveIds = useServerFn(resolveExternalStreamIds);
+  const [resolvedIds, setResolvedIds] = useState<{ tmdbId: number | null; imdbId: string | null } | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
 
   const handleClose = onExit || onClose;
   const displayName = titleName || title || "Online Stream";
   const isTv = kind === "series" || type === "tv";
-  const primaryId = tmdbId ?? imdbId ?? null;
+  const effectiveTmdbId = tmdbId ?? resolvedIds?.tmdbId ?? null;
+  const effectiveImdbId = imdbId ?? resolvedIds?.imdbId ?? null;
+  const primaryId = effectiveTmdbId ?? effectiveImdbId ?? null;
+
+  useEffect(() => {
+    setResolvedIds(null);
+    setLookupError(null);
+    if (tmdbId || imdbId || !displayName || displayName === "Online Stream") return;
+    let active = true;
+    setLookingUp(true);
+    void resolveIds({ data: { title: displayName, year: year ?? null, kind: isTv ? "series" : "movie" } })
+      .then((ids) => { if (active) setResolvedIds(ids); })
+      .catch((error) => { if (active) setLookupError(error instanceof Error ? error.message : "Could not identify this title."); })
+      .finally(() => { if (active) setLookingUp(false); });
+    return () => { active = false; };
+  }, [tmdbId, imdbId, displayName, year, isTv, resolveIds]);
 
   if (!primaryId) {
     return (
@@ -107,14 +128,24 @@ export function EmbedPlayer({
         <h3 className="text-base font-semibold text-ivory">{displayName}</h3>
         {year && <p className="text-xs text-muted-foreground mt-0.5">{year}</p>}
         <p className="text-sm text-muted-foreground max-w-md mt-3">
-          External stream unavailable: No TMDB or IMDb identifier found for this title. Please check back later.
+          {lookingUp ? "Identifying this title automatically…" : lookupError ?? "Could not identify this title for external playback."}
         </p>
+        {!lookingUp && lookupError ? (
+          <button type="button" onClick={() => {
+            setLookupError(null);
+            setLookingUp(true);
+            void resolveIds({ data: { title: displayName, year: year ?? null, kind: isTv ? "series" : "movie" } })
+              .then(setResolvedIds)
+              .catch((error) => setLookupError(error instanceof Error ? error.message : "Could not identify this title."))
+              .finally(() => setLookingUp(false));
+          }} className="mt-3 rounded-md border border-border px-3 py-2 text-xs text-foreground">Try again</button>
+        ) : null}
       </div>
     );
   }
 
   const activeServer = SERVERS[currentServer] ?? SERVERS[0]!;
-  const embedUrl = activeServer.getUrl(primaryId, isTv, season, episode, tmdbId, imdbId);
+  const embedUrl = activeServer.getUrl(primaryId, isTv, season, episode, effectiveTmdbId, effectiveImdbId);
 
   return (
     <div className="relative flex flex-col aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border text-ivory shadow-2xl">
