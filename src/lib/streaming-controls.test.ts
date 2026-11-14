@@ -5,62 +5,26 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { inferStreamStatus } from "./catalog.functions";
 import { mapCatalogStreamFields } from "./public-catalog.functions";
-import { resolvePlaybackAction, TitlePlaybackButtons } from "../routes/title.$titleId";
 import {
   resolveEditorStreamStatus,
   STREAMING_MODE_OPTIONS,
   StreamingModeSelector,
 } from "../routes/_authenticated/admin_.catalog";
 
-describe("Regression: Stream-only titles and playback buttons", () => {
-  it("shows 'Stream Online' as the primary button for stream-only titles", () => {
-    const action = resolvePlaybackAction({
-      hasVideo: false,
-      streamStatus: "stream_only",
-    });
-
-    expect(action.primaryButtonText).toBe("Stream Online");
-    expect(action.isSelfHosted).toBe(false);
-    expect(action.showSecondaryStreamButton).toBe(false);
-
-    const html = renderToStaticMarkup(
-      React.createElement(TitlePlaybackButtons, {
-        title: { hasVideo: false, streamStatus: "stream_only" },
-      }),
+describe("Regression: title detail playback action", () => {
+  it("keeps one orange Play button and routes it through the online embed handler", () => {
+    const titleRouteSource = fs.readFileSync(
+      path.resolve(__dirname, "../routes/title.$titleId.tsx"),
+      "utf-8",
     );
 
-    expect(html).toContain("Stream Online");
-    expect(html).not.toContain(">Play<");
-  });
-
-  it("defaults to 'Stream Online' when a title has no self-hosted video", () => {
-    const action = resolvePlaybackAction({
-      hasVideo: false,
-      streamStatus: null,
-    });
-
-    expect(action.primaryButtonText).toBe("Stream Online");
-    expect(action.showSecondaryStreamButton).toBe(false);
-  });
-
-  it("shows 'Play' as primary and offers 'Stream Online' as secondary fallback for self-hosted titles", () => {
-    const action = resolvePlaybackAction({
-      hasVideo: true,
-      streamStatus: "self_hosted",
-    });
-
-    expect(action.primaryButtonText).toBe("Play");
-    expect(action.isSelfHosted).toBe(true);
-    expect(action.showSecondaryStreamButton).toBe(true);
-
-    const html = renderToStaticMarkup(
-      React.createElement(TitlePlaybackButtons, {
-        title: { hasVideo: true, streamStatus: "self_hosted" },
-      }),
-    );
-
-    expect(html).toContain(">Play<");
-    expect(html).toContain("Stream Online");
+    expect(titleRouteSource).toContain('data-testid="primary-playback-button"');
+    expect(titleRouteSource).toContain("onClick={startStreamOnline}");
+    expect(titleRouteSource).toContain("bg-primary px-5 py-2.5");
+    expect(titleRouteSource).toMatch(/<Play className="size-4" strokeWidth={1\.5} \/>\s*Play\s*<\/button>/);
+    expect(titleRouteSource).not.toContain("Stream Online");
+    expect(titleRouteSource).not.toContain("secondary-stream-button");
+    expect(titleRouteSource).not.toContain("showSecondaryStreamButton");
   });
 
   it("correctly maps public catalog titles for stream-only titles", () => {

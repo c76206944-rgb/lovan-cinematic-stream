@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Download, Play, Plus, Share2 } from "lucide-react";
@@ -6,16 +6,13 @@ import { collapseSeries, fallbackImage, type Title } from "@/data/titles";
 import { TitleCard } from "@/components/site/TitleCard";
 import { Comments } from "@/components/site/Comments";
 import { AdSlot } from "@/components/site/AdSlot";
-import { Player } from "@/components/site/Player";
 import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { getOfflineVideoUrl } from "@/lib/offline.functions";
-import { getSubtitleTracks } from "@/lib/subtitles.functions";
-import { getPlaybackUrl } from "@/lib/public-catalog.functions";
 
 import { getOffline } from "@/lib/offline-store";
 import { downloadPercent, onDownloadDone, startDownload, useActiveDownloads } from "@/lib/download-manager";
 import { useAccount } from "@/lib/use-account";
-import { loadProgress, saveProgress, useWatchlist } from "@/lib/viewer";
+import { useWatchlist } from "@/lib/viewer";
 import { catalogQuery, useCatalog } from "@/lib/use-catalog";
 import { slugify, titleSlug } from "@/lib/slug";
 import { TitleRating } from "@/components/site/TitleRating";
@@ -27,63 +24,6 @@ function formatSize(bytes: number): string {
 }
 
 type ViewTitle = Title;
-
-export function resolvePlaybackAction(title: {
-  hasVideo?: boolean;
-  streamStatus?: "self_hosted" | "stream_only" | "coming_soon" | null;
-}) {
-  const isSelfHosted = Boolean(title.hasVideo && title.streamStatus === "self_hosted");
-  return {
-    isSelfHosted,
-    primaryButtonText: isSelfHosted ? "Play" : "Stream Online",
-    showSecondaryStreamButton: isSelfHosted,
-  };
-}
-
-export function TitlePlaybackButtons({
-  title,
-  onPlay,
-  onStreamOnline,
-}: {
-  title: {
-    hasVideo?: boolean;
-    streamStatus?: "self_hosted" | "stream_only" | "coming_soon" | null;
-  };
-  onPlay?: () => void;
-  onStreamOnline?: () => void;
-}) {
-  const action = resolvePlaybackAction(title);
-  return (
-    <>
-      <button
-        type="button"
-        data-testid="primary-playback-button"
-        onClick={() => {
-          if (action.isSelfHosted) {
-            onPlay?.();
-          } else {
-            onStreamOnline?.();
-          }
-        }}
-        className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-      >
-        <Play className="size-4" strokeWidth={1.5} />
-        {action.primaryButtonText}
-      </button>
-      {action.showSecondaryStreamButton ? (
-        <button
-          type="button"
-          data-testid="secondary-stream-button"
-          onClick={() => onStreamOnline?.()}
-          className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface"
-        >
-          <Play className="size-4" strokeWidth={1.5} />
-          Stream Online
-        </button>
-      ) : null}
-    </>
-  );
-}
 
 export const Route = createFileRoute("/title/$titleId")({
   loader: async ({ params, context }): Promise<{ title: ViewTitle; seriesEpisodes: ViewTitle[] }> => {
@@ -196,23 +136,15 @@ function TitleDetails() {
   const { title, seriesEpisodes } = Route.useLoaderData();
   const { titles: liveTitles } = useCatalog();
   const titles = liveTitles.length ? liveTitles : seriesEpisodes;
-  const play = useServerFn(getPlaybackUrl);
-  const loadTracks = useServerFn(getSubtitleTracks);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showEmbed, setShowEmbed] = useState(false);
-  const [tracks, setTracks] = useState<{ lang: string; label: string; url: string }[]>([]);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
-  const [startAt, setStartAt] = useState(0);
-  const lastRefresh = useRef(0);
-  const account = useAccount();
+
   const list = useWatchlist();
   const saved = list.ids.includes(title.id);
 
   useEffect(() => {
-    setVideoUrl(null);
     setShowEmbed(false);
     setPlayMsg(null);
-    setTracks([]);
   }, [title.id]);
 
   const liveEpisodes = title.kind === "series"
@@ -230,34 +162,17 @@ function TitleDetails() {
     .filter((t) => t.id !== title.id && t.seriesName !== title.seriesName && t.genres.some((g) => title.genres.includes(g)))
     .slice(0, 8);
 
-  const startPlay = async () => {
+  const startStreamOnline = () => {
     setPlayMsg(null);
-    try {
-      const { url } = await play({ data: { id: title.id } });
-      setStartAt(account.userId ? await loadProgress(title.id).catch(() => 0) : 0);
-      setVideoUrl(url);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      void loadTracks({ data: { id: title.id } }).then(setTracks).catch(() => setTracks([]));
-    } catch (e) {
-      setPlayMsg(e instanceof Error ? e.message : "Could not start playback.");
-    }
+    setShowEmbed(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const progressUserId = account.userId;
   const kids = useKidsMode();
-  const idx = episodes.findIndex((e) => e.id === title.id);
-  const nextEp = idx >= 0 ? episodes[idx + 1] : undefined;
-  const navigate = Route.useNavigate();
-  const next = nextEp
-    ? {
-        label: `S${nextEp.season ?? 1} E${nextEp.episode ?? 1}`,
-        play: () => void navigate({ to: "/title/$titleId", params: { titleId: nextEp.id }, search: { play: 1 } as never }),
-      }
-    : undefined;
   const autoPlay = (Route.useSearch() as { play?: number }).play === 1;
 
   useEffect(() => {
-    if (autoPlay && title.hasVideo) void startPlay();
+    if (autoPlay && title.hasVideo) startStreamOnline();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title.id, autoPlay]);
 
@@ -287,14 +202,6 @@ function TitleDetails() {
             onExit={() => setShowEmbed(false)}
           />
         </section>
-      ) : videoUrl ? (
-        <section className="bg-background">
-          <Player title={title.seriesName || title.name} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
-            if (Date.now() - lastRefresh.current < 15000) return;
-            lastRefresh.current = Date.now();
-            void play({ data: { id: title.id } }).then(({ url }) => { setStartAt(pos); setVideoUrl(url); }).catch(() => null);
-          }} startAt={startAt} next={next} onProgress={progressUserId ? (p, d) => void saveProgress(progressUserId, title.id, p, d) : undefined} />
-        </section>
       ) : (
       <section className="relative">
         <img
@@ -318,7 +225,7 @@ function TitleDetails() {
       </section>
       )}
 
-      <div className={`mx-auto ${videoUrl || showEmbed ? "mt-8" : "-mt-28"} max-w-[1600px] px-4 sm:px-6`}>
+      <div className={`mx-auto ${showEmbed ? "mt-8" : "-mt-28"} max-w-[1600px] px-4 sm:px-6`}>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div>
             {title.streamStatus === "coming_soon" ? <span className="inline-flex rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">Arriving Soon on LOVAN</span> : null}
@@ -335,18 +242,15 @@ function TitleDetails() {
             <TitleRating titleId={title.id} />
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <TitlePlaybackButtons
-                title={title}
-                onPlay={() => {
-                  setShowEmbed(false);
-                  void startPlay();
-                }}
-                onStreamOnline={() => {
-                  setVideoUrl(null);
-                  setShowEmbed(true);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-              />
+              <button
+                type="button"
+                data-testid="primary-playback-button"
+                onClick={startStreamOnline}
+                className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                <Play className="size-4" strokeWidth={1.5} />
+                Play
+              </button>
               <button
                 type="button"
                 onClick={async () => { const ok = await list.toggle(title.id); if (!ok) setPlayMsg("Sign in to save titles to My List."); }}
