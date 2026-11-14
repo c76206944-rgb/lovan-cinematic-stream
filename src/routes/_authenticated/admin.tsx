@@ -867,8 +867,8 @@ function AdminPage() {
                   onChange={(event) => setStreamStatus(event.target.value as "stream_only" | "self_hosted" | "coming_soon")}
                   className={inputClass}
                 >
-                  <option value="stream_only">Stream Online</option>
-                  <option value="self_hosted">Self-Hosted Video</option>
+                  <option value="stream_only">Stream Online (VidLink / External embed)</option>
+                  <option value="self_hosted">Self-Hosted Video (B2 / R2 storage)</option>
                   <option value="coming_soon">Coming Soon</option>
                 </select>
               </Field>

@@ -250,7 +250,9 @@ export const saveTitle = createServerFn({ method: "POST" })
       if (before) {
         const b = before as Record<string, any>;
         for (const key of ["published", "premium", "ad_enabled", "ad_placements", "ad_cues", "ad_notes", "offline_allowed"]) {
-          if (b[key] !== undefined) row[key] = b[key];
+          if (row[key] === undefined && b[key] !== undefined) {
+            row[key] = b[key];
+          }
         }
       }
       const { error } = await context.supabase.from("catalog_titles").update(row as never).eq("id", id);
@@ -288,14 +290,7 @@ export const setTitleStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertStaff(context);
-    if (data.action === "publish") {
-      const { data: row } = await context.supabase.from("catalog_titles").select("video_path, stream_status").eq("id", data.id).single();
-      if (!row) throw new Error("Title not found.");
-      if (!row.video_path && (row.stream_status ?? "self_hosted") === "self_hosted") {
-        throw new Error("Add a video file or choose Stream Backup / Coming Soon before publishing.");
-      }
-    }
-    const patch =
+    const patch: Record<string, any> =
       data.action === "publish"
         ? { published: true, archived: false }
         : data.action === "unpublish"
@@ -303,6 +298,14 @@ export const setTitleStatus = createServerFn({ method: "POST" })
           : data.action === "archive"
             ? { archived: true, published: false }
             : { archived: false };
+
+    if (data.action === "publish") {
+      const { data: row } = await context.supabase.from("catalog_titles").select("video_path, stream_status").eq("id", data.id).single();
+      if (!row) throw new Error("Title not found.");
+      if (!row.video_path && (!row.stream_status || row.stream_status === "self_hosted")) {
+        patch["stream_status"] = "stream_only";
+      }
+    }
     const { error } = await context.supabase
       .from("catalog_titles")
       .update({ ...patch, updated_at: new Date().toISOString() })

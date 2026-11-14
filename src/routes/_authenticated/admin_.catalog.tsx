@@ -251,7 +251,7 @@ function CatalogPage() {
             poster_url: e.poster_url,
             trailer_url: e.trailer_url,
             video_path: e.video_path,
-            stream_status: e.stream_status ?? undefined,
+            stream_status: e.stream_status ?? (e.video_path ? "self_hosted" : "stream_only"),
             tmdb_id: e.tmdb_id ?? undefined,
             imdb_id: e.imdb_id ?? undefined,
             apply_series_poster: e.kind === "series" && applySeriesPoster,
@@ -748,17 +748,7 @@ function CatalogPage() {
                 <L label="Language"><input className={inputClass} value={editing.language} onChange={(e) => patch({ language: e.target.value })} /></L>
                 <L label="Runtime"><input className={inputClass} value={editing.runtime} onChange={(e) => patch({ runtime: e.target.value })} /></L>
                 <L label="Maturity"><input className={inputClass} value={editing.maturity} onChange={(e) => patch({ maturity: e.target.value })} /></L>
-                <L label="Streaming Mode">
-                  <select
-                    className={inputClass}
-                    value={editing.stream_status ?? (editing.video_path ? "self_hosted" : "stream_only")}
-                    onChange={(e) => patch({ stream_status: e.target.value as "self_hosted" | "stream_only" | "coming_soon" })}
-                  >
-                    <option value="stream_only">Stream Online</option>
-                    <option value="self_hosted">Self-Hosted Video</option>
-                    <option value="coming_soon">Coming Soon</option>
-                  </select>
-                </L>
+
                 <L label="YouTube trailer URL" wide><input className={inputClass} type="url" value={editing.trailer_url ?? ""} onChange={(e) => patch({ trailer_url: e.target.value || null })} placeholder="https://www.youtube.com/watch?v=…" /><span className="mt-1 block text-[11px] text-muted-foreground">Automatically filled when TMDB has an official trailer. You can change or clear it.</span></L>
                 <L label="Mid roll cue points" wide><input className={inputClass} value={editing.ad_cues} onChange={(e) => patch({ ad_cues: e.target.value })} /></L>
                 <PosterField posterPath={editing.poster_url} onChange={(path) => patch({ poster_url: path })} titleName={editing.series_name || editing.name} />
@@ -779,11 +769,28 @@ function CatalogPage() {
                 />
 
               </div>
-              <div className="mt-5 space-y-3 text-sm text-foreground">
-                <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.premium} onChange={(e) => patch({ premium: e.target.checked })} />Premium only</label>
-                <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.ad_enabled} onChange={(e) => patch({ ad_enabled: e.target.checked })} />Show adverts to free viewers</label>
-                <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.published} onChange={(e) => patch({ published: e.target.checked })} />Published</label>
-                <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.offline_allowed} onChange={(e) => patch({ offline_allowed: e.target.checked })} />Approved for offline viewing</label>
+              <div className="mt-6 rounded-lg border border-border bg-surface/40 p-4">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">Streaming & Publishing</p>
+                <L label="Streaming Mode" wide>
+                  <select
+                    className={inputClass}
+                    value={editing.stream_status ?? (editing.video_path ? "self_hosted" : "stream_only")}
+                    onChange={(e) => patch({ stream_status: e.target.value as "self_hosted" | "stream_only" | "coming_soon" })}
+                  >
+                    <option value="stream_only">Stream Online (VidLink / External embed)</option>
+                    <option value="self_hosted">Self-Hosted Video (B2 / R2 storage)</option>
+                    <option value="coming_soon">Coming Soon</option>
+                  </select>
+                  <span className="mt-1 block text-[11px] text-muted-foreground">
+                    Stream Online enables immediate playback via external embed (VidLink) even when no self-hosted video file is uploaded.
+                  </span>
+                </L>
+                <div className="mt-4 space-y-3 text-sm text-foreground">
+                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.premium} onChange={(e) => patch({ premium: e.target.checked })} />Premium only</label>
+                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.ad_enabled} onChange={(e) => patch({ ad_enabled: e.target.checked })} />Show adverts to free viewers</label>
+                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.published} onChange={(e) => patch({ published: e.target.checked })} />Published</label>
+                  <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.offline_allowed} onChange={(e) => patch({ offline_allowed: e.target.checked })} />Approved for offline viewing</label>
+                </div>
               </div>
               <MetadataHistory titleId={editing.id} refreshKey={historyKey} onApply={applyHistory} />
               <button type="submit" disabled={busy === editing.id} className="mt-6 w-full rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
