@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveExternalStreamIds } from "@/lib/public-catalog.functions";
-import { Server, AlertTriangle, ShieldCheck, ArrowLeft, Film, Sparkles } from "lucide-react";
+import { Server, ArrowLeft, Film, Sparkles } from "lucide-react";
 
 export interface EmbedPlayerProps {
   tmdbId?: number | string | null | undefined;
@@ -166,10 +166,7 @@ export function EmbedPlayer({
             <h2 className="text-xs sm:text-sm font-semibold truncate max-w-[180px] sm:max-w-xs md:max-w-md">
               {displayName} {year ? `(${year})` : ""}
             </h2>
-            <div className="flex items-center gap-1.5 text-[11px] text-[#F2A93B]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>LOVAN Ad Shield Active</span>
-            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">Now playing on LOVAN</p>
           </div>
         </div>
 
@@ -199,29 +196,17 @@ export function EmbedPlayer({
         </div>
       </div>
 
-      {/* Sandboxed Video Embed */}
-      <div className="relative flex-1 w-full bg-[#0D0D11]">
+      {/* External player, presented inside the standard LOVAN viewing frame. */}
+      <div className="relative min-h-0 flex-1 w-full bg-black">
         <iframe
           key={`${activeServer.id}-${primaryId}-${season}-${episode}`}
           src={embedUrl}
-          title={displayName}
-          className="w-full h-full border-0"
+          title={`${displayName} — ${activeServer.name}`}
+          className="absolute inset-0 h-full w-full border-0"
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen
           referrerPolicy="origin"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
         />
-      </div>
-
-      {/* Bottom Notice */}
-      <div className="flex items-center justify-between px-4 py-1.5 bg-[#1C1C24]/90 text-[11px] text-muted-foreground border-t border-border/60">
-        <div className="flex items-center gap-1.5">
-          <AlertTriangle className="w-3.5 h-3.5 text-[#F2A93B] shrink-0" />
-          <span>Server 1 (VidLink) is optimized for new releases with saffron controls. If it buffers, switch servers.</span>
-        </div>
-        <span className="text-muted-foreground/60 hidden sm:inline">
-          Official B2 file will replace this stream once uploaded.
-        </span>
       </div>
     </div>
   );
