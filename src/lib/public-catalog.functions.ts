@@ -110,6 +110,50 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
   }
 });
 
+
+/**
+ * Resolve missing external-player identifiers from a title's exact name and year.
+ * This is a read-only lookup: it does not alter catalogue records.
+ */
+export const resolveExternalStreamIds = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({
+    title: z.string().trim().min(1).max(180),
+    year: z.number().int().min(1888).max(2100).nullable().optional(),
+    kind: z.enum(["movie", "series"]).default("movie"),
+  }).parse(input))
+  .handler(async ({ data }) => {
+    const apiKey = process.env["TMDB_API_KEY"];
+    if (!apiKey) throw new Error("External title lookup is temporarily unavailable.");
+    const type = data.kind === "series" ? "tv" : "movie";
+    const searchUrl = new URL(`https://api.themoviedb.org/3/search/${type}`);
+    searchUrl.searchParams.set("query", data.title);
+    searchUrl.searchParams.set("include_adult", "false");
+    searchUrl.searchParams.set("api_key", apiKey);
+    const response = await fetch(searchUrl, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error("Could not identify this title right now. Please try again later.");
+    const payload = await response.json() as {
+      results?: Array<{ id: number; title?: string; name?: string; release_date?: string; first_air_date?: string }>;
+    };
+    const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const exactName = normalize(data.title);
+    const matches = (payload.results ?? []).filter((item) => {
+      const candidate = normalize(type === "tv" ? item.name ?? "" : item.title ?? "");
+      const date = type === "tv" ? item.first_air_date : item.release_date;
+      return candidate === exactName && (!data.year || !date || date.slice(0, 4) === String(data.year));
+    });
+    const match = matches.find((item) => {
+      const date = type === "tv" ? item.first_air_date : item.release_date;
+      return data.year && date?.slice(0, 4) === String(data.year);
+    }) ?? matches[0];
+    if (!match) throw new Error("No exact TMDB match was found for this title and year.");
+    const detailUrl = new URL(`https://api.themoviedb.org/3/${type}/${match.id}`);
+    detailUrl.searchParams.set("api_key", apiKey);
+    const detailResponse = await fetch(detailUrl, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+    if (!detailResponse.ok) throw new Error("The title was found, but its playback identifier could not be retrieved.");
+    const detail = await detailResponse.json() as { id: number; imdb_id?: string | null; external_ids?: { imdb_id?: string | null } };
+    return { tmdbId: detail.id, imdbId: detail.imdb_id ?? detail.external_ids?.imdb_id ?? null };
+  });
+
 /** Short lived link to watch a published title. */
 export const getPlaybackUrl = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
