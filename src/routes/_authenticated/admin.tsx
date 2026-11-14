@@ -48,222 +48,266 @@ const initialStages: Record<SaveStage, StageState> = {
   catalogue: { state: "idle", progress: 0, detail: "Waiting" },
 };
 
+const placements = [
+  { id: "pre_roll", label: "Pre roll" },
+  { id: "mid_roll", label: "Mid roll" },
+  { id: "post_roll", label: "Post roll" },
+  { id: "banner", label: "Banner" },
+  { id: "sponsored_card", label: "Sponsored card" },
+];
+
+const inputClass =
+  "mt-2 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
+const labelClass = "text-xs uppercase tracking-wide text-muted-foreground";
+
+function Field(props: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className={labelClass}>{props.label}</span>
+      {props.children}
+    </label>
+  );
+}
+
 function AdminPage() {
-  const [name, setName] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  const enrich = useServerFn(describeTitle);
+  const lookupMetadata = useServerFn(lookupTitleMetadata);
+  const fetchMetadataPoster = useServerFn(downloadMetadataPoster);
+  const persist = useServerFn(saveTitle);
+
+  const [checking, setChecking] = useState(true);
+  const [staff, setStaff] = useState(false);
+  const [email, setEmail] = useState("");
+  const [aiLanguage, setAiLanguage] = useState("English");
+
   const [kind, setKind] = useState<Kind>("movie");
+  const [name, setName] = useState("");
   const [seriesName, setSeriesName] = useState("");
-  const [existingSeriesNames, setExistingSeriesNames] = useState<string[]>([]);
-  const [selectedSeriesChoice, setSelectedSeriesChoice] = useState("");
   const [season, setSeason] = useState("");
   const [episode, setEpisode] = useState("");
   const [episodeTitle, setEpisodeTitle] = useState("");
-  const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [runtime, setRuntime] = useState("");
-  const [maturity, setMaturity] = useState("PG-13");
+  const [notes, setNotes] = useState("");
+
+  const [synopsis, setSynopsis] = useState("");
+  const [genres, setGenres] = useState("");
+  const [castMembers, setCast] = useState("");
+  const [director, setDirector] = useState("");
   const [country, setCountry] = useState("");
   const [language, setLanguage] = useState("");
-  const [genres, setGenres] = useState("");
-  const [synopsis, setSynopsis] = useState("");
-  const [director, setDirector] = useState("");
-  const [castMembers, setCastMembers] = useState("");
+  const [runtime, setRuntime] = useState("");
+  const [maturity, setMaturity] = useState("");
+  const [year, setYear] = useState("");
+  const [tmdbId, setTmdbId] = useState<number | null>(null);
+  const [imdbId, setImdbId] = useState<string | null>(null);
+  const [streamStatus, setStreamStatus] = useState<"self_hosted" | "stream_only" | "coming_soon">("stream_only");
+  const [attachExistingId, setAttachExistingId] = useState<string | null>(null);
+  const [metadataQuery, setMetadataQuery] = useState("");
+  const [metadataBusy, setMetadataBusy] = useState(false);
+  const [metadataResult, setMetadataResult] = useState<MetadataResult | null>(null);
+  const [metadataMatches, setMetadataMatches] = useState<MetadataResult[]>([]);
+  const [premium, setPremium] = useState(false);
+  const [published, setPublished] = useState(true);
+  const [offlineAllowed, setOfflineAllowed] = useState(false);
+  const [review, setReview] = useState<{ recognized: boolean; matchedTitle: string; confidence: string; items: Suggestion[] } | null>(null);
+  const [accepted, setAccepted] = useState<Record<string, boolean>>({});
+  const uploadKey = useRef<string>(crypto.randomUUID());
+  const uploaded = useRef<{ sig: string; video: string | null; poster: string | null } | null>(null);
+
+  const [adEnabled, setAdEnabled] = useState(false);
+  const [adPlacements, setAdPlacements] = useState<string[]>([]);
+  const [adCues, setAdCues] = useState("");
+  const [adNotes, setAdNotes] = useState("");
+
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [posterFile, setPosterFile] = useState<File | null>(null);
-  const [posterFileSource, setPosterFileSource] = useState<"manual" | "metadata">("manual");
-  const [posterUnavailableMessage, setPosterUnavailableMessage] = useState<string | null>(null);
-  const [published, setPublished] = useState(true);
-  const [streamStatus, setStreamStatus] = useState<"self_hosted" | "stream_only" | "coming_soon">("self_hosted");
-  const [applySeriesPoster, setApplySeriesPoster] = useState(false);
-  const [offlineAllowed, setOfflineAllowed] = useState(true);
+  const [posterFileSource, setPosterFileSource] = useState<"metadata" | "manual" | null>(null);
+  const [posterPreview, setPosterPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [enriching, setEnriching] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (uploading || saving) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [uploading, saving]);
+
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [stages, setStages] = useState<Record<SaveStage, StageState>>(initialStages);
   const [failedStage, setFailedStage] = useState<SaveStage | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [metadataLookupQuery, setMetadataLookupQuery] = useState("");
-  const [metadataLookupResults, setMetadataLookupResults] = useState<MetadataResult[]>([]);
-  const [metadataLookupLoading, setMetadataLookupLoading] = useState(false);
-  const [metadataLookupApplied, setMetadataLookupApplied] = useState<string | null>(null);
-  const [selectedResult, setSelectedResult] = useState<MetadataResult | null>(null);
-  const [attachExistingId, setAttachExistingId] = useState<string | null>(null);
-  const [appliedTmdbId, setAppliedTmdbId] = useState<number | null>(null);
-  const [appliedImdbId, setAppliedImdbId] = useState<string | null>(null);
   const [existingRecord, setExistingRecord] = useState<ExistingRecord | null>(null);
-  const [review, setReview] = useState<{ query: string; items: Suggestion[] } | null>(null);
-  const [accepted, setAccepted] = useState<Record<FieldKey, boolean>>({
-    name: true,
-    kind: true,
-    seriesName: true,
-    season: true,
-    episode: true,
-    year: true,
-    runtime: true,
-    maturity: true,
-    country: true,
-    language: true,
-    genres: true,
-    synopsis: true,
-    director: true,
-    castMembers: true,
-  });
-  const [aiLoading, setAiLoading] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  const [recent, setRecent] = useState<CatalogRow[]>([]);
-  const videoInputRef = useRef<HTMLInputElement>(null);
-  const posterInputRef = useRef<HTMLInputElement>(null);
-  const uploaded = useRef<{ sig: string; video: string | null; poster: string | null } | null>(null);
-  const uploadKeyRef = useRef<string>(crypto.randomUUID());
+  const [rows, setRows] = useState<CatalogRow[]>([]);
 
-  const persist = useServerFn(saveTitle);
-  const aiDescribe = useServerFn(describeTitle);
-  const lookupMetadata = useServerFn(lookupTitleMetadata);
-  const downloadPoster = useServerFn(downloadMetadataPoster);
-
-  const loadRecent = useCallback(async () => {
+  const loadRows = useCallback(async () => {
     const { data } = await supabase
       .from("catalog_titles")
       .select("id, name, kind, season, episode, published, genres, created_at")
       .order("created_at", { ascending: false })
-      .limit(8);
-    setRecent((data as CatalogRow[]) || []);
-  }, []);
-
-  const loadSeriesNames = useCallback(async () => {
-    const { data } = await supabase
-      .from("catalog_titles")
-      .select("series_name")
-      .eq("kind", "series")
-      .not("series_name", "is", null);
-    const names = Array.from(
-      new Set(
-        (data || [])
-          .map((row) => (row.series_name || "").trim())
-          .filter(Boolean),
-      ),
-    ).sort((a, b) => a.localeCompare(b));
-    setExistingSeriesNames(names);
+      .limit(25);
+    setRows((data ?? []) as CatalogRow[]);
   }, []);
 
   useEffect(() => {
-    void loadRecent();
-    void loadSeriesNames();
-  }, [loadRecent, loadSeriesNames]);
+    let active = true;
+    void (async () => {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!active) return;
+      setEmail(userData.user?.email ?? "");
+      if (userData.user?.id) {
+        const { data: profile } = await supabase.from("profiles").select("ai_language").eq("user_id", userData.user.id).maybeSingle();
+        if (profile?.ai_language) setAiLanguage(profile.ai_language);
+      }
+      await supabase.rpc("claim_owner_admin");
+      const { data: isStaff } = await supabase.rpc("is_staff", {
+        _user_id: userData.user?.id ?? "",
+      });
+      if (!active) return;
+      setStaff(Boolean(isStaff));
+      setChecking(false);
+      if (isStaff) void loadRows();
+    })();
+    return () => {
+      active = false;
+    };
+  }, [loadRows]);
 
-  const setters: Record<FieldKey, (value: string) => void> = useMemo(
-    () => ({
-      name: setName,
-      kind: (v) => setKind(v === "series" ? "series" : "movie"),
-      seriesName: setSeriesName,
-      season: setSeason,
-      episode: setEpisode,
-      year: setYear,
-      runtime: setRuntime,
-      maturity: setMaturity,
-      country: setCountry,
-      language: setLanguage,
-      genres: setGenres,
-      synopsis: setSynopsis,
-      director: setDirector,
-      castMembers: setCastMembers,
-    }),
-    [],
-  );
+  useEffect(() => {
+    if (!posterFile) {
+      setPosterPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(posterFile);
+    setPosterPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [posterFile]);
 
-  const handleMetadataLookup = async (event?: React.FormEvent) => {
-    if (event) event.preventDefault();
-    const query = metadataLookupQuery.trim() || name.trim();
+  const displayName = useMemo(() => {
+    if (kind === "series" && episodeTitle) return episodeTitle;
+    return name;
+  }, [kind, name, episodeTitle]);
+
+  const togglePlacement = (id: string) => {
+    setAdPlacements((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
+
+  const runMetadataLookup = async () => {
+    const query = (metadataQuery.trim() || name.trim()).trim();
     if (!query) {
-      setError("Enter a title or IMDb ID/link to look up metadata.");
+      setError("Enter a title, IMDb ID, or IMDb URL to search.");
       return;
     }
     setError(null);
     setStatus(null);
-    setMetadataLookupLoading(true);
+    setMetadataBusy(true);
+    setMetadataResult(null);
+    setMetadataMatches([]);
     try {
-      const results = await lookupMetadata({ data: { query } });
-      const result = results.filter((item): item is MetadataResult => item !== null);
-      if (!result.length) {
-        throw new Error("No close matches found. Try another spelling or use an IMDb ID.");
-      }
-      setMetadataLookupResults(result);
+      const result = await lookupMetadata({ data: { query } });
+      setMetadataMatches(result);
+      setMetadataResult(null);
       setStatus(`Found ${result.length} possible match(es). Choose the correct title below.`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Metadata lookup failed.");
-      setMetadataLookupResults([]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Metadata lookup failed. Try again.");
     } finally {
-      setMetadataLookupLoading(false);
+      setMetadataBusy(false);
     }
   };
 
-  const applyMetadataResult = async (item: MetadataResult) => {
-    setSelectedResult(item);
-    setAttachExistingId(item.existing_title_id ?? null);
-    setAppliedTmdbId(item.tmdbId ?? null);
-    setAppliedImdbId(item.imdbId ?? null);
-    if (item.existing_title_id) {
+  const applyMetadata = async () => {
+    if (!metadataResult) return;
+    const item = metadataResult;
+    setName(item.title);
+    setTmdbId(item.tmdbId ?? null);
+    setImdbId(item.imdbId ?? null);
+    if (item.existing_title_id && attachExistingId !== item.existing_title_id) {
       setStatus(`This title already exists in your catalogue${item.has_video ? " and already has a video." : " without a video."} Select Attach to Existing Title before saving if you intend to update that record.`);
     }
-    setName(item.title);
-    if (item.releaseYear) setYear(item.releaseYear);
-    if (item.runtimeMinutes) setRuntime(`${item.runtimeMinutes} min`);
-    if (item.synopsis) setSynopsis(item.synopsis);
-    if (item.genres?.length) setGenres(item.genres.join(", "));
-    if (item.director) setDirector(item.director);
-    if (item.cast) setCastMembers(item.cast);
-    if (item.country) setCountry(item.country);
-    if (item.language) setLanguage(item.language);
-    if (item.maturityRating) setMaturity(item.maturityRating);
-    setMetadataLookupApplied(item.title);
+    if (kind === "series") setSeriesName(item.title);
+    setYear(item.releaseYear);
+    setSynopsis(item.synopsis);
+    setGenres(item.genres.join(", "));
+    setRuntime(item.runtimeMinutes ? `${item.runtimeMinutes} min` : "");
+    setDirector(item.director);
+    setCast(item.cast);
+    setCountry(item.country);
+    setLanguage(item.language);
+    setMaturity(item.maturityRating);
 
-    let posterUnavailable: string | null = null;
-    if (item.posterUrl) {
-      try {
-        const { blob, contentType } = await downloadPoster({ data: { posterUrl: item.posterUrl } });
-        const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
-        const file = new File([blob], `${item.title.replace(/[^a-zA-Z0-9_-]/g, "_")}.${ext}`, { type: contentType });
-        setPosterFile(file);
-        setPosterFileSource("metadata");
-      } catch (err) {
-        console.warn("Could not download metadata poster:", err);
-        posterUnavailable = "Official artwork could not be loaded automatically. You can upload artwork manually below.";
-      }
-    } else {
-      posterUnavailable = "No poster artwork was found for this title. You can upload artwork manually below.";
+    if (!videoFile) {
+      setStreamStatus("stream_only");
+      setPublished(true);
     }
 
-    setPosterUnavailableMessage(posterUnavailable);
-    if (item.existing_title_id && !attachExistingId) {
+    let posterUnavailable = !item.posterUrl;
+    if (item.existing_title_id) {
+      if (posterFileSource === "metadata") {
+        setPosterFile(null);
+        setPosterFileSource(null);
+      }
+      posterUnavailable = false;
+    } else if (item.posterUrl) {
+      try {
+        const poster = await fetchMetadataPoster({ data: { posterUrl: item.posterUrl } });
+        const response = await fetch(poster.dataUrl);
+        const blob = await response.blob();
+        const extension = poster.contentType.includes("png") ? "png" : poster.contentType.includes("webp") ? "webp" : "jpg";
+        setPosterFile(new File([blob], `${item.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-poster.${extension}`, { type: poster.contentType }));
+        setPosterFileSource("metadata");
+      } catch (cause) {
+        posterUnavailable = true;
+        setError(cause instanceof Error ? cause.message : "Poster download failed. You can upload artwork manually.");
+      }
+    }
+    const attachingExisting = Boolean(item.existing_title_id && attachExistingId === item.existing_title_id);
+    if (!item.existing_title_id || attachingExisting) {
+      setMetadataResult(null);
+      setMetadataMatches([]);
+    }
+    if (item.existing_title_id && !attachingExisting) {
       setStatus("Metadata filled in. This title already exists. Select Attach to Existing Title above, then save; its current video and poster will be kept.");
-    } else if (item.existing_title_id && attachExistingId) {
+    } else if (attachingExisting) {
       setStatus("Existing title selected. Saving will update its metadata without uploading its existing video or replacing its poster.");
     } else {
       setStatus(posterUnavailable
-        ? `Applied metadata for "${item.title}". ${posterUnavailable}`
-        : `Applied metadata for "${item.title}".`);
+        ? "Metadata applied. Poster unavailable; upload artwork manually. Review the fields, then select Save title."
+        : "Metadata applied. Review the fields, then select Save title.");
     }
   };
 
-  const handleAiDescribe = async () => {
-    if (!name.trim()) return;
+  const runEnrich = async () => {
     setError(null);
     setStatus(null);
-    setAiLoading(true);
+    if (!name.trim()) {
+      setError("Enter the title name first.");
+      return;
+    }
+    setEnriching(true);
     try {
-      const response = await aiDescribe({ data: { name, kind, seriesName, season, episode } });
-      const defaults = response.suggestions.reduce(
-        (acc, item) => ({ ...acc, [item.key]: true }),
-        {} as Record<FieldKey, boolean>,
-      );
-      setAccepted(defaults);
-      setReview({ query: name, items: response.suggestions });
+      const result = await enrich({
+        data: { name: name.trim(), kind, notes: notes.trim(), outputLanguage: aiLanguage },
+      });
+      setReview({ recognized: result.recognized, matchedTitle: result.matchedTitle, confidence: result.confidence, items: result.suggestions });
+      setAccepted(Object.fromEntries(result.suggestions.map((x) => [x.key, x.verified && Boolean(x.value)])));
       setStatus("Review the suggestions below. Nothing is used until you apply it.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "AI suggestion failed.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not fill in the details.");
     } finally {
-      setAiLoading(false);
+      setEnriching(false);
     }
   };
 
+  const setters: Record<FieldKey, (v: string) => void> = {
+    synopsis: setSynopsis, genres: setGenres, cast: setCast, director: setDirector, country: setCountry,
+    language: setLanguage, runtime: setRuntime, maturity: setMaturity, year: setYear,
+  };
   const applyReview = () => {
     if (!review) return;
     for (const item of review.items) if (accepted[item.key] && item.value) setters[item.key](item.value);
@@ -278,7 +322,7 @@ function AdminPage() {
   const uploadFile = async (file: File, folder: string, stage: "video" | "poster") => {
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${folder}/${Date.now()}-${safe}`;
-    updateStage(stage, { state: "active", progress: 20, detail: "Uploading" });
+    updateStage(stage, { state: "active", progress: 20, detail: "Uploading..." });
     const { error: uploadError } = await supabase.storage.from("media").upload(path, file, {
       cacheControl: "3600",
       upsert: true,
@@ -330,6 +374,13 @@ function AdminPage() {
 
       updateStage("validation", { state: "active", progress: 50, detail: "Checking files and details" });
       updateStage("catalogue", { state: "active", progress: 10, detail: "Saving record" });
+      
+      const effectiveStreamStatus = videoPath
+        ? "self_hosted"
+        : streamStatus === "self_hosted"
+        ? "stream_only"
+        : streamStatus;
+
       const saved = await persist({
         data: {
           ...(attachExistingId ? { id: attachExistingId } : {}),
@@ -345,236 +396,68 @@ function AdminPage() {
           director: director.trim(),
           country: country.trim(),
           language: language.trim(),
-          maturity: maturity.trim() || "PG-13",
-          year: Number(year) || new Date().getFullYear(),
-          runtime: runtime.trim() || "120 min",
+          runtime: runtime.trim(),
+          maturity: maturity.trim(),
+          year: year ? Number(year) : new Date().getFullYear(),
+          premium,
           published,
-          video_path: videoPath,
-          poster_url: posterPath,
-          offline_allowed: offlineAllowed,
-          expected_bytes: videoFile?.size,
-          upload_key: uploadKeyRef.current,
-          apply_series_poster: applySeriesPoster,
-          tmdb_id: appliedTmdbId,
-          imdb_id: appliedImdbId,
-          ...(!attachExistingId || videoPath ? { stream_status: videoPath ? "self_hosted" : streamStatus } : {}),
+          ad_enabled: adEnabled,
+          ad_placements: adPlacements as ("pre_roll" | "mid_roll" | "post_roll" | "banner" | "sponsored_card")[],
+          ad_cues: adCues.trim(),
+          ad_notes: adNotes.trim(),
+          video_path: videoPath ?? undefined,
+          poster_url: posterPath ?? undefined,
+          offline_allowed: videoPath ? true : offlineAllowed,
+          tmdb_id: tmdbId,
+          imdb_id: imdbId,
+          ...(!attachExistingId || videoPath ? { stream_status: effectiveStreamStatus } : {}),
+          upload_key: uploadKey.current,
         },
       });
 
-      updateStage("catalogue", { state: "complete", progress: 100, detail: "Saved" });
-      uploaded.current = null;
-      uploadKeyRef.current = crypto.randomUUID();
+      updateStage("validation", { state: "complete", progress: 100, detail: "Checks passed" });
+      updateStage("catalogue", { state: "complete", progress: 100, detail: saved.duplicate ? "Existing record found" : "Saved" });
+      setExistingRecord(saved.existing as ExistingRecord | null);
       setStatus(saved.duplicate ? "A matching title already exists. No copy was made." : published ? "Saved and published." : "Saved as a draft.");
-      if (saved.duplicate && saved.existing) setExistingRecord(saved.existing as ExistingRecord);
-      setName("");
-      setDisplayName("");
-      setSynopsis("");
-      setDirector("");
-      setCastMembers("");
-      setRuntime("");
+      uploadKey.current = crypto.randomUUID();
+      uploaded.current = null;
       setVideoFile(null);
       setPosterFile(null);
-      setPosterFileSource("manual");
-      setPosterUnavailableMessage(null);
-      setMetadataLookupResults([]);
-      setMetadataLookupApplied(null);
-      setSelectedResult(null);
-      setAttachExistingId(null);
-      setAppliedTmdbId(null);
-      setAppliedImdbId(null);
-      if (videoInputRef.current) videoInputRef.current.value = "";
-      if (posterInputRef.current) posterInputRef.current.value = "";
-      if (kind === "series" && episode) {
-        const next = Number(episode) + 1;
-        setEpisode(String(next));
-        setEpisodeTitle("");
-      }
-      await loadRecent();
-    } catch (e) {
-      const err = e as { message?: string; uploadStage?: SaveStage };
-      setError(err.message || "Failed to save title.");
-      if (err.uploadStage) {
-        setFailedStage(err.uploadStage);
-        updateStage(err.uploadStage, { state: "failed", detail: "Failed" });
-      }
+      setPosterFileSource(null);
+      void loadRows();
+    } catch (cause) {
+      const tagged = cause as Error & { uploadStage?: SaveStage };
+      const currentFailed = tagged.uploadStage ?? (uploading ? "video" : "catalogue");
+      setFailedStage(currentFailed);
+      updateStage(currentFailed, { state: "failed", detail: "Failed. Retry will continue from completed work." });
+      setError(cause instanceof Error ? cause.message : "Could not save the title.");
     } finally {
       setUploading(false);
       setSaving(false);
     }
   };
 
-  const inputClass = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none";
+  if (checking) {
+    return (
+      <div className="mx-auto max-w-[1600px] px-4 py-24 sm:px-6">
+        <p className="text-sm text-muted-foreground">Checking your access.</p>
+      </div>
+    );
+  }
+
+  if (!staff) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 sm:px-6">
+        <h1 className="text-2xl font-semibold text-foreground">Access restricted</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          The account {email} is not allowed in the studio.
+        </p>
+        <Link to="/home" className="mt-6 inline-block text-sm text-primary">
+          Back to LOVAN
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <AdminTabs />
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-foreground">Upload Studio</h1>
-          <p className="text-sm text-muted-foreground">Add new titles, seasons, and episodes to the catalogue.</p>
-        </div>
-        <Link to="/admin/bulk" className="text-sm text-primary hover:underline">Bulk Upload Episodes</Link>
-      </div>
-
-      <div className="mt-8 rounded-lg border border-border bg-surface p-6">
-        <h2 className="text-base font-semibold text-foreground">TMDB / OMDb Auto-Fill</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Search by title or paste an IMDb ID/link to fill in details and download official artwork.</p>
-        <form onSubmit={handleMetadataLookup} className="mt-4 flex gap-2">
-          <input
-            type="text"
-            value={metadataLookupQuery}
-            onChange={(e) => setMetadataLookupQuery(e.target.value)}
-            placeholder="e.g. Dune: Part Two or tt15239678"
-            className={inputClass}
-          />
-          <Button type="submit" disabled={metadataLookupLoading} className="shrink-0">
-            {metadataLookupLoading ? "Searching..." : "Look up"}
-          </Button>
-        </form>
-
-        {metadataLookupResults.length > 0 ? (
-          <div className="mt-4 space-y-2">
-            <p className="text-xs font-medium text-foreground">Select a match:</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {metadataLookupResults.map((item, idx) => (
-                <button
-                  key={`${item.title}-${item.releaseYear}-${idx}`}
-                  type="button"
-                  onClick={() => void applyMetadataResult(item)}
-                  className={`flex items-start gap-3 rounded-md border p-3 text-left transition-colors ${selectedResult === item ? "border-primary bg-primary/5" : "border-border hover:bg-background"}`}
-                >
-                  {item.posterUrl ? (
-                    <img src={item.posterUrl} alt="" className="h-16 w-11 rounded object-cover" />
-                  ) : (
-                    <div className="flex h-16 w-11 items-center justify-center rounded bg-muted text-xs text-muted-foreground">No art</div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
-                    <p className="text-xs text-muted-foreground">{item.releaseYear} · {item.genres?.slice(0, 2).join(", ")}</p>
-                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.synopsis}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {metadataLookupApplied ? (
-          <p className="mt-3 text-xs text-primary font-medium">Applied details for: {metadataLookupApplied}</p>
-        ) : null}
-      </div>
-
-      <form onSubmit={save} className="mt-8 space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Type</label>
-            <select value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={inputClass}>
-              <option value="movie">Movie</option>
-              <option value="series">Series Episode</option>
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Title Name</label>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Title name" className={inputClass} required />
-          </div>
-        </div>
-
-        {kind === "series" ? (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-foreground">Series Name</label>
-              <input type="text" value={seriesName} onChange={(e) => setSeriesName(e.target.value)} placeholder="Series name" className={inputClass} />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-foreground">Season</label>
-              <input type="number" min="1" value={season} onChange={(e) => setSeason(e.target.value)} placeholder="1" className={inputClass} />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-foreground">Episode</label>
-              <input type="number" min="1" value={episode} onChange={(e) => setEpisode(e.target.value)} placeholder="1" className={inputClass} />
-            </div>
-          </div>
-        ) : null}
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Release Year</label>
-            <input type="number" value={year} onChange={(e) => setYear(e.target.value)} className={inputClass} />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Runtime</label>
-            <input type="text" value={runtime} onChange={(e) => setRuntime(e.target.value)} placeholder="e.g. 115 min" className={inputClass} />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Maturity Rating</label>
-            <input type="text" value={maturity} onChange={(e) => setMaturity(e.target.value)} placeholder="PG-13" className={inputClass} />
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-medium text-foreground">Synopsis</label>
-          <textarea rows={3} value={synopsis} onChange={(e) => setSynopsis(e.target.value)} className={inputClass} placeholder="Short overview..." />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Genres (comma-separated)</label>
-            <input type="text" value={genres} onChange={(e) => setGenres(e.target.value)} placeholder="Action, Thriller" className={inputClass} />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Cast (comma-separated)</label>
-            <input type="text" value={castMembers} onChange={(e) => setCastMembers(e.target.value)} placeholder="Actor 1, Actor 2" className={inputClass} />
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Director</label>
-            <input type="text" value={director} onChange={(e) => setDirector(e.target.value)} placeholder="Director name" className={inputClass} />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Country</label>
-            <input type="text" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="e.g. United States" className={inputClass} />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Language</label>
-            <input type="text" value={language} onChange={(e) => setLanguage(e.target.value)} placeholder="e.g. English" className={inputClass} />
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Video File (Optional for Stream Online)</label>
-            <input type="file" accept="video/*" ref={videoInputRef} onChange={(e) => setVideoFile(e.target.files?.[0] || null)} className={inputClass} />
-            <p className="mt-1 text-xs text-muted-foreground">Leave empty if you will use the online stream backup.</p>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Poster Image</label>
-            <input type="file" accept="image/*" ref={posterInputRef} onChange={(e) => { setPosterFile(e.target.files?.[0] || null); setPosterFileSource("manual"); }} className={inputClass} />
-            {posterUnavailableMessage ? (
-              <p className="mt-1 text-xs text-destructive">{posterUnavailableMessage}</p>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-6">
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="rounded border-border" />
-            Publish immediately
-          </label>
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <input type="checkbox" checked={offlineAllowed} onChange={(e) => setOfflineAllowed(e.target.checked)} className="rounded border-border" />
-            Allow offline downloads
-          </label>
-        </div>
-
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        {status ? <p className="text-sm text-primary">{status}</p> : null}
-
-        <Button type="submit" disabled={saving || uploading} className="w-full sm:w-auto">
-          {saving || uploading ? "Saving..." : "Save and Publish"}
-        </Button>
-      </form>
-    </div>
-  );
-}
+    <div className="mx-auto max-w-[14
