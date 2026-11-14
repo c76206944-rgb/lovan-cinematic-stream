@@ -13,13 +13,13 @@ import {
 } from "../routes/_authenticated/admin_.catalog";
 
 describe("Regression: Stream-only titles and playback buttons", () => {
-  it("shows 'Stream Online' as the primary button for stream-only titles", () => {
+  it("shows Play for stream-only titles while retaining external playback routing", () => {
     const action = resolvePlaybackAction({
       hasVideo: false,
       streamStatus: "stream_only",
     });
 
-    expect(action.primaryButtonText).toBe("Stream Online");
+    expect(action.primaryButtonText).toBe("Play");
     expect(action.isSelfHosted).toBe(false);
 
     const html = renderToStaticMarkup(
@@ -28,17 +28,17 @@ describe("Regression: Stream-only titles and playback buttons", () => {
       }),
     );
 
-    expect(html).toContain("Stream Online");
+    expect(html).toContain(">Play<");
     expect(html).not.toContain(">Play<");
   });
 
-  it("defaults to 'Stream Online' when a title has no self-hosted video", () => {
+  it("shows Play when a title has no self-hosted video", () => {
     const action = resolvePlaybackAction({
       hasVideo: false,
       streamStatus: null,
     });
 
-    expect(action.primaryButtonText).toBe("Stream Online");
+    expect(action.primaryButtonText).toBe("Play");
   });
 
   it("shows 'Play' as primary and offers 'Stream Online' as secondary fallback for self-hosted titles", () => {
