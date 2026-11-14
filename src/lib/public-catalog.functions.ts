@@ -66,15 +66,36 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
     const paths = rows.map((r) => r.poster_url).filter((p): p is string => Boolean(p) && !/^https:\/\//.test(p!));
     const signed = new Map<string, string>();
     for (const r of rows) if (r.poster_url && /^https:\/\//.test(r.poster_url)) signed.set(r.poster_url, r.poster_url);
-    // Storage accepts at most 1000 paths per request, so sign posters in chunks.
     const unique = Array.from(new Set(paths));
-    for (let i = 0; i < unique.length; i += 200) {
-      try {
-        const { data: urls, error } = await supabaseAdmin.storage.from("media").createSignedUrls(unique.slice(i, i + 200), 60 * 60 * 6);
-        if (error) console.warn("[getCatalog] Storage signed URLs warning:", error.message);
-        for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
-      } catch (storageError) {
-        console.warn("[getCatalog] Storage signed URLs warning:", storageError);
+    const { b2Configured, presign } = await import("./r2.server");
+
+    if (b2Configured()) {
+      // Catalogue poster paths are stored as "posters/filename". The private
+      // Backblaze bucket uses the same object key, signed through the existing B2 helper.
+      for (let i = 0; i < unique.length; i += 100) {
+        const chunk = unique.slice(i, i + 100);
+        const results = await Promise.all(
+          chunk.map(async (path) => {
+            try {
+              return [path, await presign("GET", `b2/${path}`, 60 * 60 * 6)] as const;
+            } catch (storageError) {
+              console.warn("[getCatalog] Backblaze poster signing warning:", storageError);
+              return null;
+            }
+          }),
+        );
+        for (const result of results) if (result) signed.set(result[0], result[1]);
+      }
+    } else {
+      // Keep the Supabase storage path as a fallback for deployments that have not moved posters to B2.
+      for (let i = 0; i < unique.length; i += 200) {
+        try {
+          const { data: urls, error } = await supabaseAdmin.storage.from("media").createSignedUrls(unique.slice(i, i + 200), 60 * 60 * 6);
+          if (error) console.warn("[getCatalog] Storage signed URLs warning:", error.message);
+          for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
+        } catch (storageError) {
+          console.warn("[getCatalog] Storage signed URLs warning:", storageError);
+        }
       }
     }
     return rows.map((r) => ({
