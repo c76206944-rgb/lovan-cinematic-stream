@@ -138,7 +138,7 @@ function TitleDetails() {
   const titles = liveTitles.length ? liveTitles : seriesEpisodes;
   const [showEmbed, setShowEmbed] = useState(false);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
-  const account = useAccount();
+
   const list = useWatchlist();
   const saved = list.ids.includes(title.id);
 
