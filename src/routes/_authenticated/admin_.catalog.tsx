@@ -19,8 +19,8 @@ import { addHistory, snapshot, type HistoryFields } from "@/lib/ai-history";
 export type StreamStatusOption = "self_hosted" | "stream_only" | "coming_soon";
 
 export const STREAMING_MODE_OPTIONS: Array<{ value: StreamStatusOption; label: string }> = [
-  { value: "stream_only", label: "Stream Online (VidLink / External embed)" },
-  { value: "self_hosted", label: "Self-Hosted Video (B2 / R2 storage)" },
+  { value: "stream_only", label: "Stream Online (temporary — no MP4 uploaded)" },
+  { value: "self_hosted", label: "Uploaded MP4 (LOVAN player)" },
   { value: "coming_soon", label: "Coming Soon" },
 ];
 
@@ -28,17 +28,21 @@ export function resolveEditorStreamStatus(editing: {
   stream_status?: StreamStatusOption | null;
   video_path?: string | null;
 }): StreamStatusOption {
-  return editing.stream_status ?? (editing.video_path ? "self_hosted" : "stream_only");
+  // An uploaded MP4 always wins over the temporary external-stream setting.
+  if (editing.video_path) return "self_hosted";
+  return editing.stream_status === "coming_soon" ? "coming_soon" : "stream_only";
 }
 
 export function StreamingModeSelector({
   value,
   onChange,
   className,
+  hasVideo = false,
 }: {
   value: StreamStatusOption;
   onChange?: (val: StreamStatusOption) => void;
   className?: string;
+  hasVideo?: boolean;
 }) {
   return (
     <div data-testid="streaming-mode-field">
@@ -49,14 +53,14 @@ export function StreamingModeSelector({
         value={value}
         onChange={(e) => onChange?.(e.target.value as StreamStatusOption)}
       >
-        {STREAMING_MODE_OPTIONS.map((opt) => (
+        {STREAMING_MODE_OPTIONS.filter((opt) => hasVideo ? opt.value === "self_hosted" : opt.value !== "self_hosted").map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
           </option>
         ))}
       </select>
       <span className="mt-1 block text-[11px] text-muted-foreground">
-        Stream Online enables immediate playback via external embed (VidLink) even when no self-hosted video file is uploaded.
+        LOVAN automatically plays your uploaded MP4 when one exists. Stream Online is only available as a temporary option while no MP4 is uploaded.
       </span>
     </div>
   );
@@ -297,7 +301,7 @@ function CatalogPage() {
             poster_url: e.poster_url,
             trailer_url: e.trailer_url,
             video_path: e.video_path,
-            stream_status: e.stream_status ?? (e.video_path ? "self_hosted" : "stream_only"),
+            stream_status: e.video_path ? "self_hosted" : (e.stream_status === "coming_soon" ? "coming_soon" : "stream_only"),
             tmdb_id: e.tmdb_id ?? undefined,
             imdb_id: e.imdb_id ?? undefined,
             apply_series_poster: e.kind === "series" && applySeriesPoster,
@@ -820,8 +824,14 @@ function CatalogPage() {
                 <StreamingModeSelector
                   className={inputClass}
                   value={resolveEditorStreamStatus(editing)}
+                  hasVideo={Boolean(editing.video_path)}
                   onChange={(val) => patch({ stream_status: val })}
                 />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {editing.video_path
+                    ? "MP4 uploaded: LOVAN will play your own video. The external Stream Online option is automatically disabled."
+                    : "No MP4 uploaded: Stream Online can be used temporarily. Uploading an MP4 automatically switches this title to your own video."}
+                </p>
                 <div className="mt-4 space-y-3 text-sm text-foreground">
                   <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.premium} onChange={(e) => patch({ premium: e.target.checked })} />Premium only</label>
                   <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.ad_enabled} onChange={(e) => patch({ ad_enabled: e.target.checked })} />Show adverts to free viewers</label>
