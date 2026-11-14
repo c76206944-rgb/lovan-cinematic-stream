@@ -36,7 +36,6 @@ export function resolvePlaybackAction(title: {
   return {
     isSelfHosted,
     primaryButtonText: isSelfHosted ? "Play" : "Stream Online",
-    showSecondaryStreamButton: isSelfHosted,
   };
 }
 
@@ -70,17 +69,6 @@ export function TitlePlaybackButtons({
         <Play className="size-4" strokeWidth={1.5} />
         {action.primaryButtonText}
       </button>
-      {action.showSecondaryStreamButton ? (
-        <button
-          type="button"
-          data-testid="secondary-stream-button"
-          onClick={() => onStreamOnline?.()}
-          className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface"
-        >
-          <Play className="size-4" strokeWidth={1.5} />
-          Stream Online
-        </button>
-      ) : null}
     </>
   );
 }
