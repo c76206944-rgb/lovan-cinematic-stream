@@ -70,21 +70,35 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
     const { b2Configured, presign } = await import("./r2.server");
 
     if (b2Configured()) {
-      // Catalogue poster paths are stored as "posters/filename". The private
-      // Backblaze bucket uses the same object key, signed through the existing B2 helper.
+      // New uploads made before Backblaze was configured may still live in
+      // Supabase Storage. Check the B2 object before signing; if it is absent,
+      // issue a Supabase signed URL for that same stored path.
+      const { r2Head } = await import("./r2.server");
       for (let i = 0; i < unique.length; i += 100) {
         const chunk = unique.slice(i, i + 100);
         const results = await Promise.all(
           chunk.map(async (path) => {
             try {
-              return [path, await presign("GET", `b2/${path}`, 60 * 60 * 6)] as const;
+              const exists = await r2Head(`b2/${path}`);
+              if (exists) return [path, await presign("GET", `b2/${path}`, 60 * 60 * 6)] as const;
+              return null;
             } catch (storageError) {
-              console.warn("[getCatalog] Backblaze poster signing warning:", storageError);
+              console.warn("[getCatalog] Backblaze poster check warning:", storageError);
               return null;
             }
           }),
         );
         for (const result of results) if (result) signed.set(result[0], result[1]);
+      }
+      const missing = unique.filter((path) => !signed.has(path));
+      for (let i = 0; i < missing.length; i += 200) {
+        try {
+          const { data: urls, error } = await supabaseAdmin.storage.from("media").createSignedUrls(missing.slice(i, i + 200), 60 * 60 * 6);
+          if (error) console.warn("[getCatalog] Supabase poster fallback warning:", error.message);
+          for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
+        } catch (storageError) {
+          console.warn("[getCatalog] Supabase poster fallback warning:", storageError);
+        }
       }
     } else {
       // Keep the Supabase storage path as a fallback for deployments that have not moved posters to B2.
