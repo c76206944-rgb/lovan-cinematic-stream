@@ -118,32 +118,20 @@ function DownloadButton({ title }: { title: ViewTitle }) {
   useEffect(() => {
     let active = true;
     setSaved(false); setMsg(null);
-    if (!title.canDownload) return;
-    void getOffline(title.id).then((item) => { if (active && item) setSaved(true); }).catch(() => {});
-    const off = onDownloadDone((id) => { if (active && id === title.id) setSaved(true); });
-    return () => { active = false; off(); };
-  }, [title.id, title.canDownload]);
+    if (!title.hasVideo) return;
+    getOffline(title.id)
+      .then((rec) => { if (active && rec) setSaved(true); })
+      .catch(() => null);
+    const cancel = onDownloadDone((id) => {
+      if (id === title.id) setSaved(true);
+    });
+    return () => { active = false; cancel(); };
+  }, [title.id, title.hasVideo]);
 
-  const cls =
-    "inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface disabled:opacity-50";
+  if (!title.hasVideo) return null;
 
-  if (title.streamStatus === "stream_only" || title.streamStatus === "coming_soon") {
-    return (
-      <Button variant="outline" type="button" disabled className={cls} title="Offline downloads are not available yet">
-        <Download className="size-4" strokeWidth={1.5} />
-        Downloads coming soon
-      </Button>
-    );
-  }
+  const cls = "inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface";
 
-  if (!title.canDownload) {
-    return (
-      <Button variant="outline" type="button" disabled className={cls} title="This video has not been uploaded yet">
-        <Download className="size-4" strokeWidth={1.5} />
-        Video not uploaded yet
-      </Button>
-    );
-  }
   if (saved) {
     return (
       <Link to="/downloads" className={cls}>
@@ -409,7 +397,6 @@ function TitleDetails() {
               </section>
             ) : null}
 
-            {title.streamStatus === "stream_only" ? <p className="mt-3 rounded-md border border-border bg-surface p-3 text-sm text-muted-foreground">A licensed streaming provider has not been connected for this title yet. You can still add it to My List.</p> : null}
             {playMsg ? <p className="mt-2 text-xs text-destructive">{playMsg}</p> : null}
             <div className="mt-8 flex flex-wrap gap-2">
               {title.genres.map((genre) => (
@@ -429,87 +416,101 @@ function TitleDetails() {
           </dl>
         </div>
 
-        {episodes.length > 1 ? (
-          <section className="mt-12">
-            <h2 className="text-lg font-semibold text-foreground">Episodes</h2>
-            {seasons.length > 1 ? (
-              <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Seasons">
-                {seasons.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    role="tab"
-                    aria-selected={s === activeSeason}
-                    onClick={() => setSeason(s)}
-                    className={`shrink-0 rounded-full border px-4 py-1.5 text-sm ${s === activeSeason ? "border-primary text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+        {title.kind === "series" && seasonEpisodes.length ? (
+          <section className="mt-12" aria-label="Episodes">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+              <h2 className="text-xl font-semibold text-foreground">Episodes</h2>
+              {seasons.length > 1 ? (
+                <div className="flex flex-wrap gap-2">
+                  {seasons.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSeason(s)}
+                      className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                        s === activeSeason ? "bg-primary text-primary-foreground" : "border border-border text-foreground hover:bg-surface"
+                      }`}
+                    >
+                      Season {s}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="mt-4 divide-y divide-border/60">
+              {seasonEpisodes.map((ep) => {
+                const isCurrent = ep.id === title.id;
+                const epLabel = `E${ep.episode ?? 1}${ep.episodeTitle && ep.episodeTitle !== ep.name ? ` · ${ep.episodeTitle}` : ""}`;
+                return (
+                  <div
+                    key={ep.id}
+                    className={`flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                      isCurrent ? "rounded-md bg-surface/80 px-3" : ""
+                    }`}
                   >
-                    Season {s}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            <p className="mt-3 text-xs text-muted-foreground">Season {activeSeason} · {seasonEpisodes.length} episode{seasonEpisodes.length === 1 ? "" : "s"}</p>
-            <ol className="mt-3 divide-y divide-border rounded-lg border border-border">
-              {seasonEpisodes.map((ep) => (
-                <li key={ep.id} className="flex flex-wrap items-center justify-between gap-3 pr-4 pb-3 sm:pb-0">
-                  <Link
-                    to="/title/$titleId"
-                    params={{ titleId: ep.id }}
-                    className={`flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-sm ${ep.id === title.id ? "text-primary" : "text-foreground hover:bg-surface"}`}
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <PosterImage
-                        src={ep.image || seriesImage || fallbackImage(ep.id)}
-                        titleId={ep.id}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        width={40}
-                        height={60}
-                        className="h-15 w-10 shrink-0 rounded-sm border border-border object-cover"
-                      />
-                      <span className="min-w-0"><span className="block whitespace-nowrap font-semibold">EP {ep.episode ?? 1}</span>{ep.episodeTitle && ep.episodeTitle !== ep.name ? <span className="block break-words text-xs text-muted-foreground">{ep.episodeTitle}</span> : null}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{ep.runtime}</span>
-                  </Link>
-                  <div className="ml-4"><DownloadButton key={ep.id} title={ep} /></div>
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : null}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="w-10 shrink-0 text-xs font-semibold text-muted-foreground sm:w-12">
+                        {ep.episode ?? 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {ep.episodeTitle || `${ep.name} · Episode ${ep.episode ?? 1}`}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {[ep.runtime, ep.bytes ? formatSize(ep.bytes) : ""].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                    </div>
 
-        <AdSlot placement="banner" />
-
-        <Comments titleId={title.id} />
-
-        {related.length > 0 ? (
-          <section className="mt-14">
-            <h2 className="text-lg font-semibold text-foreground">More like this</h2>
-            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {related.map((item: Title) => (
-                <TitleCard key={item.id} title={item} />
-              ))}
+                    <div className="flex shrink-0 items-center gap-2 sm:self-auto">
+                      {isCurrent ? (
+                        <span className="rounded-sm border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                          Now viewing
+                        </span>
+                      ) : (
+                        <Link
+                          to="/title/$titleId"
+                          params={{ titleId: ep.id }}
+                          search={{ play: 1 } as never}
+                          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                        >
+                          <Play className="size-3" strokeWidth={1.5} />
+                          Play {epLabel}
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         ) : null}
 
-        <p className="mt-10 text-xs text-muted-foreground">
-          Own this title and want it removed?{" "}
-          <Link to="/removal-request" className="text-primary">
-            Request removal
-          </Link>
-        </p>
+        <AdSlot placement="between_sections" className="my-10" />
+
+        <Comments titleId={title.id} titleName={title.name} />
+
+        {related.length ? (
+          <section className="mt-14" aria-label="You might also like">
+            <h2 className="text-xl font-semibold text-foreground">You might also like</h2>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+              {related.map((t) => (
+                <TitleCard key={t.id} title={t} />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+function Detail({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-foreground">{value}</dd>
     </div>
   );
