@@ -77,13 +77,18 @@ export async function presign(method: "GET" | "PUT" | "DELETE", path: string, se
   return signed.url;
 }
 
-async function call(method: string, path: string, query: Record<string, string> = {}, body?: string, headers?: Record<string, string>) {
+async function call(method: string, path: string, query: Record<string, string> = {}, body?: BodyInit, headers?: Record<string, string>) {
   const { client, key, base } = resolve(path);
   const res = await client.fetch(objectUrl(base, key, query).toString(), { method, body: body ?? null, headers: headers ?? {} });
   if (!res.ok && res.status !== 404) {
     throw new Error(`Video storage error ${res.status}: ${(await res.text()).slice(0, 300)}`);
   }
   return res;
+}
+
+export async function r2Put(path: string, body: ArrayBuffer, contentType: string) {
+  const res = await call("PUT", path, {}, body, { "content-type": contentType });
+  if (!res.ok) throw new Error(`Poster storage error ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
 export async function r2Head(path: string) {
