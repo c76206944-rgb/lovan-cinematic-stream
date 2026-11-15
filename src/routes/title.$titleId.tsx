@@ -479,6 +479,7 @@ function TitleDetails() {
                           Play {epLabel}
                         </Link>
                       )}
+                      <DownloadButton title={ep} />
                     </div>
                   </div>
                 );
