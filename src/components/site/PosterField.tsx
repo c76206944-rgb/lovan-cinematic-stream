@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
-import { importPosterFromUrl } from "@/lib/subtitles.functions";
+import { getPosterPreviewUrl, importPosterFromUrl, uploadPosterFile } from "@/lib/subtitles.functions";
 
 /** Plain wording about how sharp a poster will look. */
 function describeQuality(width: number, height: number): string | null {
@@ -26,6 +25,8 @@ export function PosterField({
   titleName?: string;
 }) {
   const importUrl = useServerFn(importPosterFromUrl);
+  const uploadFile = useServerFn(uploadPosterFile);
+  const getPreview = useServerFn(getPosterPreviewUrl);
   const [webUrl, setWebUrl] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,16 +41,13 @@ export function PosterField({
       setPreview(null);
       return;
     }
-    void supabase.storage
-      .from("media")
-      .createSignedUrl(posterPath, 3600)
-      .then(({ data }) => {
-        if (active && data?.signedUrl) setPreview(data.signedUrl);
-      });
+    void getPreview({ data: { path: posterPath } })
+      .then((url) => { if (active && url) setPreview(url); })
+      .catch(() => { if (active) setPreview(null); });
     return () => {
       active = false;
     };
-  }, [posterPath]);
+  }, [posterPath, getPreview]);
 
   const measure = (file: File) =>
     new Promise<{ width: number; height: number }>((resolve) => {
@@ -77,11 +75,19 @@ export function PosterField({
         return;
       }
       const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const path = `posters/${Date.now()}-${safe}`;
-      const { error: uploadError } = await supabase.storage
-        .from("media")
-        .upload(path, file, { contentType: file.type || "image/jpeg", upsert: false });
-      if (uploadError) throw uploadError;
+      const buffer = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < buffer.length; i += 0x8000) {
+        binary += String.fromCharCode(...buffer.subarray(i, i + 0x8000));
+      }
+      const uploaded = await uploadFile({
+        data: {
+          name: safe,
+          type: (file.type || "image/jpeg") as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
+          base64: btoa(binary),
+        },
+      });
+      const path = uploaded.path;
       if (localUrl.current) URL.revokeObjectURL(localUrl.current);
       localUrl.current = URL.createObjectURL(file);
       setPreview(localUrl.current);
