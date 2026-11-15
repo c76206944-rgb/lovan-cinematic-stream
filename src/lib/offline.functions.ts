@@ -37,13 +37,17 @@ export const getOfflineVideoUrl = createServerFn({ method: "POST" })
       throw new Error("This title is not available offline.");
     }
     if (/^https:\/\//.test(row.video_path)) return { url: row.video_path };
-    if (row.video_path.match(/^(r2|b2)\//)) {
-      const r2 = await import("./r2.server");
+    const r2 = await import("./r2.server");
+    if (/^(r2|b2)\\//.test(row.video_path)) {
       return { url: await r2.presign("GET", r2.r2Key(row.video_path), 600) };
+    }
+    // Older catalogue entries predate provider prefixes and use videos/... keys.
+    if (row.video_path.startsWith("videos/")) {
+      return { url: await r2.presign("GET", `${r2.uploadPrefix()}/${row.video_path}`, 600) };
     }
     const { data: signed, error } = await supabaseAdmin.storage
       .from("media")
       .createSignedUrl(row.video_path, 600);
-    if (error || !signed) throw new Error("Could not prepare the download.");
+    if (error || !signed) throw new Error(error?.message || "Could not prepare the download. Please try again.");
     return { url: signed.signedUrl };
   });
