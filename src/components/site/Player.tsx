@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Gauge, Maximize2, Subtitles } from "lucide-react";
 import { enterPlayback } from "@/lib/ads";
 import { WatermarkShield } from "@/components/site/WatermarkShield";
@@ -38,10 +38,12 @@ export function Player({
   next,
   title,
   episodeLabel,
+  downloadAction,
 }: {
   src: string;
   title?: string | undefined;
   episodeLabel?: string | undefined;
+  downloadAction?: ReactNode;
   tracks?: SubtitleTrack[];
   onExit?: () => void;
   /** Called when the short-lived link stops working, with the current position. */
@@ -386,6 +388,7 @@ export function Player({
         </div>
         <div className="pointer-events-auto flex min-w-0 flex-col items-end gap-2">
           <div className="flex flex-wrap justify-end gap-1.5">
+            {downloadAction ? <div className="pointer-events-auto">{downloadAction}</div> : null}
             {tracks.length > 0 ? (
               <button
                 type="button"
