@@ -10,7 +10,7 @@ import { Player } from "@/components/site/Player";
 import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { getOfflineVideoUrl } from "@/lib/offline.functions";
 import { getSubtitleTracks } from "@/lib/subtitles.functions";
-import { getPlaybackUrl } from "@/lib/public-catalog.functions";
+import { getCatalog, getPlaybackUrl } from "@/lib/public-catalog.functions";
 
 import { getOffline } from "@/lib/offline-store";
 import { downloadPercent, onDownloadDone, startDownload, useActiveDownloads } from "@/lib/download-manager";
@@ -185,6 +185,9 @@ function TitleDetails() {
   const { titles: liveTitles } = useCatalog();
   const titles = liveTitles.length ? liveTitles : seriesEpisodes;
   const play = useServerFn(getPlaybackUrl);
+  const refreshCatalog = useServerFn(getCatalog);
+  const [posterImage, setPosterImage] = useState(title.image || fallbackImage(title.id));
+  const posterRefreshAttempted = useRef(false);
   const loadTracks = useServerFn(getSubtitleTracks);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showEmbed, setShowEmbed] = useState(false);
@@ -197,6 +200,8 @@ function TitleDetails() {
   const saved = list.ids.includes(title.id);
 
   useEffect(() => {
+    posterRefreshAttempted.current = false;
+    setPosterImage(title.image || fallbackImage(title.id));
     setVideoUrl(null);
     setShowEmbed(false);
     setPlayMsg(null);
@@ -286,7 +291,20 @@ function TitleDetails() {
       ) : (
       <section className="relative">
         <img
-          src={title.image}
+          src={posterImage}
+          onError={() => {
+            if (posterRefreshAttempted.current) {
+              setPosterImage(fallbackImage(title.id));
+              return;
+            }
+            posterRefreshAttempted.current = true;
+            void refreshCatalog()
+              .then((fresh) => {
+                const match = fresh.find((item) => item.id === title.id);
+                setPosterImage(match?.image || fallbackImage(title.id));
+              })
+              .catch(() => setPosterImage(fallbackImage(title.id)));
+          }}
           alt=""
           loading="eager"
           fetchPriority="high"
