@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Dices, Play } from "lucide-react";
 import { buildRails, collapseSeries } from "@/data/titles";
+import { PosterImage } from "@/components/site/PosterImage";
 import { Rail } from "@/components/site/Rail";
 import { AdSlot } from "@/components/site/AdSlot";
 import { ComingSoon } from "@/components/site/ComingSoon";
@@ -87,7 +88,7 @@ function HomePage() {
   return (
     <div className="pb-16">
       <section className="relative isolate overflow-hidden">
-        <img src={hero.image} alt="" width={1536} height={864} loading="eager" fetchPriority="high" decoding="async" className="h-[64vh] min-h-[440px] max-h-[760px] w-full object-cover object-center" />
+        <PosterImage src={hero.image} titleId={hero.id} alt="" width={1536} height={864} loading="eager" fetchPriority="high" decoding="async" className="h-[64vh] min-h-[440px] max-h-[760px] w-full object-cover object-center" />
         <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/55 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/5 to-background/15" />
         <div className="absolute inset-0 flex items-end">
