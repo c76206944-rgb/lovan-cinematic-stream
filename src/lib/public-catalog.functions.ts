@@ -211,9 +211,14 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
       }
       // Free open films are hosted by their makers and stream straight from there.
       if (/^https:\/\//.test(row.video_path)) return { url: row.video_path };
-    if (row.video_path.match(/^(r2|b2)\//)) {
-      const r2 = await import("./r2.server");
+    const r2 = await import("./r2.server");
+    if (/^(r2|b2)\\//.test(row.video_path)) {
       return { url: await r2.presign("GET", r2.r2Key(row.video_path), 60 * 20) };
+    }
+    // Older catalogue records use videos/... without a provider prefix.
+    // Match the offline-download resolver: these legacy objects live in the configured upload store.
+    if (row.video_path.startsWith("videos/")) {
+      return { url: await r2.presign("GET", `${r2.uploadPrefix()}/${row.video_path}`, 60 * 20) };
     }
       const { data: s, error } = await supabaseAdmin.storage.from("media").createSignedUrl(row.video_path, 60 * 20);
       if (error || !s) throw new Error("Could not start playback.");
