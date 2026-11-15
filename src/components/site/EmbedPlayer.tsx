@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveExternalStreamIds } from "@/lib/public-catalog.functions";
-import { Server, ArrowLeft, Film, Sparkles } from "lucide-react";
+import { Server, AlertTriangle, ShieldCheck, ArrowLeft, Film, Sparkles } from "lucide-react";
 
 export interface EmbedPlayerProps {
   tmdbId?: number | string | null | undefined;
@@ -34,7 +34,7 @@ interface ServerDef {
 const SERVERS: ServerDef[] = [
   {
     id: "vidlink",
-    name: "Server 1 (VidLink)",
+    name: "VidLink",
     badge: "Fast & Clean",
     getUrl: (id, isTv, s, ep, tmdbId) => {
       const vidId = tmdbId ?? id;
@@ -48,13 +48,13 @@ const SERVERS: ServerDef[] = [
   },
   {
     id: "vidsrc",
-    name: "Server 2 (VidSrc)",
+    name: "VidSrc",
     getUrl: (id, isTv, s, ep) =>
       isTv ? `https://vidsrc.to/embed/tv/${id}/${s}/${ep}` : `https://vidsrc.to/embed/movie/${id}`,
   },
   {
     id: "superembed",
-    name: "Server 3 (SuperEmbed)",
+    name: "SuperEmbed",
     getUrl: (id, isTv, s, ep, tmdbId) => {
       const useId = tmdbId ?? id;
       const isTmdb = typeof useId === "number" || /^\d+$/.test(String(useId));
@@ -66,7 +66,7 @@ const SERVERS: ServerDef[] = [
   },
   {
     id: "2embed",
-    name: "Server 4 (2Embed)",
+    name: "2Embed",
     getUrl: (id, isTv, s, ep) =>
       isTv ? `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${ep}` : `https://www.2embed.cc/embed/${id}`,
   },
@@ -166,7 +166,10 @@ export function EmbedPlayer({
             <h2 className="text-xs sm:text-sm font-semibold truncate max-w-[180px] sm:max-w-xs md:max-w-md">
               {displayName} {year ? `(${year})` : ""}
             </h2>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">Now playing on LOVAN</p>
+            <div className="flex items-center gap-1.5 text-[11px] text-[#F2A93B]">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>LOVAN Ad Shield Active</span>
+            </div>
           </div>
         </div>
 
@@ -196,17 +199,28 @@ export function EmbedPlayer({
         </div>
       </div>
 
-      {/* External player, presented inside the standard LOVAN viewing frame. */}
-      <div className="relative min-h-0 flex-1 w-full bg-black">
+      {/* Original LOVAN player frame. */}
+      <div className="relative flex-1 w-full bg-[#0D0D11]">
         <iframe
           key={`${activeServer.id}-${primaryId}-${season}-${episode}`}
           src={embedUrl}
-          title={`${displayName} — ${activeServer.name}`}
-          className="absolute inset-0 h-full w-full border-0"
+          title={displayName}
+          className="w-full h-full border-0"
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen
           referrerPolicy="origin"
         />
+      </div>
+
+      {/* Original bottom player notice, without exposing internal server numbers. */}
+      <div className="flex items-center justify-between px-4 py-1.5 bg-[#1C1C24]/90 text-[11px] text-muted-foreground border-t border-border/60">
+        <div className="flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5 text-[#F2A93B] shrink-0" />
+          <span>VidLink is optimized for new releases. If it buffers, switch servers.</span>
+        </div>
+        <span className="text-muted-foreground/60 hidden sm:inline">
+          Official B2 file will replace this stream once uploaded.
+        </span>
       </div>
     </div>
   );
