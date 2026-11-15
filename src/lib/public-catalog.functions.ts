@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { Title } from "@/data/titles";
+import { normalizeTitleKey, type Title } from "@/data/titles";
 
 const fields =
   "id, name, kind, year, country, language, genres, runtime, maturity, synopsis, director, cast_members, poster_url, trailer_url, series_name, season, episode, episode_title, video_path, video_bytes, offline_allowed, stream_status, tmdb_id, imdb_id, created_at";
@@ -52,14 +52,14 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
     const seriesPoster = new Map<string, { path: string; rank: number }>();
     for (const r of rows) {
       if (r.kind !== "series" || !r.poster_url) continue;
-      const key = (r.series_name || r.name).toLowerCase();
+      const key = normalizeTitleKey(r.series_name || r.name);
       const rank = (r.season ?? 0) * 10000 + (r.episode ?? 0);
       const cur = seriesPoster.get(key);
       if (!cur || rank < cur.rank) seriesPoster.set(key, { path: r.poster_url, rank });
     }
     for (const r of rows) {
       if (r.kind === "series" && !r.poster_url) {
-        const p = seriesPoster.get((r.series_name || r.name).toLowerCase());
+        const p = seriesPoster.get(normalizeTitleKey(r.series_name || r.name));
         if (p) r.poster_url = p.path;
       }
     }
