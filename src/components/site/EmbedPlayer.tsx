@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveExternalStreamIds } from "@/lib/public-catalog.functions";
-import { ArrowLeft, Film } from "lucide-react";
+import { ArrowLeft, Film, RotateCcw } from "lucide-react";
 
 export interface EmbedPlayerProps {
   tmdbId?: number | string | null | undefined;
@@ -34,6 +34,7 @@ export function EmbedPlayer({
   const [resolvedIds, setResolvedIds] = useState<{ tmdbId: number | null; imdbId: string | null } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
+  const [serverIndex, setServerIndex] = useState(0);
 
   const handleClose = onExit || onClose;
   const displayName = titleName || title || "Online Stream";
@@ -102,13 +103,27 @@ export function EmbedPlayer({
     );
   }
 
-  // Automatically construct the clean VidLink player with LOVAN Saffron theme
+  // Dual reliable providers: VidSrc primary (works smoothly in Chrome), VidLink backup
   const saffron = "F2A93B";
   const darkBg = "0D0D11";
-  const params = `primaryColor=${saffron}&secondaryColor=${darkBg}&iconColor=${saffron}&icons=vid&autoplay=false`;
-  const embedUrl = isTv
-    ? `https://vidlink.pro/tv/${primaryId}/${season}/${episode}?${params}`
-    : `https://vidlink.pro/movie/${primaryId}?${params}`;
+  const vidlinkParams = `primaryColor=${saffron}&secondaryColor=${darkBg}&iconColor=${saffron}&icons=vid&autoplay=false`;
+
+  const streamSources = [
+    {
+      name: "Server 1",
+      url: isTv
+        ? `https://vidsrc.to/embed/tv/${primaryId}/${season}/${episode}`
+        : `https://vidsrc.to/embed/movie/${primaryId}`,
+    },
+    {
+      name: "Server 2",
+      url: isTv
+        ? `https://vidlink.pro/tv/${primaryId}/${season}/${episode}?${vidlinkParams}`
+        : `https://vidlink.pro/movie/${primaryId}?${vidlinkParams}`,
+    },
+  ];
+
+  const currentSource = streamSources[serverIndex % streamSources.length];
 
   return (
     <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border text-ivory shadow-2xl group">
@@ -124,15 +139,25 @@ export function EmbedPlayer({
         </button>
       )}
 
+      {/* Discreet backup server switcher */}
+      <button
+        type="button"
+        onClick={() => setServerIndex((prev) => (prev + 1) % streamSources.length)}
+        className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md text-xs text-muted-foreground hover:text-ivory hover:bg-black/80 transition-all opacity-70 hover:opacity-100 shadow-lg"
+        title="Switch to alternate stream server if video buffers"
+      >
+        <RotateCcw className="w-3.5 h-3.5" />
+        <span>Switch server</span>
+      </button>
+
       {/* Clean, edge-to-edge frame */}
       <iframe
-        key={`vidlink-${primaryId}-${season}-${episode}`}
-        src={embedUrl}
+        key={`stream-${currentSource.name}-${primaryId}-${season}-${episode}`}
+        src={currentSource.url}
         title={displayName}
         className="w-full h-full border-0"
         allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
         allowFullScreen
-        referrerPolicy="origin"
       />
     </div>
   );
