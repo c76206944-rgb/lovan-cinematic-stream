@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Download, Play, Plus, Share2 } from "lucide-react";
 import { collapseSeries, fallbackImage, type Title } from "@/data/titles";
 import { TitleCard } from "@/components/site/TitleCard";
+import { PosterImage } from "@/components/site/PosterImage";
 import { Comments } from "@/components/site/Comments";
 import { AdSlot } from "@/components/site/AdSlot";
 import { Player } from "@/components/site/Player";
@@ -457,8 +458,9 @@ function TitleDetails() {
                     className={`flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-sm ${ep.id === title.id ? "text-primary" : "text-foreground hover:bg-surface"}`}
                   >
                     <span className="flex min-w-0 items-center gap-3">
-                      <img
+                      <PosterImage
                         src={ep.image || seriesImage || fallbackImage(ep.id)}
+                        titleId={ep.id}
                         alt=""
                         loading="lazy"
                         decoding="async"
