@@ -88,21 +88,40 @@ export const Route = createFileRoute("/title/$titleId")({
       : [];
     return { title, seriesEpisodes };
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData, params }) => {
     if (!loaderData) {
       return { meta: [{ title: "Not found | LOVAN" }, { name: "robots", content: "noindex" }] };
     }
     const { title } = loaderData;
+    const pageUrl = `https://lovan.site/title/${encodeURIComponent(title.id)}`;
+    const imageUrl = title.image ? new URL(title.image, "https://lovan.site").href : "https://lovan.site/og-lovan.jpg?v=2";
+    const details = [
+      title.year ? String(title.year) : "",
+      title.kind === "series" ? "TV series" : "Movie",
+      title.genres?.length ? title.genres.slice(0, 3).join(", ") : "",
+      title.country || "",
+      title.language || "",
+    ].filter(Boolean).join(" · ");
+    const description = [details, title.synopsis].filter(Boolean).join(" — ").slice(0, 300)
+      || "Watch on LOVAN — films and series for every screen.";
     return {
       meta: [
         { title: `${title.name} | LOVAN` },
-        { name: "description", content: title.synopsis },
+        { name: "description", content: description },
+        { property: "og:site_name", content: "LOVAN" },
         { property: "og:title", content: `${title.name} | LOVAN` },
-        { property: "og:description", content: title.synopsis },
+        { property: "og:description", content: description },
         { property: "og:type", content: "video.other" },
+        { property: "og:url", content: pageUrl },
+        { property: "og:image", content: imageUrl },
+        { property: "og:image:secure_url", content: imageUrl },
+        { property: "og:image:alt", content: `${title.name} poster` },
         { name: "twitter:card", content: "summary_large_image" },
-        ...(/^https:\/\//.test(title.image || "") ? [{ property: "og:image", content: title.image }, { name: "twitter:image", content: title.image }] : []),
+        { name: "twitter:title", content: `${title.name} | LOVAN` },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: imageUrl },
       ],
+      links: [{ rel: "canonical", href: pageUrl }],
     };
   },
   component: TitleDetails,
