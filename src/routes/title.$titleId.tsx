@@ -88,7 +88,7 @@ export const Route = createFileRoute("/title/$titleId")({
       : [];
     return { title, seriesEpisodes };
   },
-  head: ({ loaderData, params }) => {
+  head: ({ loaderData }) => {
     if (!loaderData) {
       return { meta: [{ title: "Not found | LOVAN" }, { name: "robots", content: "noindex" }] };
     }
