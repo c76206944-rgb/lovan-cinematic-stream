@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Download, Play, Plus, Share2 } from "lucide-react";
-import { collapseSeries, fallbackImage, type Title } from "@/data/titles";
+import { collapseSeries, fallbackImage, normalizeTitleKey, type Title } from "@/data/titles";
 import { TitleCard } from "@/components/site/TitleCard";
 import { PosterImage } from "@/components/site/PosterImage";
 import { Comments } from "@/components/site/Comments";
@@ -84,7 +84,7 @@ export const Route = createFileRoute("/title/$titleId")({
     if (!title) throw notFound();
     // Episodes travel with the page so the full list shows even before the catalogue reloads on the phone.
     const seriesEpisodes = title.kind === "series"
-      ? all.filter((t) => t.kind === "series" && t.seriesName.toLowerCase() === title.seriesName.toLowerCase()).sort(byOrder)
+      ? all.filter((t) => t.kind === "series" && normalizeTitleKey(t.seriesName) === normalizeTitleKey(title.seriesName)).sort(byOrder)
       : [];
     return { title, seriesEpisodes };
   },
@@ -198,7 +198,7 @@ function TitleDetails() {
   }, [title.id]);
 
   const liveEpisodes = title.kind === "series"
-    ? titles.filter((t) => t.kind === "series" && t.seriesName.toLowerCase() === title.seriesName.toLowerCase())
+    ? titles.filter((t) => t.kind === "series" && normalizeTitleKey(t.seriesName) === normalizeTitleKey(title.seriesName))
         .sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0))
     : [];
   const episodes = liveEpisodes.length >= seriesEpisodes.length ? liveEpisodes : seriesEpisodes;
