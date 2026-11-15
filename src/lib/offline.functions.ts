@@ -38,7 +38,7 @@ export const getOfflineVideoUrl = createServerFn({ method: "POST" })
     }
     if (/^https:\/\//.test(row.video_path)) return { url: row.video_path };
     const r2 = await import("./r2.server");
-    if (/^(r2|b2)\\//.test(row.video_path)) {
+    if (/^(r2|b2)\//.test(row.video_path)) {
       return { url: await r2.presign("GET", r2.r2Key(row.video_path), 600) };
     }
     // Older catalogue entries predate provider prefixes and use videos/... keys.
