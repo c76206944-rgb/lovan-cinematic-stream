@@ -1,6 +1,8 @@
 name: Build LOVAN Android app
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
