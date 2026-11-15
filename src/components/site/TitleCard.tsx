@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import type { Title } from "@/data/titles";
+import { PosterImage } from "./PosterImage";
 
 type Props = {
   title: Title;
@@ -21,12 +22,12 @@ export function TitleCard({ title, progress, className }: Props) {
             <Play className="ml-0.5 size-5" fill="currentColor" />
           </span>
         </div>
-        <img
+        <PosterImage
           src={title.image}
+          titleId={title.id}
           alt={title.name}
           loading="lazy"
           decoding="async"
-
           width={1000}
           height={1500}
           className="aspect-[2/3] w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.035]"
