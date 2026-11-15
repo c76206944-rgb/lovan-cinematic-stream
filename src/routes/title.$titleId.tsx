@@ -161,7 +161,7 @@ function DownloadButton({ title }: { title: ViewTitle }) {
     <div>
       <Button variant="outline" type="button" onClick={start} className={cls}>
         <Download className="size-4" strokeWidth={1.5} />
-        Watch offline
+        Save for offline
       </Button>
       {msg || job?.error ? <p className="mt-1 text-xs text-destructive">{msg ?? job?.error}</p> : null}
       <p className="mt-1 text-xs text-muted-foreground">Keeps downloading while you browse or watch other titles.</p>
@@ -271,7 +271,7 @@ function TitleDetails() {
         </section>
       ) : videoUrl ? (
         <section className="bg-background">
-          <Player title={title.seriesName || title.name} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} downloadAction={<DownloadButton title={title} />} src={videoUrl} tracks={tracks} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
+          <Player title={title.seriesName || title.name} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
             if (Date.now() - lastRefresh.current < 15000) return;
             lastRefresh.current = Date.now();
             void play({ data: { id: title.id } }).then(({ url }) => { setStartAt(pos); setVideoUrl(url); }).catch(() => null);
@@ -350,7 +350,7 @@ function TitleDetails() {
                 <Plus className="size-4" strokeWidth={1.5} />
                 {saved ? "In My List" : "Add to My List"}
               </button>
-              {!videoUrl ? <DownloadButton title={title} /> : null}
+              <DownloadButton title={title} />
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(`Watching ${title.name}${title.kind === "series" ? ` Ep ${title.episode ?? 1}` : ""} on LOVAN. Stream free, no subscription: https://www.lovan.site/title/${titleSlug(title.name, title.id)}`)}`}
                 target="_blank"
