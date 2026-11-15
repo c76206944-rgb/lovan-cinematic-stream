@@ -94,7 +94,9 @@ export const Route = createFileRoute("/title/$titleId")({
     }
     const { title } = loaderData;
     const pageUrl = `https://lovan.site/title/${encodeURIComponent(title.id)}`;
-    const imageUrl = title.image ? new URL(title.image, "https://lovan.site").href : "https://lovan.site/og-lovan.jpg?v=2";
+    // Use a permanent same-origin poster URL. Catalogue poster links are short-lived
+    // signed URLs and expire, which prevents WhatsApp from fetching the image later.
+    const imageUrl = `https://lovan.site/api/share-poster/${encodeURIComponent(title.id)}`;
     const details = [
       title.year ? String(title.year) : "",
       title.kind === "series" ? "TV series" : "Movie",
