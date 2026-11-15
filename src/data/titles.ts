@@ -40,6 +40,11 @@ const fallbacks = [still01, still02, still03, still04];
 /** Artwork used when a title has no poster yet. */
 export const fallbackImage = (id: string) => fallbacks[(id.charCodeAt(0) + id.charCodeAt(1)) % fallbacks.length] as string;
 
+/** Stable grouping key: ignores case, spaces and punctuation without changing stored titles. */
+export function normalizeTitleKey(value: string): string {
+  return value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
 /** One card per series (its first episode) plus every film. */
 export function collapseSeries(items: Title[]): Title[] {
   const seen = new Set<string>();
@@ -47,21 +52,51 @@ export function collapseSeries(items: Title[]): Title[] {
   const out: Title[] = [];
   for (const t of sorted) {
     if (t.kind === "series") {
-      const key = t.seriesName.toLowerCase();
+      const key = normalizeTitleKey(t.seriesName || t.name);
       if (seen.has(key)) continue;
       seen.add(key);
     }
     out.push(t);
   }
-  // Newest release year first, then most recently added within the same year.
   return out.sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || b.addedAt.localeCompare(a.addedAt));
 }
 
+function editDistance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+/** Search is typo-tolerant, including joined/split words such as "Nextdoor" and "Next Door". */
 export function matchesSearch(t: Title, q: string) {
-  return [t.name, t.seriesName, t.episodeTitle, t.country, t.language, t.director, t.synopsis, String(t.year), ...t.genres, ...t.cast]
-    .join(" ")
-    .toLowerCase()
-    .includes(q);
+  const fields = [t.name, t.seriesName, t.episodeTitle, t.country, t.language, t.director, t.synopsis, String(t.year), ...t.genres, ...t.cast];
+  const raw = fields.join(" ").toLowerCase();
+  if (raw.includes(q.toLowerCase())) return true;
+  const needle = normalizeTitleKey(q);
+  if (needle.length < 4) return false;
+  const haystack = normalizeTitleKey(fields.join(" "));
+  if (haystack.includes(needle)) return true;
+  // Compare against individual title-like fields so a small typo does not match unrelated titles.
+  return [t.name, t.seriesName, t.episodeTitle]
+    .filter(Boolean)
+    .some((field) => {
+      const candidate = normalizeTitleKey(field);
+      const limit = needle.length >= 12 ? 2 : needle.length >= 6 ? 1 : 0;
+      return candidate.length >= needle.length - limit &&
+        candidate.length <= needle.length + limit &&
+        editDistance(candidate, needle) <= limit;
+    });
 }
 
 export const uniq = (values: string[]) => Array.from(new Set(values.filter(Boolean))).sort();
