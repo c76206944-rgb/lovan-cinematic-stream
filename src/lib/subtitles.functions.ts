@@ -195,6 +195,53 @@ export const translateSubtitleTrack = createServerFn({ method: "POST" })
     return next;
   });
 
+/** Uploads a staff-selected poster into the same storage used by the public catalogue. */
+export const uploadPosterFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    name: z.string().trim().min(1).max(180),
+    type: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
+    base64: z.string().min(1).max(28_000_000),
+  }).parse(input))
+  .handler(async ({ data, context }): Promise<{ path: string; width: number; height: number }> => {
+    await requireStaff(context);
+    const binary = atob(data.base64);
+    if (binary.length > 20_000_000) throw new Error("That picture is too large. Maximum size is 20 MB.");
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const size = (await import("@/lib/image-size")).readImageSize(bytes.slice(0, 64_000));
+    const width = size?.width ?? 0;
+    const height = size?.height ?? 0;
+    if (!width || !height || width < 400 || height < 600) {
+      throw new Error("Posters must be a valid image at least 400 by 600 pixels.");
+    }
+    const ext = data.type === "image/png" ? "png" : data.type === "image/webp" ? "webp" : data.type === "image/gif" ? "gif" : "jpg";
+    const path = `posters/${Date.now()}-${data.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100)}.${ext}`;
+    const { b2Configured, r2Put } = await import("@/lib/r2.server");
+    if (b2Configured()) {
+      await r2Put(`b2/${path}`, bytes.buffer as ArrayBuffer, data.type);
+    } else {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error } = await supabaseAdmin.storage.from("media").upload(path, bytes, { contentType: data.type, upsert: false });
+      if (error) throw new Error(error.message);
+    }
+    return { path, width, height };
+  });
+
+/** Returns a short-lived preview URL for a stored poster. */
+export const getPosterPreviewUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ path: z.string().min(1).max(500).regex(/^posters\/[a-zA-Z0-9._-]+$/) }).parse(input))
+  .handler(async ({ data, context }): Promise<string> => {
+    await requireStaff(context);
+    const { b2Configured, presign } = await import("@/lib/r2.server");
+    if (b2Configured()) return presign("GET", `b2/${data.path}`, 60 * 60);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage.from("media").createSignedUrl(data.path, 60 * 60);
+    if (error || !signed?.signedUrl) throw new Error("The poster preview could not be loaded.");
+    return signed.signedUrl;
+  });
+
 /** Copies a picture from a web address into the private media store. */
 export const importPosterFromUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -247,11 +294,16 @@ export const importPosterFromUrl = createServerFn({ method: "POST" })
 
     const ext = best.type.includes("png") ? "png" : best.type.includes("webp") ? "webp" : "jpg";
     const path = `posters/${Date.now()}-web.${ext}`;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.storage
-      .from("media")
-      .upload(path, new Blob([best.bytes], { type: best.type }), { contentType: best.type, upsert: false });
-    if (error) throw new Error(error.message);
+    const { b2Configured, r2Put } = await import("@/lib/r2.server");
+    if (b2Configured()) {
+      await r2Put(`b2/${path}`, best.bytes, best.type);
+    } else {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error } = await supabaseAdmin.storage
+        .from("media")
+        .upload(path, new Blob([best.bytes], { type: best.type }), { contentType: best.type, upsert: false });
+      if (error) throw new Error(error.message);
+    }
     return { path, width: best.width, height: best.height };
   });
 
