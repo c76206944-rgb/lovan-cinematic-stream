@@ -68,7 +68,7 @@ function HomePage() {
     .slice(0, 12);
   const custom: RailType[] = collections
     .filter((c) => c.placement === "rail")
-    .map((c) => ({ id: `col-${c.id}`, heading: c.label, items: pickIds(c.title_ids) }));
+    .map((c) => ({ id: `col-${c.id}`, heading: c.label, items: collapseSeries(pickIds(c.title_ids)) }));
   const rails = [
     ...(continueItems.length ? [{ id: "continue", heading: "Continue watching", items: continueItems }] : []),
     ...(topRated.length ? [{ id: "top-rated", heading: "Top rated by viewers", items: topRated }] : []),
