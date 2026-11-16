@@ -11,7 +11,7 @@ import { Player } from "@/components/site/Player";
 import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { getOfflineVideoUrl } from "@/lib/offline.functions";
 import { getSubtitleTracks } from "@/lib/subtitles.functions";
-import { getCatalog, getPlaybackUrl } from "@/lib/public-catalog.functions";
+import { getCatalog, getPlaybackUrl, getTitlePageData } from "@/lib/public-catalog.functions";
 
 import { getOffline } from "@/lib/offline-store";
 import { downloadPercent, onDownloadDone, startDownload, useActiveDownloads } from "@/lib/download-manager";
@@ -76,13 +76,22 @@ export function TitlePlaybackButtons({
 
 export const Route = createFileRoute("/title/$titleId")({
   loader: async ({ params, context }): Promise<{ title: ViewTitle; seriesEpisodes: ViewTitle[] }> => {
+    // UUID share links are resolved with a targeted database query. This avoids
+    // loading/signing posters for the entire catalogue during WhatsApp's SSR crawl.
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.titleId)) {
+      try {
+        return await getTitlePageData({ data: { id: params.titleId } });
+      } catch {
+        throw notFound();
+      }
+    }
+
+    // Keep compatibility with older readable slug links; new metadata/share URLs use UUIDs.
     const all = await context.queryClient.ensureQueryData(catalogQuery);
     const key = params.titleId.toLowerCase();
     const byOrder = (a: ViewTitle, b: ViewTitle) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0);
-    // A shared series link (by name) opens the first episode.
-    const title = all.find((t) => t.id === params.titleId) ?? all.filter((t) => slugify(t.name) === key).sort(byOrder)[0];
+    const title = all.filter((t) => slugify(t.name) === key).sort(byOrder)[0];
     if (!title) throw notFound();
-    // Episodes travel with the page so the full list shows even before the catalogue reloads on the phone.
     const seriesEpisodes = title.kind === "series"
       ? all.filter((t) => t.kind === "series" && normalizeTitleKey(t.seriesName) === normalizeTitleKey(title.seriesName)).sort(byOrder)
       : [];
