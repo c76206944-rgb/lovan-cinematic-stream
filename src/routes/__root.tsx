@@ -190,6 +190,16 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-T9RQGCN0MV" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){window.dataLayer.push(arguments);}
+window.gtag = gtag;
+gtag('js', new Date());
+gtag('config', 'G-T9RQGCN0MV', { send_page_view: false });`,
+          }}
+        />
       </head>
       <body>
         {children}
@@ -202,6 +212,15 @@ function RootShell({ children }: { children: ReactNode }) {
 function AppFrame() {
   const account = useAccount();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof (window as any).gtag !== "function") return;
+    (window as any).gtag("event", "page_view", {
+      page_path: pathname,
+      page_location: window.location.href,
+      page_title: document.title,
+    });
+  }, [pathname]);
 
   useEffect(() => {
     if (!account.ready) return;
