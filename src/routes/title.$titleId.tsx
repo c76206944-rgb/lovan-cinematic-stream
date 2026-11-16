@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Download, Play, Plus, Share2 } from "lucide-react";
-import { collapseSeries, fallbackImage, normalizeTitleKey, type Title } from "@/data/titles";
+import { collapseSeries, normalizeTitleKey, type Title } from "@/data/titles";
 import { TitleCard } from "@/components/site/TitleCard";
 import { PosterImage } from "@/components/site/PosterImage";
 import { Comments } from "@/components/site/Comments";
@@ -11,7 +11,7 @@ import { Player } from "@/components/site/Player";
 import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { getOfflineVideoUrl } from "@/lib/offline.functions";
 import { getSubtitleTracks } from "@/lib/subtitles.functions";
-import { getCatalog, getPlaybackUrl, getTitlePageData } from "@/lib/public-catalog.functions";
+import { getPlaybackUrl, getTitlePageData } from "@/lib/public-catalog.functions";
 
 import { getOffline } from "@/lib/offline-store";
 import { downloadPercent, onDownloadDone, startDownload, useActiveDownloads } from "@/lib/download-manager";
@@ -203,9 +203,6 @@ function TitleDetails() {
   const { title, seriesEpisodes } = Route.useLoaderData();
   const { titles } = useCatalog();
   const play = useServerFn(getPlaybackUrl);
-  const refreshCatalog = useServerFn(getCatalog);
-  const [posterImage, setPosterImage] = useState(title.image || fallbackImage(title.id));
-  const posterRefreshAttempted = useRef(false);
   const loadTracks = useServerFn(getSubtitleTracks);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showEmbed, setShowEmbed] = useState(false);
@@ -218,8 +215,6 @@ function TitleDetails() {
   const saved = list.ids.includes(title.id);
 
   useEffect(() => {
-    posterRefreshAttempted.current = false;
-    setPosterImage(title.image || fallbackImage(title.id));
     setVideoUrl(null);
     setShowEmbed(false);
     setPlayMsg(null);
@@ -306,28 +301,16 @@ function TitleDetails() {
         </section>
       ) : (
       <section className="relative">
-        <img
-          src={posterImage}
-          onError={() => {
-            if (posterRefreshAttempted.current) {
-              setPosterImage(fallbackImage(title.id));
-              return;
-            }
-            posterRefreshAttempted.current = true;
-            void refreshCatalog()
-              .then((fresh) => {
-                const match = fresh.find((item) => item.id === title.id);
-                setPosterImage(match?.image || fallbackImage(title.id));
-              })
-              .catch(() => setPosterImage(fallbackImage(title.id)));
-          }}
-          alt=""
+        <PosterImage
+          src={`/api/share-poster/${encodeURIComponent(title.id)}`}
+          titleId={title.id}
+          alt={`${title.name} poster`}
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          width={1536}
-          height={864}
-          className="h-[58vh] min-h-[340px] w-full object-cover object-center"
+          width={1000}
+          height={1500}
+          className="h-[58vh] min-h-[340px] w-full bg-surface object-contain object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
         <Link
