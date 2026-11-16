@@ -133,6 +133,40 @@ export const Route = createFileRoute("/title/$titleId")({
         { name: "twitter:image", content: imageUrl },
       ],
       links: [{ rel: "canonical", href: pageUrl }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": title.kind === "series" ? "TVEpisode" : "Movie",
+            name: title.kind === "series" ? (title.episodeTitle || title.name) : title.name,
+            description,
+            url: pageUrl,
+            image: imageUrl,
+            isAccessibleForFree: true,
+            ...(title.genres?.length ? { genre: title.genres } : {}),
+            ...(title.language ? { inLanguage: title.language } : {}),
+            ...(title.country ? { countryOfOrigin: { "@type": "Country", name: title.country } } : {}),
+            ...(title.maturity ? { contentRating: title.maturity } : {}),
+            ...(title.year ? { dateCreated: String(title.year) } : {}),
+            ...(title.director ? { director: { "@type": "Person", name: title.director } } : {}),
+            ...(title.cast?.length
+              ? { actor: title.cast.slice(0, 10).map((name) => ({ "@type": "Person", name })) }
+              : {}),
+            ...(title.imdbId ? { sameAs: `https://www.imdb.com/title/${title.imdbId}/` } : {}),
+            ...(title.kind === "series"
+              ? {
+                  partOfSeries: {
+                    "@type": "TVSeries",
+                    name: title.seriesName || title.name,
+                  },
+                  ...(title.season != null ? { seasonNumber: title.season } : {}),
+                  ...(title.episode != null ? { episodeNumber: title.episode } : {}),
+                }
+              : {}),
+          }),
+        },
+      ],
     };
   },
   component: TitleDetails,
