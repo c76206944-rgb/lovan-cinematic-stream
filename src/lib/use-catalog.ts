@@ -3,7 +3,7 @@ import { getCatalog } from "@/lib/public-catalog.functions";
 import { fallbackImage, type Title } from "@/data/titles";
 import { isKidsTitle, useKidsMode } from "@/lib/kids-mode";
 
-const CACHE_KEY = "lovan-public-catalog-v2";
+const CACHE_KEY = "lovan-public-catalog-v3";
 const CACHE_MAX_AGE = 4 * 60 * 60 * 1000;
 
 type CatalogCache = { savedAt: number; titles: Title[] };
