@@ -379,7 +379,7 @@ function TitleDetails() {
               </button>
               <DownloadButton title={title} />
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(`Watching ${title.name}${title.kind === "series" ? ` Ep ${title.episode ?? 1}` : ""} on LOVAN. Stream free, no subscription: https://www.lovan.site/title/${titleSlug(title.name, title.id)}`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(`Watching ${title.name}${title.kind === "series" ? ` Ep ${title.episode ?? 1}` : ""} on LOVAN. Stream free, no subscription: https://lovan.site/title/${title.id}`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface"
@@ -391,7 +391,7 @@ function TitleDetails() {
                 type="button"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(`https://www.lovan.site/title/${titleSlug(title.name, title.id)}`);
+                    await navigator.clipboard.writeText(`https://lovan.site/title/${title.id}`);
                     setPlayMsg("Link copied.");
                   } catch {
                     setPlayMsg("Could not copy the link.");
