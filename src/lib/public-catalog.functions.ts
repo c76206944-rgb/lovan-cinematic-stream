@@ -212,7 +212,7 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
       // Free open films are hosted by their makers and stream straight from there.
       if (/^https:\/\//.test(row.video_path)) return { url: row.video_path };
     const r2 = await import("./r2.server");
-    if (/^(r2|b2)\\//.test(row.video_path)) {
+    if (/^(r2|b2)\//.test(row.video_path)) {
       return { url: await r2.presign("GET", r2.r2Key(row.video_path), 60 * 20) };
     }
     // Older catalogue records use videos/... without a provider prefix.
