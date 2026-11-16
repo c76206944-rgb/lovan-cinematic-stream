@@ -217,11 +217,9 @@ function TitleDetails() {
     setTracks([]);
   }, [title.id]);
 
-  const liveEpisodes = title.kind === "series"
-    ? titles.filter((t) => t.kind === "series" && normalizeTitleKey(t.seriesName) === normalizeTitleKey(title.seriesName))
-        .sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0))
-    : [];
-  const episodes = liveEpisodes.length >= seriesEpisodes.length ? liveEpisodes : seriesEpisodes;
+  // The route loader already supplies episodes grouped by this exact series.
+  // Do not replace them with a potentially stale browser catalogue cache.
+  const episodes = seriesEpisodes;
   const seriesImage = title.image || episodes.find((e) => e.image)?.image || "";
   const seasons = [...new Set(episodes.map((e) => e.season ?? 1))].sort((a, b) => a - b);
   const [season, setSeason] = useState<number>(title.season ?? 1);
