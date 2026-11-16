@@ -56,24 +56,36 @@ export const Route = createFileRoute("/sitemap.xml")({
       GET: async () => {
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data, error } = await supabaseAdmin
-            .from("catalog_titles")
-            .select("id")
-            .eq("published", true)
-            .eq("archived", false)
-            .limit(50000);
+          const ids: string[] = [];
+          const pageSize = 1000;
+          const maxUrls = 50000;
 
-          if (error) {
-            console.error("[sitemap] Catalogue query failed:", error);
-            return new Response("Sitemap temporarily unavailable", {
-              status: 503,
-              headers: { "Cache-Control": "no-store" },
-            });
+          // Supabase REST APIs commonly cap a response at 1,000 rows. Page
+          // explicitly so large catalogues are not silently truncated.
+          for (let offset = 0; offset < maxUrls; offset += pageSize) {
+            const { data, error } = await supabaseAdmin
+              .from("catalog_titles")
+              .select("id")
+              .eq("published", true)
+              .eq("archived", false)
+              .order("id", { ascending: true })
+              .range(offset, Math.min(offset + pageSize, maxUrls) - 1);
+
+            if (error) {
+              console.error("[sitemap] Catalogue query failed:", error);
+              return new Response("Sitemap temporarily unavailable", {
+                status: 503,
+                headers: { "Cache-Control": "no-store" },
+              });
+            }
+
+            const pageIds = (data ?? [])
+              .map((row) => row.id)
+              .filter((id): id is string => typeof id === "string" && id.length > 0);
+            ids.push(...pageIds);
+            if (pageIds.length < pageSize) break;
           }
 
-          const ids = (data ?? [])
-            .map((row) => row.id)
-            .filter((id): id is string => typeof id === "string" && id.length > 0);
           const xml = buildSitemap(ids);
 
           return new Response(xml, {
