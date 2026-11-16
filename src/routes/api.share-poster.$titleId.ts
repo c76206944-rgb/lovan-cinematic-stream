@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
       GET: async ({ params }) => {
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: title } = await supabaseAdmin
+          const { data: title, error: titleError } = await supabaseAdmin
             .from("catalog_titles")
             .select("poster_url, kind, series_name, name")
             .eq("id", params.titleId)
@@ -19,12 +19,21 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
             .eq("archived", false)
             .maybeSingle();
 
+          if (titleError) {
+            console.error("[share-poster] Catalogue lookup failed:", titleError);
+            return new Response("Poster temporarily unavailable", { status: 503 });
+          }
           if (!title) return new Response("Not found", { status: 404 });
 
-          let posterPath = title.poster_url;
-          if (!posterPath && title.kind === "series") {
+          // Try the title's own poster first, then other published episodes in
+          // the same series. This also recovers when an assigned poster object
+          // has gone missing from its original storage location.
+          const candidates: string[] = [];
+          if (title.poster_url) candidates.push(title.poster_url);
+
+          if (title.kind === "series") {
             const seriesKey = title.series_name || title.name;
-            const { data: episode } = await supabaseAdmin
+            const { data: episodes, error: episodesError } = await supabaseAdmin
               .from("catalog_titles")
               .select("poster_url")
               .eq("published", true)
@@ -34,29 +43,59 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
               .not("poster_url", "is", null)
               .order("season", { ascending: true })
               .order("episode", { ascending: true })
-              .limit(1)
-              .maybeSingle();
-            posterPath = episode?.poster_url ?? null;
+              .limit(20);
+            if (episodesError) {
+              console.warn("[share-poster] Could not load series poster fallbacks:", episodesError);
+            }
+            for (const episode of episodes ?? []) {
+              if (episode.poster_url && !candidates.includes(episode.poster_url)) {
+                candidates.push(episode.poster_url);
+              }
+            }
           }
 
-          if (!posterPath) return new Response("Poster not found", { status: 404 });
+          if (!candidates.length) return new Response("Poster not found", { status: 404 });
 
-          let image: Blob;
-          if (/^https:\/\//i.test(posterPath)) {
-            const upstream = await fetch(posterPath, { signal: AbortSignal.timeout(12000) });
-            if (!upstream.ok) return new Response("Poster unavailable", { status: 404 });
-            image = await upstream.blob();
-          } else if (/^(r2|b2)\//.test(posterPath)) {
-            const { presign } = await import("@/lib/r2.server");
-            const signedUrl = await presign("GET", posterPath, 120);
-            const upstream = await fetch(signedUrl, { signal: AbortSignal.timeout(12000) });
-            if (!upstream.ok) return new Response("Poster unavailable", { status: 404 });
-            image = await upstream.blob();
-          } else {
-            const { data, error } = await supabaseAdmin.storage.from("media").download(posterPath);
-            if (error || !data) return new Response("Poster unavailable", { status: 404 });
-            image = data;
+          const { b2Configured, r2Head, presign } = await import("@/lib/r2.server");
+          let image: Blob | null = null;
+
+          for (const posterPath of candidates) {
+            try {
+              if (/^https:\/\//i.test(posterPath)) {
+                const upstream = await fetch(posterPath, { signal: AbortSignal.timeout(12000) });
+                if (upstream.ok) image = await upstream.blob();
+              } else if (/^(r2|b2)\//.test(posterPath)) {
+                const signedUrl = await presign("GET", posterPath, 120);
+                const upstream = await fetch(signedUrl, { signal: AbortSignal.timeout(12000) });
+                if (upstream.ok) image = await upstream.blob();
+              } else {
+                // Older catalogue rows store plain object keys. Newer deployments
+                // may have moved those objects to B2 without changing the DB path.
+                if (b2Configured()) {
+                  const exists = await r2Head(`b2/${posterPath}`).catch(() => null);
+                  if (exists) {
+                    const signedUrl = await presign("GET", `b2/${posterPath}`, 120);
+                    const upstream = await fetch(signedUrl, { signal: AbortSignal.timeout(12000) });
+                    if (upstream.ok) image = await upstream.blob();
+                  }
+                }
+
+                // Preserve compatibility with posters that still live in Supabase Storage.
+                if (!image) {
+                  const { data, error } = await supabaseAdmin.storage.from("media").download(posterPath);
+                  if (!error && data) image = data;
+                }
+              }
+
+              if (image && (image.type || "image/jpeg").startsWith("image/")) break;
+              image = null;
+            } catch (posterError) {
+              console.warn("[share-poster] Poster candidate unavailable:", posterError);
+              image = null;
+            }
           }
+
+          if (!image) return new Response("Poster unavailable", { status: 404 });
 
           const contentType = image.type || "image/jpeg";
           if (!contentType.startsWith("image/")) {
