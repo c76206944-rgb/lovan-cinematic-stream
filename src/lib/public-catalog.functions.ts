@@ -227,3 +227,87 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
       throw new Error(err instanceof Error ? err.message : "Could not start playback.");
     }
   });
+
+
+/** Fetch one title (and only its own episodes) for fast server-rendered share pages. */
+export const getTitlePageData = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data }): Promise<{ title: Title; seriesEpisodes: Title[] }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("catalog_titles")
+      .select(fields)
+      .eq("id", data.id)
+      .eq("published", true)
+      .eq("archived", false)
+      .maybeSingle();
+    if (error || !row) throw new Error("Title not found.");
+
+    let rows: any[] = [row];
+    if (row.kind === "series") {
+      const seriesKey = row.series_name || row.name;
+      const { data: episodeRows, error: episodeError } = await supabaseAdmin
+        .from("catalog_titles")
+        .select(fields)
+        .eq("published", true)
+        .eq("archived", false)
+        .eq("kind", "series")
+        .eq("series_name", seriesKey)
+        .order("season", { ascending: true })
+        .order("episode", { ascending: true });
+      if (episodeError) throw new Error("Could not load this series' episodes.");
+      rows = episodeRows ?? [row];
+      if (!rows.some((episode) => episode.id === row.id)) rows.unshift(row);
+    }
+
+    const posterPaths = Array.from(new Set(rows.map((item) => item.poster_url).filter((p): p is string => Boolean(p))));
+    const posterUrls = new Map<string, string>();
+    for (const path of posterPaths) {
+      if (/^https:\/\//i.test(path)) {
+        posterUrls.set(path, path);
+        continue;
+      }
+      try {
+        if (/^(r2|b2)\//.test(path)) {
+          const { presign } = await import("./r2.server");
+          posterUrls.set(path, await presign("GET", path, 60 * 60));
+        } else {
+          const { data: signed } = await supabaseAdmin.storage.from("media").createSignedUrl(path, 60 * 60);
+          if (signed?.signedUrl) posterUrls.set(path, signed.signedUrl);
+        }
+      } catch (posterError) {
+        console.warn("[getTitlePageData] Poster signing warning:", posterError);
+      }
+    }
+
+    const toTitle = (item: any): Title => ({
+      id: item.id,
+      name: item.kind === "series" ? item.series_name || item.name : item.name,
+      year: item.year,
+      kind: item.kind === "series" ? "series" : "movie",
+      country: item.country ?? "",
+      language: item.language ?? "",
+      genres: item.genres ?? [],
+      runtime: item.runtime ?? "",
+      maturity: item.maturity ?? "",
+      image: (item.poster_url && posterUrls.get(item.poster_url)) || "",
+      trailerUrl: item.trailer_url ?? null,
+      synopsis: item.synopsis ?? "",
+      director: item.director ?? "",
+      cast: item.cast_members ?? [],
+      seriesName: item.series_name || item.name,
+      season: item.season,
+      episode: item.episode,
+      episodeTitle: item.episode_title || (item.kind === "series" ? item.name : ""),
+      hasVideo: mapCatalogStreamFields(item).hasVideo,
+      canDownload: mapCatalogStreamFields(item).canDownload,
+      streamStatus: mapCatalogStreamFields(item).streamStatus,
+      tmdbId: item.tmdb_id ?? null,
+      imdbId: item.imdb_id ?? null,
+      addedAt: item.created_at,
+      bytes: item.video_bytes ?? null,
+    });
+    const title = toTitle(row);
+    const seriesEpisodes = row.kind === "series" ? rows.map(toTitle) : [];
+    return { title, seriesEpisodes };
+  });
