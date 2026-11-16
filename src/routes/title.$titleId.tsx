@@ -192,8 +192,7 @@ function DownloadButton({ title }: { title: ViewTitle }) {
 
 function TitleDetails() {
   const { title, seriesEpisodes } = Route.useLoaderData();
-  const { titles: liveTitles } = useCatalog();
-  const titles = liveTitles.length ? liveTitles : seriesEpisodes;
+  const { titles } = useCatalog();
   const play = useServerFn(getPlaybackUrl);
   const refreshCatalog = useServerFn(getCatalog);
   const [posterImage, setPosterImage] = useState(title.image || fallbackImage(title.id));
