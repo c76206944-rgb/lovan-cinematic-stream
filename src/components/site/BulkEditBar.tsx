@@ -116,7 +116,7 @@ export function BulkEditBar(props: {
         <button type="button" disabled={!n} onClick={() => setOpen(!open)} className="rounded-md bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-50">{open ? "Close editor" : "Edit selected"}</button>
         <button type="button" disabled={!n || aiBusy} onClick={() => void suggest()} className="rounded-md border border-primary px-3 py-1.5 text-primary disabled:opacity-50">{aiBusy ? "Asking AI" : "Suggest with AI"}</button>
         {n ? <button type="button" onClick={() => props.setSelected(new Set())} className="text-muted-foreground">Clear</button> : null}
-        {props.onDelete ? <Button size="sm" variant="destructive" disabled={!n || busy} onClick={props.onDelete}>Delete selected</Button> : null}
+        {props.onDelete ? <Button size="sm" variant="destructive" disabled={!n || busy} onClick={props.onDelete}>Archive selected</Button> : null}
         {aiNote ? <span className="text-xs text-muted-foreground">{aiNote}</span> : null}
       </div>
 
