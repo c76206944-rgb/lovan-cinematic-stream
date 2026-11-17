@@ -336,6 +336,7 @@ export function Player({
             report(e.currentTarget, true);
             if (next && !skipNext) next.play();
           }}
+
           style={{ filter: PICTURE[picture].filter }}
           className={`h-full w-full bg-black ${fit === "full" ? "object-cover object-[center_100%]" : fit === "stretch" ? "object-fill" : "object-contain"}`}
         >
@@ -357,6 +358,29 @@ export function Player({
           <button type="button" onClick={() => setSkipNext(true)} className="text-muted-foreground">Cancel</button>
         </div>
       ) : null}
+
+      <div style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingLeft: "max(0.5rem, env(safe-area-inset-left))", paddingRight: "max(0.5rem, env(safe-area-inset-right))" }} className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 transition-opacity duration-300 motion-reduce:transition-none sm:p-3 ${shown || speedOpen || subOpen || audioOpen || pictureOpen ? "opacity-100" : "invisible opacity-0"}`}>
+        <div className="flex min-w-0 max-w-[45%] flex-col items-start gap-1">
+        <button type="button" onClick={() => void leave()} className={`pointer-events-auto ${chip}`}>
+          <ArrowLeft className="size-4" strokeWidth={1.5} />
+          Back
+        </button>
+        {title ? <div className="max-w-full rounded-sm bg-background/80 px-2 py-1 text-xs text-foreground"><p className="break-words">{title}</p>{episodeLabel ? <p className="mt-1 font-semibold text-primary">{episodeLabel}</p> : null}</div> : null}
+        </div>
+        <div className="pointer-events-auto flex min-w-0 flex-col items-end gap-2">
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {tracks.length > 0 ? (
+              <button
+                type="button"
+                aria-label="Choose subtitles"
+                aria-pressed={subtitle !== "off"}
+                onClick={() => { setSubOpen((v) => !v); setSpeedOpen(false); }}
+                className={`${chip} font-semibold ${subtitle !== "off" ? "border-primary text-primary" : ""}`}
+              >
+                <Subtitles className="size-4" strokeWidth={1.5} />
+                CC
+              </button>
+            ) : null}
             <button type="button" onClick={() => { setAudioOpen((v) => !v); setSubOpen(false); setSpeedOpen(false); setPictureOpen(false); }} className={chip}>
               Audio
             </button>
