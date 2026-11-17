@@ -85,6 +85,8 @@ function cleanSeriesName(value: string): string {
     .replace(/^\s*[a-f0-9]{8,}[-\s]+/i, "")
     .replace(/^[\s._-]+|[\s._-]+$/g, "")
     .replace(/\s+/g, " ")
+    // Release years in source filenames are metadata, not part of series_name.
+    .replace(/\s+(?:19|20)\d{2}$/i, "")
     .trim();
 }
 
