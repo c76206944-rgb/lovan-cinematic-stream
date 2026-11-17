@@ -78,6 +78,16 @@ export async function collectDropped(dt: DataTransfer): Promise<PickedFile[]> {
 const clean = (s: string) =>
   s.replace(/\.[^.]+$/, "").replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
 
+// Storage/import pipelines often prepend an 8+ character hexadecimal asset ID.
+// It is not part of the show title and must not become part of series_name.
+function cleanSeriesName(value: string): string {
+  return value
+    .replace(/^\s*[a-f0-9]{8,}[-\s]+/i, "")
+    .replace(/^[\s._-]+|[\s._-]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 const SEASON_FOLDER = /^(season|series|s)\s*0*(\d{1,2})$/i;
 
 export type PathGuess = {
@@ -99,7 +109,7 @@ export function guessFromPath(path: string): PathGuess {
 
   const inName = base.match(/^(.*?)[\s-]*s(\d{1,2})\s*e(\d{1,3})/i);
   if (inName) {
-    const series = (inName[1] ?? "").trim() || clean(parts[parts.length - 1] ?? "") || base;
+    const series = cleanSeriesName(inName[1] ?? "") || cleanSeriesName(clean(parts[parts.length - 1] ?? "")) || base;
     return {
       kind: "series",
       name: series,
@@ -114,7 +124,7 @@ export function guessFromPath(path: string): PathGuess {
   if (seasonIdx >= 0) {
     const m = folders[seasonIdx]!.match(SEASON_FOLDER);
     const season = Number(m?.[2] ?? 1) || 1;
-    const series = folders.slice(0, seasonIdx).pop() || base;
+    const series = cleanSeriesName(folders.slice(0, seasonIdx).pop() || "") || base;
     const epNum = base.match(/(?:ep(?:isode)?\s*)?0*(\d{1,3})\s*$/i) ?? base.match(/\b0*(\d{1,3})\b/);
     return {
       kind: "series",
@@ -127,7 +137,7 @@ export function guessFromPath(path: string): PathGuess {
 
   const epOnly = base.match(/^(.*?)[\s-]*(?:ep|episode)\s*0*(\d{1,3})\b/i);
   if (epOnly) {
-    const series = (epOnly[1] ?? "").trim() || folders[folders.length - 1] || base;
+    const series = cleanSeriesName(epOnly[1] ?? "") || cleanSeriesName(folders[folders.length - 1] || "") || base;
     return { kind: "series", name: series, seriesName: series, season: 1, episode: Number(epOnly[2]) || 1 };
   }
 
