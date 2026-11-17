@@ -81,13 +81,18 @@ const clean = (s: string) =>
 // Storage/import pipelines often prepend an 8+ character hexadecimal asset ID.
 // It is not part of the show title and must not become part of series_name.
 function cleanSeriesName(value: string): string {
-  return value
+  const cleaned = value
     .replace(/^\s*[a-f0-9]{8,}[-\s]+/i, "")
     .replace(/^[\s._-]+|[\s._-]+$/g, "")
     .replace(/\s+/g, " ")
-    // Release years in source filenames are metadata, not part of series_name.
-    .replace(/\s+(?:19|20)\d{2}$/i, "")
     .trim();
+
+  // These catalogue titles legitimately include their original year in the name.
+  const titlesWithYear = new Set(["teen titans 2003", "what if 2021"]);
+  if (titlesWithYear.has(cleaned.toLocaleLowerCase())) return cleaned;
+
+  // The Body source files include 2026 as a release-year suffix, not part of its title.
+  return cleaned.replace(/\s+(?:19|20)\d{2}$/i, "").trim();
 }
 
 const SEASON_FOLDER = /^(season|series|s)\s*0*(\d{1,2})$/i;
