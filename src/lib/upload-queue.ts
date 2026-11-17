@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { restoredUploadState } from "./upload-policy";
+import { guessFromPath } from "./folder-files";
 import { loadTus } from "@/lib/tus-browser";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -240,15 +241,9 @@ function patch(id: string, p: Partial<Job>, save = true) {
   if (save) void persist(job);
 }
 
-/** Guess title, season and episode from a file name like "Show.Name.S01E03.mp4". */
+/** Guess title, season and episode using the shared parser so single and bulk uploads agree. */
 export function guessFromFile(file: File) {
-  const base = file.name.replace(/\.[^.]+$/, "").replace(/[._]+/g, " ").trim();
-  const m = base.match(/^(.*?)[\s-]*s(\d{1,2})\s*e(\d{1,3})/i);
-  if (m) {
-    const series = (m[1] ?? "").trim() || base;
-    return { kind: "series" as const, name: series, seriesName: series, season: Number(m[2]), episode: Number(m[3]) };
-  }
-  return { kind: "movie" as const, name: base, seriesName: "", season: null, episode: null };
+  return guessFromPath(file.name);
 }
 
 export function addJobs(items: Omit<Job, "id" | "state" | "progress" | "message" | "videoPath" | "titleId">[]) {
