@@ -31,6 +31,7 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
     // The database returns at most 1000 rows per request, so read the catalogue in pages.
     const PAGE = 1000;
     const rows: any[] = [];
+    let reachedEnd = false;
     for (let from = 0; from < 20000; from += PAGE) {
       const { data, error } = await supabaseAdmin
         .from("catalog_titles")
@@ -41,12 +42,19 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
         .order("id", { ascending: true })
         .range(from, from + PAGE - 1);
       if (error) {
-        console.warn("[getCatalog] Database query warning:", error.message);
-        if (!rows.length) return [];
-        break;
+        // Never return a partial catalogue: callers may cache it and make valid
+        // titles appear to have vanished. Fail the whole request instead.
+        console.error("[getCatalog] Database query failed:", error.message);
+        throw new Error("Catalogue page could not be loaded.");
       }
       rows.push(...(data ?? []));
-      if (!data || data.length < PAGE) break;
+      if (!data || data.length < PAGE) {
+        reachedEnd = true;
+        break;
+      }
+    }
+    if (!reachedEnd) {
+      throw new Error("Catalogue exceeded the safe pagination limit; refusing to return an incomplete list.");
     }
     // Episodes without their own poster use the poster of another episode in the same series.
     const seriesPoster = new Map<string, { path: string; rank: number }>();
@@ -140,8 +148,10 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
       bytes: r.video_bytes ?? null,
     }));
   } catch (err) {
-    console.warn("[getCatalog] Safe SSR fallback activated:", err);
-    return [];
+    console.error("[getCatalog] Catalogue load failed:", err);
+    // Propagate failure so the client keeps its last known-good cache rather
+    // than treating a server/database problem as an empty catalogue.
+    throw new Error("LOVAN catalogue is temporarily unavailable.");
   }
 });
 
