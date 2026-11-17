@@ -124,17 +124,6 @@ async function posterHead(context: Ctx, path: string) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-async function removeQuietly(context: Ctx, paths: (string | null | undefined)[]) {
-  const all = paths.filter((p): p is string => Boolean(p));
-  const r2Paths = all.filter((p) => p.match(/^(r2|b2)\//));
-  if (r2Paths.length) {
-    const r2 = await import("./r2.server");
-    await Promise.all(r2Paths.map((p) => r2.r2Delete(r2.r2Key(p)).catch(() => undefined)));
-  }
-  const clean = all.filter((p) => !p.match(/^(r2|b2)\//));
-  if (clean.length) await context.supabase.storage.from("media").remove(clean);
-}
-
 export const saveTitle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => {
