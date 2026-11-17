@@ -38,4 +38,20 @@ describe("guessFromPath series detection", () => {
       seriesName: "",
     });
   });
+
+  it("preserves years that are part of the actual series title", () => {
+    expect(guessFromPath("What.If.2021.S01E05.mkv")).toMatchObject({
+      kind: "series",
+      seriesName: "What If 2021",
+      season: 1,
+      episode: 5,
+    });
+    expect(guessFromPath("Teen.Titans.2003.S01E01.mkv")).toMatchObject({
+      kind: "series",
+      seriesName: "Teen Titans 2003",
+      season: 1,
+      episode: 1,
+    });
+  });
+
 });
