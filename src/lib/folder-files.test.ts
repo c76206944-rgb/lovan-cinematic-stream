@@ -8,15 +8,15 @@ describe("guessFromPath series detection", () => {
 
     expect(first).toMatchObject({
       kind: "series",
-      name: "The Body 2026",
-      seriesName: "The Body 2026",
+      name: "The Body",
+      seriesName: "The Body",
       season: 1,
       episode: 7,
     });
     expect(second).toMatchObject({
       kind: "series",
-      name: "The Body 2026",
-      seriesName: "The Body 2026",
+      name: "The Body",
+      seriesName: "The Body",
       season: 1,
       episode: 2,
     });
