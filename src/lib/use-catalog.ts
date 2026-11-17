@@ -4,9 +4,6 @@ import { fallbackImage, type Title } from "@/data/titles";
 import { isKidsTitle, useKidsMode } from "@/lib/kids-mode";
 
 const CACHE_KEY = "lovan-public-catalog-v3";
-// Retain a last-known-good catalogue for 30 days so a temporary API outage
-// or pagination failure cannot make titles vanish from users' devices.
-const CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
 type CatalogCache = { savedAt: number; titles: Title[] };
 
