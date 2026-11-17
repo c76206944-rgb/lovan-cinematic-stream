@@ -74,7 +74,7 @@ export const Route = createFileRoute("/_authenticated/admin_/catalog")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "Catalogue editor | LOVAN" },
-      { name: "description", content: "Edit, unpublish, archive and delete LOVAN titles." },
+      { name: "description", content: "Edit, unpublish, archive and restore LOVAN titles." },
       { property: "og:title", content: "Catalogue editor | LOVAN" },
       { property: "og:description", content: "Edit, unpublish, archive and delete LOVAN titles." },
       { name: "robots", content: "noindex" },
@@ -591,13 +591,13 @@ function CatalogPage() {
 
         <BulkEditBar rows={[...rows.filter((r) => r.kind !== "series"), ...seriesRows]} selected={selected} setSelected={setSelected} onDone={(text, error) => { setMessage({ text, error }); void load(); void loadSeries(); }} onDelete={() => {
           if (busy) return;
-          if (!window.confirm(`Delete ${selected.size} selected titles and their files for good?`)) return;
+          if (!window.confirm(`Archive ${selected.size} selected titles? Their video files will be kept and can be restored later.`)) return;
           void run("bulk-delete", async () => {
             for (const id of selected) {
               await remove({ data: { id } });
               setSelected((cur) => { const next = new Set(cur); next.delete(id); return next; });
             }
-          }, "Selected titles deleted.");
+          }, "Selected titles archived. Their video files were kept.");
         }} />
 
         <div className="mt-4 hidden overflow-x-auto rounded-lg border border-border md:block">
@@ -651,8 +651,8 @@ function CatalogPage() {
                           danger
                           disabled={busy === r.id}
                           onClick={() => {
-                            if (window.confirm(`Delete "${r.name}" and its files for good?`)) {
-                              void run(r.id, () => remove({ data: { id: r.id } }), "Deleted.");
+                            if (window.confirm(`Archive "${r.name}"? Its video file will be kept and the title can be restored later.`)) {
+                              void run(r.id, () => remove({ data: { id: r.id } }), "Title archived. Its video file was kept.");
                             }
                           }}
                         >
@@ -694,7 +694,7 @@ function CatalogPage() {
                 {r.published && !r.archived ? (
                   <ActionButton disabled={busy === r.id} onClick={() => run(r.id, () => tg({ data: { id: r.id } }), "Posted to Telegram.")}>Post to Telegram</ActionButton>
                 ) : null}
-                <ActionButton danger disabled={busy !== null} onClick={() => { if (window.confirm(`Delete "${r.name}" and its files for good?`)) void run(r.id, () => remove({ data: { id: r.id } }), "Deleted."); }}>Delete</ActionButton>
+                <ActionButton danger disabled={busy !== null} onClick={() => { if (window.confirm(`Archive "${r.name}"? Its video file will be kept and the title can be restored later.`)) void run(r.id, () => remove({ data: { id: r.id } }), "Title archived. Its video file was kept."); }}>Archive</ActionButton>
               </div>
             </article>
           ))}
