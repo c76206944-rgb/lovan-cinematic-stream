@@ -76,7 +76,7 @@ export const Route = createFileRoute("/_authenticated/admin_/catalog")({
       { title: "Catalogue editor | LOVAN" },
       { name: "description", content: "Edit, unpublish, archive and restore LOVAN titles." },
       { property: "og:title", content: "Catalogue editor | LOVAN" },
-      { property: "og:description", content: "Edit, unpublish, archive and delete LOVAN titles." },
+      { property: "og:description", content: "Edit, unpublish, archive and restore LOVAN titles." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -656,7 +656,7 @@ function CatalogPage() {
                             }
                           }}
                         >
-                          Delete
+                          Archive
                         </ActionButton>
                       </div>
                     </td>
