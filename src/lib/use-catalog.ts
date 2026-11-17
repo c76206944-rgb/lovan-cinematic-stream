@@ -3,8 +3,7 @@ import { getCatalog } from "@/lib/public-catalog.functions";
 import { fallbackImage, type Title } from "@/data/titles";
 import { isKidsTitle, useKidsMode } from "@/lib/kids-mode";
 
-const CACHE_KEY = "lovan-public-catalog-v3";
-const CACHE_MAX_AGE = 4 * 60 * 60 * 1000;
+const CACHE_KEY = "lovan-public-catalog-v4";
 
 type CatalogCache = { savedAt: number; titles: Title[] };
 
@@ -14,10 +13,12 @@ function readCatalogCache(): Title[] {
     const raw = window.localStorage.getItem(CACHE_KEY);
     if (!raw) return [];
     const cache = JSON.parse(raw) as CatalogCache;
-    if (!cache.savedAt || Date.now() - cache.savedAt > CACHE_MAX_AGE || !Array.isArray(cache.titles)) {
+    if (!cache.savedAt || !Array.isArray(cache.titles)) {
       window.localStorage.removeItem(CACHE_KEY);
       return [];
     }
+    // Keep stale-but-valid data as a fallback; only a successful full refresh
+    // should replace it. This is intentionally not a reason to hide titles.
     return cache.titles;
   } catch {
     return [];
@@ -47,8 +48,10 @@ export const catalogQuery = queryOptions({
       // The server function safely returns an empty array on transient server failures.
       if (fresh.length > 0) writeCatalogCache(fresh);
       return fresh.length > 0 ? fresh : cached;
-    } catch {
-      return cached;
+    } catch (error) {
+      // A failed refresh must not replace or erase the last known-good list.
+      if (cached.length > 0) return cached;
+      throw error;
     }
   },
   staleTime: 3 * 60_000,

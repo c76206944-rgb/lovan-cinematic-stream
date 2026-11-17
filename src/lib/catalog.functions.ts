@@ -124,17 +124,6 @@ async function posterHead(context: Ctx, path: string) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-async function removeQuietly(context: Ctx, paths: (string | null | undefined)[]) {
-  const all = paths.filter((p): p is string => Boolean(p));
-  const r2Paths = all.filter((p) => p.match(/^(r2|b2)\//));
-  if (r2Paths.length) {
-    const r2 = await import("./r2.server");
-    await Promise.all(r2Paths.map((p) => r2.r2Delete(r2.r2Key(p)).catch(() => undefined)));
-  }
-  const clean = all.filter((p) => !p.match(/^(r2|b2)\//));
-  if (clean.length) await context.supabase.storage.from("media").remove(clean);
-}
-
 export const saveTitle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => {
@@ -257,12 +246,8 @@ export const saveTitle = createServerFn({ method: "POST" })
       }
       const { error } = await context.supabase.from("catalog_titles").update(row as never).eq("id", id);
       if (error) throw new Error(error.message);
-      if (before) {
-        await removeQuietly(context, [
-          data.video_path && before.video_path !== data.video_path ? before.video_path : null,
-          data.poster_url && before.poster_url !== data.poster_url ? before.poster_url : null,
-        ]);
-      }
+      // Retain replaced media objects. An edit should never silently destroy
+      // the previous video or poster; cleanup belongs in a separate audited task.
       await fillSeries(id).catch(() => undefined);
       return { id, duplicate: false, existing: null, warnings };
     }
@@ -337,11 +322,21 @@ export const deleteTitle = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertStaff(context);
-    const { data: row } = await context.supabase.from("catalog_titles").select("video_path, poster_url").eq("id", data.id).single();
-    const { error } = await context.supabase.from("catalog_titles").delete().eq("id", data.id);
+    // "Delete" in the admin UI is recoverable: hide the title from public
+    // listings, but preserve its database row and storage objects for restore.
+    const { data: row, error: readError } = await context.supabase
+      .from("catalog_titles")
+      .select("id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!row) throw new Error("Title not found.");
+    const { error } = await context.supabase
+      .from("catalog_titles")
+      .update({ archived: true, published: false, updated_at: new Date().toISOString() })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
-    if (row) await removeQuietly(context, [row.video_path, row.poster_url]);
-    return { ok: true };
+    return { ok: true, archived: true };
   });
 
 export const getCatalogAnalytics = createServerFn({ method: "GET" })
