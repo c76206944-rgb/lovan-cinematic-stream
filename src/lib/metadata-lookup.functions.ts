@@ -337,6 +337,92 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
     return matches;
   });
 
+/** Backfill missing IMDb IDs for published catalogue titles without guessing between same-name releases. */
+export const backfillPublishedImdbIds = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({}).parse(input ?? {}))
+  .handler(async ({ context }) => {
+    const { data: staff } = await context.supabase.rpc("is_staff", { _user_id: context.userId });
+    if (!staff) throw new Error("Only studio staff can backfill IMDb IDs.");
+    const tmdbKey = process.env["TMDB_API_KEY"];
+    if (!tmdbKey) throw new Error("IMDb ID lookup is not configured. Add TMDB_API_KEY to the server environment.");
+
+    const titles: Array<{ id: string; name: string; kind: string; series_name: string | null; year: number | null; tmdb_id: number | null }> = [];
+    for (let from = 0; from < 20000; from += 500) {
+      const { data, error } = await context.supabase.from("catalog_titles")
+        .select("id,name,kind,series_name,year,tmdb_id")
+        .eq("published", true).eq("archived", false).is("imdb_id", null)
+        .order("id").range(from, from + 499);
+      if (error) throw new Error("Could not load catalogue titles: " + error.message);
+      titles.push(...(data ?? []));
+      if (!data || data.length < 500) break;
+    }
+
+    const cache = new Map<string, { tmdbId: number; imdbId: string | null } | null>();
+    let updated = 0;
+    let noMatch = 0;
+    let errors = 0;
+    const resolve = async (row: typeof titles[number]) => {
+      const type = row.kind === "series" ? "tv" : "movie";
+      const parsed = splitTitleAndYear(row.kind === "series" ? (row.series_name || row.name) : row.name);
+      const title = parsed.title;
+      const year = parsed.year ? Number(parsed.year) : row.year;
+      const key = type + "|" + title.toLocaleLowerCase() + "|" + (year ?? "");
+      if (cache.has(key)) return cache.get(key) ?? null;
+
+      let tmdbId = row.tmdb_id ?? null;
+      if (!tmdbId) {
+        const searchUrl = new URL(tmdbBase + "/search/" + type);
+        searchUrl.searchParams.set("query", title);
+        if (year) searchUrl.searchParams.set(type === "tv" ? "first_air_date_year" : "year", String(year));
+        searchUrl.searchParams.set("include_adult", "false");
+        searchUrl.searchParams.set("api_key", tmdbKey);
+        const search = await readJson<{ results?: Array<{ id: number; title?: string; name?: string; release_date?: string; first_air_date?: string }> }>(searchUrl.toString(), "TMDB");
+        const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const exact = (search.results ?? []).filter((item) =>
+          normalize(type === "tv" ? item.name ?? "" : item.title ?? "") === normalize(title));
+        const yearMatch = exact.find((item) => {
+          const date = type === "tv" ? item.first_air_date : item.release_date;
+          return year && date?.slice(0, 4) === String(year);
+        });
+        const match = yearMatch ?? (exact.length === 1 ? exact[0] : undefined);
+        if (!match) { cache.set(key, null); return null; }
+        tmdbId = match.id;
+      }
+
+      const detail = await readJson<{ id: number; imdb_id?: string | null; external_ids?: { imdb_id?: string | null } }>(
+        tmdbBase + "/" + type + "/" + tmdbId + "?append_to_response=external_ids&api_key=" + encodeURIComponent(tmdbKey),
+        "TMDB",
+      );
+      const result = { tmdbId: detail.id, imdbId: detail.imdb_id ?? detail.external_ids?.imdb_id ?? null };
+      cache.set(key, result);
+      return result;
+    };
+
+    for (let index = 0; index < titles.length; index += 4) {
+      const batch = await Promise.all(titles.slice(index, index + 4).map(async (row) => {
+        try {
+          const ids = await resolve(row);
+          if (!ids?.imdbId) return "missing" as const;
+          const update: { imdb_id: string; tmdb_id?: number } = { imdb_id: ids.imdbId };
+          if (!row.tmdb_id) update.tmdb_id = ids.tmdbId;
+          const { error } = await context.supabase.from("catalog_titles")
+            .update(update).eq("id", row.id).is("imdb_id", null);
+          if (error) return "error" as const;
+          return "updated" as const;
+        } catch {
+          return "error" as const;
+        }
+      }));
+      for (const result of batch) {
+        if (result === "updated") updated++;
+        else if (result === "missing") noMatch++;
+        else errors++;
+      }
+    }
+    return { checked: titles.length, updated, noMatch, errors };
+  });
+
 export const downloadMetadataPoster = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({
