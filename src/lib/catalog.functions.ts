@@ -322,21 +322,17 @@ export const deleteTitle = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertStaff(context);
-    // "Delete" in the admin UI is recoverable: hide the title from public
-    // listings, but preserve its database row and storage objects for restore.
-    const { data: row, error: readError } = await context.supabase
+    // Permanently remove only the catalogue row. Keep the underlying video
+    // and poster objects in storage so a catalogue mistake cannot destroy media.
+    const { data: row, error } = await context.supabase
       .from("catalog_titles")
-      .select("id")
+      .delete()
       .eq("id", data.id)
+      .select("id")
       .maybeSingle();
-    if (readError) throw new Error(readError.message);
-    if (!row) throw new Error("Title not found.");
-    const { error } = await context.supabase
-      .from("catalog_titles")
-      .update({ archived: true, published: false, updated_at: new Date().toISOString() })
-      .eq("id", data.id);
     if (error) throw new Error(error.message);
-    return { ok: true, archived: true };
+    if (!row) throw new Error("Title not found or could not be deleted.");
+    return { ok: true, deleted: true, mediaKept: true };
   });
 
 export const getCatalogAnalytics = createServerFn({ method: "GET" })
