@@ -22,6 +22,7 @@ import { slugify, titleSlug } from "@/lib/slug";
 import { TitleRating } from "@/components/site/TitleRating";
 import { isKidsTitle, useKidsMode } from "@/lib/kids-mode";
 import { Button } from "@/components/ui/button";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 
 function formatSize(bytes: number): string {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
@@ -327,7 +328,7 @@ function TitleDetails() {
         </section>
       ) : videoUrl ? (
         <section className="bg-background">
-          <Player title={title.seriesName || title.name} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
+          <Player title={title.seriesName || title.name} titleId={title.id} contentType={title.kind === "series" ? "episode" : "movie"} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
             if (Date.now() - lastRefresh.current < 15000) return;
             lastRefresh.current = Date.now();
             void play({ data: { id: title.id } }).then(({ url }) => { setStartAt(pos); setVideoUrl(url); }).catch(() => null);
@@ -381,6 +382,12 @@ function TitleDetails() {
                   void startPlay();
                 }}
                 onStreamOnline={() => {
+                  trackAnalyticsEvent("external_stream_open", {
+                    video_id: title.id,
+                    video_title: title.name,
+                    content_type: title.kind === "series" ? "episode" : "movie",
+                    episode_label: title.kind === "series" ? `S${title.season ?? 1} E${title.episode ?? 1}` : undefined,
+                  });
                   setVideoUrl(null);
                   setShowEmbed(true);
                   window.scrollTo({ top: 0, behavior: "smooth" });
