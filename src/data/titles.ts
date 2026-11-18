@@ -78,16 +78,26 @@ function editDistance(a: string, b: string): number {
   return previous[b.length];
 }
 
-/** Search is typo-tolerant, including joined/split words such as "Nextdoor" and "Next Door". */
+/** Search is typo-tolerant, including alternate spellings and an optional year suffix. */
 export function matchesSearch(t: Title, q: string) {
+  const trimmed = q.trim().toLowerCase();
+  // Treat a trailing year as a separate filter, so "Ramayanam 2026"
+  // can match the stored title "Ramayana" without comparing the year as title text.
+  const yearMatch = trimmed.match(/^(.*?)\\s+(18|19|20|21)\\d{2}$/);
+  const titleQuery = (yearMatch?.[1] ?? trimmed).trim();
+  const requestedYear = yearMatch ? Number(trimmed.slice(-4)) : null;
+  if (requestedYear !== null && Number(t.year) !== requestedYear) return false;
+
   const fields = [t.name, t.seriesName, t.episodeTitle, t.country, t.language, t.director, t.synopsis, String(t.year), ...t.genres, ...t.cast];
   const raw = fields.join(" ").toLowerCase();
-  if (raw.includes(q.toLowerCase())) return true;
-  const needle = normalizeTitleKey(q);
+  if (!yearMatch && raw.includes(trimmed)) return true;
+  if (yearMatch && [t.name, t.seriesName, t.episodeTitle].some((field) => field.toLowerCase().includes(titleQuery))) return true;
+
+  const needle = normalizeTitleKey(titleQuery);
   if (needle.length < 4) return false;
   const haystack = normalizeTitleKey(fields.join(" "));
-  if (haystack.includes(needle)) return true;
-  // Compare against individual title-like fields so a small typo does not match unrelated titles.
+  if (!yearMatch && haystack.includes(needle)) return true;
+  // Compare title-like fields independently so alternate spellings and small typos work.
   return [t.name, t.seriesName, t.episodeTitle]
     .filter(Boolean)
     .some((field) => {
