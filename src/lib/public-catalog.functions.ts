@@ -170,8 +170,13 @@ export const resolveExternalStreamIds = createServerFn({ method: "POST" })
     const apiKey = process.env["TMDB_API_KEY"];
     if (!apiKey) throw new Error("External title lookup is temporarily unavailable.");
     const type = data.kind === "series" ? "tv" : "movie";
+    const rawTitle = data.title.trim();
+    const yearInTitle = rawTitle.match(/^(.*?)\\s*(?:\\(\\s*((?:18|19|20|21)\\d{2})\\s*\\)|\\[\\s*((?:18|19|20|21)\\d{2})\\s*\\]|\\s+((?:18|19|20|21)\\d{2}))$/);
+    const cleanTitle = (yearInTitle?.[1] ?? rawTitle).trim();
+    const requestedYear = data.year ?? (yearInTitle?.[2] ?? yearInTitle?.[3] ?? yearInTitle?.[4] ? Number(yearInTitle[2] ?? yearInTitle[3] ?? yearInTitle[4]) : null);
     const searchUrl = new URL(`https://api.themoviedb.org/3/search/${type}`);
-    searchUrl.searchParams.set("query", data.title);
+    searchUrl.searchParams.set("query", cleanTitle);
+    if (requestedYear) searchUrl.searchParams.set(type === "tv" ? "first_air_date_year" : "year", String(requestedYear));
     searchUrl.searchParams.set("include_adult", "false");
     searchUrl.searchParams.set("api_key", apiKey);
     const response = await fetch(searchUrl, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10000) });
@@ -180,20 +185,21 @@ export const resolveExternalStreamIds = createServerFn({ method: "POST" })
       results?: Array<{ id: number; title?: string; name?: string; release_date?: string; first_air_date?: string }>;
     };
     const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    const exactName = normalize(data.title);
+    const exactName = normalize(cleanTitle);
     const matches = (payload.results ?? []).filter((item) => {
       const candidate = normalize(type === "tv" ? item.name ?? "" : item.title ?? "");
       return candidate === exactName;
     });
     const yearMatch = matches.find((item) => {
       const date = type === "tv" ? item.first_air_date : item.release_date;
-      return data.year && date?.slice(0, 4) === String(data.year);
+      return requestedYear && date?.slice(0, 4) === String(requestedYear);
     });
-    // Prefer the exact year. If the catalogue year is wrong, accept a single
-    // unambiguous exact-title result rather than failing on stale metadata.
+    // Never guess between same-name releases. A year match wins; without one,
+    // only a single exact-name result is safe to use.
     const match = yearMatch ?? (matches.length === 1 ? matches[0] : undefined);
-    if (!match) throw new Error("No exact TMDB match was found for this title and year.");
+    if (!match) throw new Error("No unambiguous exact TMDB match was found. Check the title year and type.");
     const detailUrl = new URL(`https://api.themoviedb.org/3/${type}/${match.id}`);
+    detailUrl.searchParams.set("append_to_response", "external_ids");
     detailUrl.searchParams.set("api_key", apiKey);
     const detailResponse = await fetch(detailUrl, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10000) });
     if (!detailResponse.ok) throw new Error("The title was found, but its playback identifier could not be retrieved.");
