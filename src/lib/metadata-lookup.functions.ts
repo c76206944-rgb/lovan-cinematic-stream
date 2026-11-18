@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-const LookupInput = z.object({ query: z.string().trim().min(1).max(300) });
+const LookupInput = z.object({ query: z.string().trim().min(1).max(300), kind: z.enum(["movie", "series"]).optional() });
 
 export interface OmdbTitle {
   Response?: string;
@@ -101,6 +101,14 @@ export interface MetadataMatch {
   trailerUrl: string | null;
 }
 
+function splitTitleAndYear(raw: string): { title: string; year: string | null } {
+  const value = raw.trim();
+  const match = value.match(/^(.*?)\s*(?:\(\s*((?:18|19|20|21)\d{2})\s*\)|\[\s*((?:18|19|20|21)\d{2})\s*\]|\s+((?:18|19|20|21)\d{2}))$/);
+  const year = match?.[2] ?? match?.[3] ?? match?.[4] ?? null;
+  const title = (match?.[1] ?? value).trim();
+  return { title: title || value, year };
+}
+
 const TMDB_IMAGE = "https://image.tmdb.org/t/p";
 const tmdbBase = "https://api.themoviedb.org/3";
 const omdbBase = "https://www.omdbapi.com/";
@@ -132,6 +140,9 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
     }
 
     const query = data.query.trim();
+    const parsed = splitTitleAndYear(query);
+    const searchTitle = parsed.title;
+    const yearHint = parsed.year;
     const imdbId = imdbIdFromQuery(query);
     const candidates: Candidate[] = [];
 
@@ -151,26 +162,38 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
       // OMDb's search endpoint returns multiple matches and is case-insensitive.
       const omdbSearch = new URL(omdbBase);
       omdbSearch.searchParams.set("apikey", omdbKey);
-      omdbSearch.searchParams.set("s", query);
+      omdbSearch.searchParams.set("s", searchTitle);
+      if (data.kind) omdbSearch.searchParams.set("type", data.kind === "series" ? "series" : "movie");
       const omdbResults = await readJson<{ Search?: Candidate[]; Response?: string; Error?: string }>(omdbSearch.toString(), "OMDb");
       candidates.push(...(omdbResults.Search ?? []));
 
       // TMDB's multi-search broadens results and often recovers titles when the input
       // contains a minor spelling error or the title is indexed under another type.
+      const tmdbPath = data.kind ? (data.kind === "series" ? "tv" : "movie") : "multi";
       const tmdbSearch = await readJson<{ results?: (TmdbMovie & TmdbTv & { media_type?: string })[] }>(
-        `${tmdbBase}/search/multi?query=${encodeURIComponent(query)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
+        `${tmdbBase}/search/${tmdbPath}?query=${encodeURIComponent(searchTitle)}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`,
         "TMDB",
       );
-      for (const item of (tmdbSearch.results ?? []).filter((x) => x.media_type === "movie" || x.media_type === "tv").slice(0, 8)) {
-        const mediaType = item.media_type === "tv" ? "series" : "movie";
-        const existing = candidates.some((x) => (x.Title ?? "").toLocaleLowerCase() === (item.title ?? item.name ?? "").toLocaleLowerCase());
-        if (!existing) candidates.push({ Title: item.title ?? item.name, Year: (item.release_date ?? item.first_air_date ?? "").slice(0, 4), Type: mediaType });
+      for (const item of (tmdbSearch.results ?? []).filter((x) => data.kind ? true : x.media_type === "movie" || x.media_type === "tv").slice(0, 12)) {
+        const mediaType = data.kind ?? (item.media_type === "tv" ? "series" : "movie");
+        const itemTitle = item.title ?? item.name ?? "";
+        const itemYear = (item.release_date ?? item.first_air_date ?? "").slice(0, 4);
+        const existing = candidates.some((x) => (x.Title ?? "").toLocaleLowerCase() === itemTitle.toLocaleLowerCase() && (x.Year ?? "").slice(0, 4) === itemYear && (x.Type ?? "") === mediaType);
+        if (!existing) candidates.push({ Title: itemTitle, Year: itemYear, Type: mediaType });
       }
     }
 
+    if (yearHint) {
+      const yearMatches = candidates.filter((candidate) => (candidate.Year ?? "").slice(0, 4) === yearHint);
+      if (yearMatches.length) candidates.splice(0, candidates.length, ...yearMatches);
+    }
+    if (data.kind) {
+      const typed = candidates.filter((candidate) => candidate.Type === data.kind || !candidate.Type);
+      if (typed.length) candidates.splice(0, candidates.length, ...typed);
+    }
     if (!candidates.length) throw new Error("No close matches found. Try another spelling, add the release year, or use an IMDb ID/URL.");
 
-    const results = await Promise.all(candidates.slice(0, 10).map(async (candidate): Promise<MetadataMatch | null> => {
+    const results = await Promise.all(candidates.slice(0, 12).map(async (candidate): Promise<MetadataMatch | null> => {
       let omdb: OmdbTitle | null = null;
       if (candidate.imdbID) {
         const detailUrl = new URL(omdbBase);
