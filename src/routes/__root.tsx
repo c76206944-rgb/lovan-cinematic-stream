@@ -21,6 +21,7 @@ import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth } from "@/
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
+import { initializeAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
 
 
 function NotFoundComponent() {
@@ -197,7 +198,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function gtag(){window.dataLayer.push(arguments);}
 window.gtag = gtag;
 gtag('js', new Date());
-gtag('config', 'G-T9RQGCN0MV', { send_page_view: false });`,
+// GA configuration is deferred until the account is known in AppFrame.`,
           }}
         />
       </head>
@@ -214,13 +215,16 @@ function AppFrame() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
-    if (typeof window === "undefined" || typeof (window as any).gtag !== "function") return;
-    (window as any).gtag("event", "page_view", {
+    // Wait until authentication and staff status are known. Studio/admin sessions
+    // never initialize GA, so their browsing does not inflate audience reports.
+    if (!account.ready || account.staff) return;
+    if (!initializeAnalytics()) return;
+    trackAnalyticsEvent("page_view", {
       page_path: pathname,
       page_location: window.location.href,
       page_title: document.title,
     });
-  }, [pathname]);
+  }, [account.ready, account.staff, pathname]);
 
   useEffect(() => {
     if (!account.ready) return;
