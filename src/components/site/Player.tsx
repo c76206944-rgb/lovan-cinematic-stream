@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Gauge, Maximize2, Subtitles } from "lucide-react";
 import { enterPlayback } from "@/lib/ads";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 import { WatermarkShield } from "@/components/site/WatermarkShield";
 
 type OrientationLock = { lock?: (o: string) => Promise<void>; unlock?: () => void };
@@ -38,10 +39,14 @@ export function Player({
   next,
   title,
   episodeLabel,
+  titleId,
+  contentType,
 }: {
   src: string;
   title?: string | undefined;
   episodeLabel?: string | undefined;
+  titleId?: string | undefined;
+  contentType?: "movie" | "episode" | undefined;
   tracks?: SubtitleTrack[];
   onExit?: () => void;
   /** Called when the short-lived link stops working, with the current position. */
@@ -56,6 +61,8 @@ export function Player({
   const boxRef = useRef<FullscreenBox | null>(null);
   const videoRef = useRef<FullscreenVideo | null>(null);
   const lastSaved = useRef(0);
+  const startedRef = useRef(false);
+  const progressMarksRef = useRef(new Set<number>());
   const [full, setFull] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [buffering, setBuffering] = useState(false);
@@ -120,6 +127,10 @@ export function Player({
   };
   useEffect(() => () => { if (hideTimer.current) window.clearTimeout(hideTimer.current); }, []);
   useEffect(() => enterPlayback(), []);
+  useEffect(() => {
+    startedRef.current = false;
+    progressMarksRef.current.clear();
+  }, [src]);
   useEffect(() => {
     const saved = localStorage.getItem("lovan-picture") as PictureMode | null;
     if (saved && saved in PICTURE) setPicture(saved);
@@ -314,7 +325,15 @@ export function Player({
           preload="metadata"
           controlsList="nodownload nofullscreen"
           onContextMenu={(e) => e.preventDefault()}
-          onError={(e) => onLinkExpired?.(e.currentTarget.currentTime || 0)}
+          onError={(e) => {
+            trackAnalyticsEvent("video_error", {
+              video_id: titleId,
+              video_title: title,
+              content_type: contentType,
+              error_code: e.currentTarget.error?.code,
+            });
+            onLinkExpired?.(e.currentTarget.currentTime || 0);
+          }}
           onLoadedMetadata={(e) => {
             if (startAt > 0) e.currentTarget.currentTime = startAt;
             readAudio();
@@ -322,18 +341,52 @@ export function Player({
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
             report(v);
+            if (Number.isFinite(v.duration) && v.duration > 0) {
+              const percent = Math.min(100, Math.floor((v.currentTime / v.duration) * 100));
+              for (const milestone of [25, 50, 75]) {
+                if (percent >= milestone && !progressMarksRef.current.has(milestone)) {
+                  progressMarksRef.current.add(milestone);
+                  trackAnalyticsEvent("video_progress", {
+                    video_id: titleId,
+                    video_title: title,
+                    content_type: contentType,
+                    episode_label: episodeLabel,
+                    percent_watched: milestone,
+                  });
+                }
+              }
+            }
             if (next && v.duration > 120) {
               const left = v.duration - v.currentTime;
               setRemaining(left <= 60 ? Math.ceil(left) : null);
             }
           }}
           onPause={(e) => { report(e.currentTarget, true); setShown(true); }}
-          onPlay={() => { wake(); if (audioGraph.current?.ctx.state === "suspended") void audioGraph.current.ctx.resume(); }}
+          onPlay={() => {
+            if (!startedRef.current) {
+              startedRef.current = true;
+              trackAnalyticsEvent("video_start", {
+                video_id: titleId,
+                video_title: title,
+                content_type: contentType,
+                episode_label: episodeLabel,
+              });
+            }
+            wake();
+            if (audioGraph.current?.ctx.state === "suspended") void audioGraph.current.ctx.resume();
+          }}
           onWaiting={(e) => onStall(e.currentTarget)}
           onStalled={(e) => onStall(e.currentTarget)}
           onCanPlay={clearStall}
           onEnded={(e) => {
             report(e.currentTarget, true);
+            trackAnalyticsEvent("video_complete", {
+              video_id: titleId,
+              video_title: title,
+              content_type: contentType,
+              episode_label: episodeLabel,
+              percent_watched: 100,
+            });
             if (next && !skipNext) next.play();
           }}
 
