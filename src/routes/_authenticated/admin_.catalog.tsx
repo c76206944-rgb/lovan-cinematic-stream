@@ -651,12 +651,12 @@ function CatalogPage() {
                           danger
                           disabled={busy === r.id}
                           onClick={() => {
-                            if (window.confirm(`Archive "${r.name}"? Its video file will be kept and the title can be restored later.`)) {
-                              void run(r.id, () => remove({ data: { id: r.id } }), "Title archived. Its video file was kept.");
+                            if (window.confirm(`Permanently delete "${r.name}" from the catalogue? This cannot be undone. The video and poster files will remain in storage.`)) {
+                              void run(r.id, () => remove({ data: { id: r.id } }), "Title permanently deleted from the catalogue. Media files were kept.");
                             }
                           }}
                         >
-                          Archive
+                          Delete
                         </ActionButton>
                       </div>
                     </td>
@@ -694,7 +694,7 @@ function CatalogPage() {
                 {r.published && !r.archived ? (
                   <ActionButton disabled={busy === r.id} onClick={() => run(r.id, () => tg({ data: { id: r.id } }), "Posted to Telegram.")}>Post to Telegram</ActionButton>
                 ) : null}
-                <ActionButton danger disabled={busy !== null} onClick={() => { if (window.confirm(`Archive "${r.name}"? Its video file will be kept and the title can be restored later.`)) void run(r.id, () => remove({ data: { id: r.id } }), "Title archived. Its video file was kept."); }}>Archive</ActionButton>
+                <ActionButton danger disabled={busy === r.id} onClick={() => { if (window.confirm(`Permanently delete "${r.name}" from the catalogue? This cannot be undone. The video and poster files will remain in storage.`)) void run(r.id, () => remove({ data: { id: r.id } }), "Title permanently deleted from the catalogue. Media files were kept."); }}>Delete</ActionButton>
               </div>
             </article>
           ))}
