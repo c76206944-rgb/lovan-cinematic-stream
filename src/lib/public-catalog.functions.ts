@@ -171,7 +171,7 @@ export const resolveExternalStreamIds = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("External title lookup is temporarily unavailable.");
     const type = data.kind === "series" ? "tv" : "movie";
     const rawTitle = data.title.trim();
-    const yearInTitle = rawTitle.match(/^(.*?)\\s*(?:\\(\\s*((?:18|19|20|21)\\d{2})\\s*\\)|\\[\\s*((?:18|19|20|21)\\d{2})\\s*\\]|\\s+((?:18|19|20|21)\\d{2}))$/);
+    const yearInTitle = rawTitle.match(/^(.*?)\s*(?:\(\s*((?:18|19|20|21)\d{2})\s*\)|\[\s*((?:18|19|20|21)\d{2})\s*\]|\s+((?:18|19|20|21)\d{2}))$/);
     const cleanTitle = (yearInTitle?.[1] ?? rawTitle).trim();
     const requestedYear = data.year ?? (yearInTitle?.[2] ?? yearInTitle?.[3] ?? yearInTitle?.[4] ? Number(yearInTitle[2] ?? yearInTitle[3] ?? yearInTitle[4]) : null);
     const searchUrl = new URL(`https://api.themoviedb.org/3/search/${type}`);
