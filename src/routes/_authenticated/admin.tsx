@@ -210,7 +210,7 @@ function AdminPage() {
     setMetadataResult(null);
     setMetadataMatches([]);
     try {
-      const result = await lookupMetadata({ data: { query } });
+      const result = await lookupMetadata({ data: { query, kind } });
       setMetadataMatches(result);
       setMetadataResult(null);
       setStatus(`Found ${result.length} possible match(es). Choose the correct title below.`);
