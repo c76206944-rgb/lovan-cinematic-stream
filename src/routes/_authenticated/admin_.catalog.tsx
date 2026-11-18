@@ -490,11 +490,11 @@ function CatalogPage() {
   const backfillImdbIds = async () => {
     if (imdbBusy || !account.staff) return;
     setImdbBusy(true);
-    setMessage({ text: "Finding exact IMDb IDs for published titles with missing IDs. Same-name titles are matched by year; ambiguous matches are skipped.", error: false });
+    setMessage({ text: "Finding exact IMDb IDs for active catalogue titles with missing IDs. Same-name titles are matched by year; ambiguous matches are skipped.", error: false });
     try {
       const result = await backfillPublishedImdbIds({ data: {} });
       setMessage({
-        text: `IMDb ID backfill finished: ${result.updated} added, ${result.noMatch} had no safe exact match, ${result.errors} lookup errors (checked ${result.checked} published titles).`,
+        text: `IMDb ID backfill finished: ${result.updated} added, ${result.noMatch} had no safe exact match, ${result.errors} lookup errors (checked ${result.checked} active titles).`,
         error: result.errors > 0,
       });
       await load();
