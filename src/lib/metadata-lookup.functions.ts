@@ -372,7 +372,7 @@ export const backfillPublishedImdbIds = createServerFn({ method: "POST" })
       const parsed = splitTitleAndYear(row.kind === "series" ? (row.series_name || row.name) : row.name);
       const title = parsed.title;
       const year = parsed.year ? Number(parsed.year) : row.year;
-      const key = type + "|" + title.toLocaleLowerCase() + "|" + (year ?? "");
+      const key = type + "|" + title.toLocaleLowerCase() + "|" + (year ?? "") + "|" + (row.tmdb_id ?? "");
       if (cache.has(key)) return cache.get(key) ?? null;
 
       const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
