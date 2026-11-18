@@ -185,7 +185,8 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
 
     if (yearHint) {
       const yearMatches = candidates.filter((candidate) => (candidate.Year ?? "").slice(0, 4) === yearHint);
-      if (yearMatches.length) candidates.splice(0, candidates.length, ...yearMatches);
+      if (!yearMatches.length) throw new Error(`No exact match was found for ${searchTitle} (${yearHint}). Try checking the release year.`);
+      candidates.splice(0, candidates.length, ...yearMatches);
     }
     if (data.kind) {
       const typed = candidates.filter((candidate) => candidate.Type === data.kind || !candidate.Type);
@@ -300,7 +301,11 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
         duplicate = found.data ?? null;
       }
       if (!duplicate) {
-        const found = await context.supabase.from("catalog_titles").select("id,video_path").ilike("name", omdb.Title).eq("year", Number((omdb.Year ?? "").slice(0, 4)) || 0).limit(1).maybeSingle();
+        const found = await context.supabase.from("catalog_titles").select("id,video_path")
+          .ilike("name", omdb.Title)
+          .eq("year", Number((omdb.Year ?? "").slice(0, 4)) || 0)
+          .eq("kind", omdb.Type === "series" ? "series" : "movie")
+          .limit(1).maybeSingle();
         duplicate = found.data ?? null;
       }
 
@@ -329,7 +334,7 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
     const unique = new Map<string, MetadataMatch>();
     for (const item of results) {
       if (!item) continue;
-      const key = `${item.title.toLocaleLowerCase()}|${item.releaseYear}`;
+      const key = `${item.title.toLocaleLowerCase()}|${item.releaseYear}|${item.imdbId ?? ""}|${item.tmdbId ?? ""}`;
       if (!unique.has(key)) unique.set(key, item);
     }
     const matches = [...unique.values()].slice(0, 8);
