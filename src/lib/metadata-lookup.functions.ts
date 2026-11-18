@@ -342,7 +342,7 @@ export const lookupTitleMetadata = createServerFn({ method: "POST" })
     return matches;
   });
 
-/** Backfill missing IMDb IDs for published catalogue titles without guessing between same-name releases. */
+/** Backfill missing IMDb IDs for active catalogue titles without guessing between same-name releases. */
 export const backfillPublishedImdbIds = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({}).parse(input ?? {}))
@@ -375,7 +375,24 @@ export const backfillPublishedImdbIds = createServerFn({ method: "POST" })
       const key = type + "|" + title.toLocaleLowerCase() + "|" + (year ?? "");
       if (cache.has(key)) return cache.get(key) ?? null;
 
+      const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      type Detail = { id: number; title?: string; name?: string; release_date?: string; first_air_date?: string; imdb_id?: string | null; external_ids?: { imdb_id?: string | null } };
       let tmdbId = row.tmdb_id ?? null;
+      let detail: Detail | null = null;
+
+      if (tmdbId) {
+        detail = await readJson<Detail>(
+          tmdbBase + "/" + type + "/" + tmdbId + "?append_to_response=external_ids&api_key=" + encodeURIComponent(tmdbKey),
+          "TMDB",
+        ).catch(() => null);
+        const detailTitle = type === "tv" ? detail?.name : detail?.title;
+        const detailDate = type === "tv" ? detail?.first_air_date : detail?.release_date;
+        if (!detail || normalize(detailTitle ?? "") !== normalize(title) || (year && detailDate && !detailDate.startsWith(String(year)))) {
+          tmdbId = null;
+          detail = null;
+        }
+      }
+
       if (!tmdbId) {
         const searchUrl = new URL(tmdbBase + "/search/" + type);
         searchUrl.searchParams.set("query", title);
@@ -383,7 +400,6 @@ export const backfillPublishedImdbIds = createServerFn({ method: "POST" })
         searchUrl.searchParams.set("include_adult", "false");
         searchUrl.searchParams.set("api_key", tmdbKey);
         const search = await readJson<{ results?: Array<{ id: number; title?: string; name?: string; release_date?: string; first_air_date?: string }> }>(searchUrl.toString(), "TMDB");
-        const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
         const exact = (search.results ?? []).filter((item) =>
           normalize(type === "tv" ? item.name ?? "" : item.title ?? "") === normalize(title));
         const yearMatch = exact.find((item) => {
@@ -393,12 +409,13 @@ export const backfillPublishedImdbIds = createServerFn({ method: "POST" })
         const match = yearMatch ?? (exact.length === 1 ? exact[0] : undefined);
         if (!match) { cache.set(key, null); return null; }
         tmdbId = match.id;
+        detail = await readJson<Detail>(
+          tmdbBase + "/" + type + "/" + tmdbId + "?append_to_response=external_ids&api_key=" + encodeURIComponent(tmdbKey),
+          "TMDB",
+        );
       }
 
-      const detail = await readJson<{ id: number; imdb_id?: string | null; external_ids?: { imdb_id?: string | null } }>(
-        tmdbBase + "/" + type + "/" + tmdbId + "?append_to_response=external_ids&api_key=" + encodeURIComponent(tmdbKey),
-        "TMDB",
-      );
+      if (!detail) return null;
       const result = { tmdbId: detail.id, imdbId: detail.imdb_id ?? detail.external_ids?.imdb_id ?? null };
       cache.set(key, result);
       return result;
@@ -410,7 +427,7 @@ export const backfillPublishedImdbIds = createServerFn({ method: "POST" })
           const ids = await resolve(row);
           if (!ids?.imdbId) return "missing" as const;
           const update: { imdb_id: string; tmdb_id?: number } = { imdb_id: ids.imdbId };
-          if (!row.tmdb_id) update.tmdb_id = ids.tmdbId;
+          if (row.tmdb_id !== ids.tmdbId) update.tmdb_id = ids.tmdbId;
           const { error } = await context.supabase.from("catalog_titles")
             .update(update).eq("id", row.id).is("imdb_id", null);
           if (error) return "error" as const;
