@@ -351,7 +351,7 @@ export const backfillPublishedImdbIds = createServerFn({ method: "POST" })
     for (let from = 0; from < 20000; from += 500) {
       const { data, error } = await context.supabase.from("catalog_titles")
         .select("id,name,kind,series_name,year,tmdb_id")
-        .eq("published", true).eq("archived", false).is("imdb_id", null)
+        .eq("archived", false).is("imdb_id", null)
         .order("id").range(from, from + 499);
       if (error) throw new Error("Could not load catalogue titles: " + error.message);
       titles.push(...(data ?? []));
