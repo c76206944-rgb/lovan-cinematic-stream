@@ -10,7 +10,7 @@ import { SubtitleManager } from "@/components/site/SubtitleManager";
 import { Button } from "@/components/ui/button";
 
 import { deleteTitle, postToTelegram, saveTitle, setTitleStatus } from "@/lib/catalog.functions";
-import { backfillPublishedTrailers, lookupTitleMetadata } from "@/lib/metadata-lookup.functions";
+import { backfillPublishedImdbIds, backfillPublishedTrailers, lookupTitleMetadata } from "@/lib/metadata-lookup.functions";
 import { importPosterFromUrl } from "@/lib/subtitles.functions";
 import { describeTitle } from "@/lib/metadata.functions";
 import { MetadataHistory } from "@/components/site/MetadataHistory";
@@ -191,6 +191,7 @@ function CatalogPage() {
   const toggle = (id: string) => setSelected((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [trailersBusy, setTrailersBusy] = useState(false);
+  const [imdbBusy, setImdbBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -368,7 +369,7 @@ function CatalogPage() {
     setMetadataPosterUrlImported(null);
     setAiNote(null);
     try {
-      const matches = await lookupMetadata({ data: { query } });
+      const matches = await lookupMetadata({ data: { query, kind: editing.kind === "series" ? "series" : "movie" } });
       setMetadataMatches(matches);
       setAiNote(matches.length ? `Found ${matches.length} metadata matches. Select the correct title to preview it.` : "No matches found.");
     } catch (cause) {
@@ -486,6 +487,24 @@ function CatalogPage() {
     }
   };
 
+  const backfillImdbIds = async () => {
+    if (imdbBusy || !account.staff) return;
+    setImdbBusy(true);
+    setMessage({ text: "Finding exact IMDb IDs for published titles with missing IDs. Same-name titles are matched by year; ambiguous matches are skipped.", error: false });
+    try {
+      const result = await backfillPublishedImdbIds({ data: {} });
+      setMessage({
+        text: `IMDb ID backfill finished: ${result.updated} added, ${result.noMatch} had no safe exact match, ${result.errors} lookup errors (checked ${result.checked} published titles).`,
+        error: result.errors > 0,
+      });
+      await load();
+    } catch (cause) {
+      setMessage({ text: cause instanceof Error ? cause.message : "Could not backfill IMDb IDs.", error: true });
+    } finally {
+      setImdbBusy(false);
+    }
+  };
+
   const fillWithAi = async () => {
     if (!editing) return;
     setAiBusy(true);
@@ -579,6 +598,10 @@ function CatalogPage() {
             ))}
           </div>
           <span className="text-sm text-muted-foreground">{total} titles{loading ? " · Loading" : ""}</span>
+          <button type="button" onClick={() => void backfillImdbIds()} disabled={imdbBusy || !account.staff}
+            className="rounded-md border border-primary px-3 py-2 text-sm font-medium text-primary hover:bg-primary/5 disabled:opacity-50">
+            {imdbBusy ? "Finding IMDb IDs…" : "Fill missing IMDb IDs"}
+          </button>
           <button type="button" onClick={() => void addMissingTrailers()} disabled={trailersBusy || !account.staff}
             className="rounded-md border border-primary px-3 py-2 text-sm font-medium text-primary hover:bg-primary/5 disabled:opacity-50">
             {trailersBusy ? "Finding trailers…" : "Add missing trailers to published titles"}
