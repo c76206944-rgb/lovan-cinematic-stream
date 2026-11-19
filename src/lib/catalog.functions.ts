@@ -322,17 +322,17 @@ export const deleteTitle = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertStaff(context);
-    // Permanently remove only the catalogue row. Keep the underlying video
-    // and poster objects in storage so a catalogue mistake cannot destroy media.
+    // The admin UI labels this action "Archive selected". Never hard-delete a
+    // catalogue row from that workflow: keep its metadata and media recoverable.
     const { data: row, error } = await context.supabase
       .from("catalog_titles")
-      .delete()
+      .update({ archived: true, published: false, updated_at: new Date().toISOString() })
       .eq("id", data.id)
       .select("id")
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!row) throw new Error("Title not found or could not be deleted.");
-    return { ok: true, deleted: true, mediaKept: true };
+    if (!row) throw new Error("Title not found or could not be archived.");
+    return { ok: true, archived: true, mediaKept: true };
   });
 
 export const getCatalogAnalytics = createServerFn({ method: "GET" })
