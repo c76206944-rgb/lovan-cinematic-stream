@@ -5,6 +5,7 @@ This script is deliberately additive: it never deletes objects. It paginates
 through every folder and refuses to silently skip failed downloads/uploads.
 """
 import os
+import re
 import shutil
 import tempfile
 
@@ -34,9 +35,13 @@ if missing:
 if not B2_ENDPOINT.startswith(("http://", "https://")):
     B2_ENDPOINT = "https://" + B2_ENDPOINT
 
+B2_REGION_MATCH = re.search(r"s3\.([^.]+)\.", B2_ENDPOINT)
+B2_REGION = B2_REGION_MATCH.group(1) if B2_REGION_MATCH else os.environ.get("B2_REGION", "us-east-005")
+
 s3 = boto3.client(
     "s3",
     endpoint_url=B2_ENDPOINT,
+    region_name=B2_REGION,
     aws_access_key_id=B2_KEY_ID,
     aws_secret_access_key=B2_APP_KEY,
 )
