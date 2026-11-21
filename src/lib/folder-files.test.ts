@@ -54,4 +54,34 @@ describe("guessFromPath series detection", () => {
     });
   });
 
+  it("detects season and episode numbers separated by underscores or dashes", () => {
+    expect(guessFromPath("Demon_Slayer_S2_-_03__720p___Sub___Anime_Gallery.mkv")).toMatchObject({
+      kind: "series",
+      seriesName: "Demon Slayer",
+      season: 2,
+      episode: 3,
+    });
+    expect(guessFromPath("Taxi_driver_S01_04_kdramaflame.mkv")).toMatchObject({
+      kind: "series",
+      seriesName: "Taxi driver",
+      season: 1,
+      episode: 4,
+    });
+  });
+
+  it("detects episodes marked with E## even without an S## season marker", () => {
+    expect(guessFromPath("The_Great_Shaman_Ga_Doo_shim_E03__kdramaflame.mkv")).toMatchObject({
+      kind: "series",
+      seriesName: "The Great Shaman Ga Doo shim",
+      season: 1,
+      episode: 3,
+    });
+    expect(guessFromPath("Good_Boy_E15___Theextrovarts1_.mkv")).toMatchObject({
+      kind: "series",
+      seriesName: "Good Boy",
+      season: 1,
+      episode: 15,
+    });
+  });
+
 });
