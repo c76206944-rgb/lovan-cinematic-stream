@@ -591,6 +591,12 @@ const stillMine = (id: string, s: JobState) => jobs.find((j) => j.id === id)?.st
 
 async function run(job: Job) {
   try {
+    if (
+      job.kind === "series" &&
+      (!job.seriesName.trim() || !Number.isInteger(job.season) || !job.season || !Number.isInteger(job.episode) || !job.episode)
+    ) {
+      throw new Error("Series uploads need a series name, season number, and episode number. Correct the file details before uploading.");
+    }
     let path = job.videoPath;
     if (!path) {
       patch(job.id, { state: "uploading", message: `Uploading ${job.progress}%` });
@@ -610,8 +616,8 @@ async function run(job: Job) {
         name: job.name || job.file.name,
         kind: job.kind,
         series_name: job.kind === "series" ? job.seriesName || job.name : "",
-        season: job.kind === "series" ? job.season ?? 1 : null,
-        episode: job.kind === "series" ? job.episode ?? 1 : null,
+        season: job.kind === "series" ? job.season : null,
+        episode: job.kind === "series" ? job.episode : null,
         episode_title: "",
         synopsis: "",
         genres: [],
@@ -631,6 +637,7 @@ async function run(job: Job) {
         video_path: path || job.videoPath,
         poster_url: null,
         upload_key: job.id,
+        expected_bytes: job.file.size,
       },
     });
 
