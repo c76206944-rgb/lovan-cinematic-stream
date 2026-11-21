@@ -90,6 +90,18 @@ const TitleInput = z
     apply_series_poster: z.boolean().optional(),
     // Size of the file on the uploader's computer. When given, the stored video must match it.
     expected_bytes: z.number().int().positive().optional(),
+  }).superRefine((data, ctx) => {
+    if (data.kind === "series") {
+      if (!data.series_name.trim()) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["series_name"], message: "Series name is required for an episode." });
+      }
+      if (data.season === null) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["season"], message: "Season number is required for an episode." });
+      }
+      if (data.episode === null) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["episode"], message: "Episode number is required for an episode." });
+      }
+    }
   });
 
 async function objectInfo(context: Ctx, path: string) {
