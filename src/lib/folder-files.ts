@@ -114,7 +114,7 @@ export function guessFromPath(path: string): PathGuess {
   const fileName = parts.pop() || path;
   const base = clean(fileName);
 
-  const inName = base.match(/^(.*?)[\s-]*s(\d{1,2})\s*e(\d{1,3})/i);
+  const inName = base.match(/^(.*?)[\s._-]*s(\d{1,2})[\s._-]*(?:e[\s._-]*)?0*(\d{1,3})(?=$|[\s._-])/i);
   if (inName) {
     const series = cleanSeriesName(inName[1] ?? "") || cleanSeriesName(clean(parts[parts.length - 1] ?? "")) || base;
     return {
@@ -142,7 +142,7 @@ export function guessFromPath(path: string): PathGuess {
     };
   }
 
-  const epOnly = base.match(/^(.*?)[\s-]*(?:ep|episode)\s*0*(\d{1,3})\b/i);
+  const epOnly = base.match(/^(.*?)[\s._-]*(?:episode|ep|e)[\s._-]*0*(\d{1,3})(?=$|[\s._-])/i);
   if (epOnly) {
     const series = cleanSeriesName(epOnly[1] ?? "") || cleanSeriesName(folders[folders.length - 1] || "") || base;
     return { kind: "series", name: series, seriesName: series, season: 1, episode: Number(epOnly[2]) || 1 };
