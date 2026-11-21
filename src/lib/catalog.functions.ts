@@ -68,7 +68,7 @@ const TitleInput = z
     ad_placements: z.array(z.enum(["pre_roll", "mid_roll", "post_roll", "banner", "sponsored_card"])).max(5),
     ad_cues: z.string().trim().max(500).default(""),
     ad_notes: z.string().trim().max(2000),
-    video_path: z.string().regex(/^((r2|b2)\/)?videos\/[A-Za-z0-9._-]+$/).nullable().optional(),
+    video_path: z.string().regex(/^((r2|b2)\/)?videos\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/).nullable().optional(),
     poster_url: z.string().regex(/^posters\/[A-Za-z0-9._-]+$/).nullable().optional(),
     trailer_url: z.string().trim().max(500).nullable().default(null).refine((value) => {
       if (!value) return true;
