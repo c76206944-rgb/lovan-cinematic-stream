@@ -23,8 +23,9 @@ jobs:
 
       - name: Install audit dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install boto3 requests
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install boto3 requests
 
       - name: Run read-only storage audit
         env:
@@ -38,4 +39,4 @@ jobs:
           CLOUDFLARE_R2_BUCKET: ${{ secrets.CLOUDFLARE_R2_BUCKET }}
           CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
           CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
-        run: python scripts/audit-b2-catalog.py
+        run: .venv/bin/python scripts/audit-b2-catalog.py
