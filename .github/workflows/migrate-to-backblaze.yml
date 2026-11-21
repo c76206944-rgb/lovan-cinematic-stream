@@ -3,9 +3,12 @@ name: Migrate Movies to Backblaze B2
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   migrate:
-    name: Migrate Video Files to Backblaze B2
+    name: Copy, verify, then update catalogue paths
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -13,60 +16,91 @@ jobs:
 
       - name: Setup Tools
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y rclone python3-pip
-          pip3 install requests boto3
+          python3 -m pip install requests boto3
 
       - name: Configure Rclone
         env:
-          R2_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          R2_SECRET_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
-          R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
-          B2_APP_KEY: ${{ secrets.B2_APPLICATION_KEY }}
-          B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+          R2_ACCESS_KEY: \${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          R2_SECRET_KEY: \${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          B2_KEY_ID: \${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: \${{ secrets.B2_APPLICATION_KEY }}
+          B2_ENDPOINT: \${{ secrets.B2_ENDPOINT }}
         run: |
+          set -euo pipefail
+          if [ -z "$B2_KEY_ID" ] || [ -z "$B2_APP_KEY" ] || [ -z "$B2_ENDPOINT" ]; then
+            echo "Backblaze credentials are missing."
+            exit 1
+          fi
+          B2_ENDPOINT_HOST="\${B2_ENDPOINT#https://}"
+          B2_ENDPOINT_HOST="\${B2_ENDPOINT_HOST#http://}"
           mkdir -p ~/.config/rclone
-          cat << 'CONF' > ~/.config/rclone/rclone.conf
-          [r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = $R2_ACCESS_KEY
-          secret_access_key = $R2_SECRET_KEY
-          endpoint = https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
-
+          cat > ~/.config/rclone/rclone.conf <<EOF
           [b2]
           type = s3
           provider = Other
           access_key_id = $B2_KEY_ID
           secret_access_key = $B2_APP_KEY
-          endpoint = https://$B2_ENDPOINT
-          CONF
+          endpoint = https://$B2_ENDPOINT_HOST
+          EOF
+          if [ -n "$R2_ACCESS_KEY" ] && [ -n "$R2_SECRET_KEY" ] && [ -n "$R2_ACCOUNT_ID" ]; then
+            cat >> ~/.config/rclone/rclone.conf <<EOF
+          [r2]
+          type = s3
+          provider = Cloudflare
+          access_key_id = $R2_ACCESS_KEY
+          secret_access_key = $R2_SECRET_KEY
+          endpoint = https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
+          EOF
+          fi
 
       - name: Copy Files from Cloudflare R2 to Backblaze B2
         env:
-          R2_BUCKET: ${{ secrets.CLOUDFLARE_R2_BUCKET }}
-          B2_BUCKET: ${{ secrets.B2_BUCKET_NAME }}
+          R2_BUCKET: \${{ secrets.CLOUDFLARE_R2_BUCKET }}
+          R2_ACCESS_KEY: \${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          R2_SECRET_KEY: \${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          B2_BUCKET: \${{ secrets.B2_BUCKET_NAME }}
         run: |
-          if [ -z "$R2_BUCKET" ] || [ -z "$B2_BUCKET" ]; then
-            echo "Cloudflare R2 or Backblaze B2 bucket name secret is not set. Skipping R2 migration."
+          set -euo pipefail
+          if [ -z "$B2_BUCKET" ]; then
+            echo "Backblaze bucket name is missing."
+            exit 1
+          fi
+          if [ -z "$R2_BUCKET" ]; then
+            echo "No Cloudflare R2 bucket configured; skipping the R2 copy."
             exit 0
           fi
-          echo "Syncing movies from Cloudflare R2 to Backblaze B2..."
-          rclone copy "r2:${R2_BUCKET}/videos" "b2:${B2_BUCKET}/videos" --transfers 8 --checkers 16 --progress --fast-list || echo "R2 sync finished"
+          if [ -z "$R2_ACCESS_KEY" ] || [ -z "$R2_SECRET_KEY" ] || [ -z "$R2_ACCOUNT_ID" ]; then
+            echo "R2 bucket is configured but its credentials are incomplete."
+            exit 1
+          fi
+          rclone copy "r2:$R2_BUCKET/videos" "b2:$B2_BUCKET/videos" --transfers 8 --checkers 16 --fast-list
+          rclone check "r2:$R2_BUCKET/videos" "b2:$B2_BUCKET/videos" --one-way --size-only
 
-      - name: Copy Files from Lovable Storage to Backblaze B2
+      - name: Copy and verify Supabase Storage videos in Backblaze B2
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
-          B2_APP_KEY: ${{ secrets.B2_APPLICATION_KEY }}
-          B2_BUCKET: ${{ secrets.B2_BUCKET_NAME }}
-          B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
-        run: python3 scripts/migrate-lovable-to-b2.py
+          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          B2_KEY_ID: \${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: \${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET: \${{ secrets.B2_BUCKET_NAME }}
+          B2_ENDPOINT: \${{ secrets.B2_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          python3 scripts/migrate-lovable-to-b2.py
 
-      - name: Update Database Title Records to b2/
+      - name: Verify B2 objects before updating every catalogue page
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python3 scripts/update-db-to-b2.py
+          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          B2_KEY_ID: \${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: \${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET: \${{ secrets.B2_BUCKET_NAME }}
+          B2_ENDPOINT: \${{ secrets.B2_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          python3 scripts/update-db-to-b2.py
