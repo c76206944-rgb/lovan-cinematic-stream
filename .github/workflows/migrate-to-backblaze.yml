@@ -18,8 +18,9 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y rclone python3-pip
-          python3 -m pip install requests boto3
+          sudo apt-get install -y rclone python3-venv
+          python3 -m venv .venv
+          .venv/bin/pip install requests boto3
 
       - name: Configure Rclone
         env:
@@ -91,7 +92,7 @@ jobs:
           B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
         run: |
           set -euo pipefail
-          python3 scripts/migrate-lovable-to-b2.py
+          .venv/bin/python scripts/migrate-lovable-to-b2.py
 
       - name: Verify B2 objects before updating every catalogue page
         env:
@@ -103,4 +104,4 @@ jobs:
           B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
         run: |
           set -euo pipefail
-          python3 scripts/update-db-to-b2.py
+          .venv/bin/python scripts/update-db-to-b2.py
