@@ -32,6 +32,19 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Add LOVAN launcher icon
+        run: |
+          set -e
+          mkdir -p android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}
+          for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $spec
+            density="$1"
+            pixels="$2"
+            convert public/icon-512.png -resize ${pixels}x${pixels} android/app/src/main/res/mipmap-${density}/ic_launcher.png
+            convert public/icon-512.png -resize ${pixels}x${pixels} android/app/src/main/res/mipmap-${density}/ic_launcher_round.png
+            convert public/icon-512.png -resize ${pixels}x${pixels} android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png
+          done
+
       - name: Prepare Capacitor asset directory
         run: mkdir -p android/app/src/main/assets/public
 
