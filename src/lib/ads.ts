@@ -2,7 +2,7 @@
  * Ad configuration, viewer consent, the per person daily cap and diagnostics.
  *
  * Rules enforced here:
- * - No ad code runs before the viewer accepts adverts.
+ * - Advertising loads automatically for eligible visitors.
  * - Studio staff never see adverts.
  * - Every viewer sees at most DAILY_AD_LIMIT adverts per calendar day (UTC).
  * - Ad code is injected once per page load, never twice.
@@ -207,7 +207,6 @@ export function adsAllowed(): boolean {
   if (isStaffMode()) return false;
   if (isKidsMode()) return false;
   if (onAuthPage()) return false;
-  if (getConsent()?.ads !== true) return false;
   return adsSeenToday() < DAILY_AD_LIMIT;
 }
 
