@@ -21,7 +21,6 @@ import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
 import { initializeAnalytics, disableAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
-import { AdConsentBanner } from "@/components/site/AdConsentBanner";
 
 
 function NotFoundComponent() {
@@ -255,7 +254,6 @@ function AppFrame() {
         <Outlet />
       </main>
       <Footer />
-      <AdConsentBanner />
       <MobileNav />
       <UploadDock />
       <Toaster position="top-center" />
