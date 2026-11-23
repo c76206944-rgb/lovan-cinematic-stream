@@ -29,7 +29,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
-        importScripts: ["/upload-background.js"],
+        importScripts: ["/upload-background.js", "/monetag-sw.js"],
         runtimeCaching: [
           {
             urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
