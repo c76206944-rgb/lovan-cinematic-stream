@@ -36,7 +36,7 @@ const CONSENT_KEY = "lovan-ad-consent";
 /* Consent                                                             */
 /* ------------------------------------------------------------------ */
 
-export type Consent = { ads: boolean; push: boolean; at: string };
+export type Consent = { ads: boolean; push: boolean; analytics: boolean; at: string };
 
 export function getConsent(): Consent | null {
   if (typeof localStorage === "undefined") return null;
@@ -44,21 +44,29 @@ export function getConsent(): Consent | null {
     const raw = localStorage.getItem(CONSENT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Consent;
-    return { ads: Boolean(parsed.ads), push: Boolean(parsed.push), at: String(parsed.at ?? "") };
+    return { ads: Boolean(parsed.ads), push: Boolean(parsed.push), analytics: Boolean(parsed.analytics), at: String(parsed.at ?? "") };
   } catch {
     return null;
   }
 }
 
-export function setConsent(next: { ads: boolean; push: boolean }): Consent {
-  const value: Consent = { ads: next.ads, push: next.push, at: new Date().toISOString() };
+export function setConsent(next: { ads: boolean; push: boolean; analytics?: boolean }): Consent {
+  const value: Consent = { ads: next.ads, push: next.push, analytics: Boolean(next.analytics), at: new Date().toISOString() };
   try {
     localStorage.setItem(CONSENT_KEY, JSON.stringify(value));
   } catch {
     /* storage unavailable */
   }
+  if (!value.ads) {
+    removeAdScripts();
+    if (multitagLoaded && typeof location !== "undefined") location.reload();
+  }
   listeners.forEach((fn) => fn());
   return value;
+}
+
+export function openConsentSettings(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("lovan:open-consent-settings"));
 }
 
 export function clearConsent(): void {
@@ -197,6 +205,7 @@ export function adsAllowed(): boolean {
   if (isStaffMode()) return false;
   if (isKidsMode()) return false;
   if (onAuthPage()) return false;
+  if (getConsent()?.ads !== true) return false;
   return adsSeenToday() < DAILY_AD_LIMIT;
 }
 
