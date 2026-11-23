@@ -41,6 +41,7 @@ type Snapshot = {
   staff: boolean;
   multitag: boolean;
   consent: string;
+  measurement: string;
   push: string;
   events: AdEvent[];
 };
@@ -54,6 +55,7 @@ function snapshot(): Snapshot {
     staff: isStaffMode(),
     multitag: multitagIsLoaded(),
     consent: c ? (c.ads ? "Adverts allowed" : "Adverts declined") : "Not answered yet",
+    measurement: c ? (c.analytics ? "Allowed" : "Declined") : "Not answered yet",
     push: c?.push ? "On" : "Off",
     events: adEvents(),
   };
@@ -112,7 +114,8 @@ function Diagnostics() {
           <Card title="This account">
             <Row label="Signed in as" value={account.email ?? "Not signed in"} />
             <Row label="Studio staff" value={state?.staff ? "Yes, adverts off" : "No"} />
-            <Row label="Viewer choice" value={state?.consent ?? ""} />
+            <Row label="Advertising choice" value={state?.consent ?? ""} />
+            <Row label="Analytics choice" value={state?.measurement ?? ""} />
             <Row label="Advert notifications" value={state?.push ?? ""} />
           </Card>
 
