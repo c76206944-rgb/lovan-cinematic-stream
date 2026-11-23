@@ -4,7 +4,7 @@
  * Rules enforced here:
  * - Advertising loads automatically for eligible visitors.
  * - Studio staff never see adverts.
- * - Every viewer sees at most DAILY_AD_LIMIT adverts per calendar day (UTC).
+ * - Monetag controls ad frequency and delivery for eligible visitors.
  * - Ad code is injected once per page load, never twice.
  */
 import { isKidsMode } from "./kids-mode";
@@ -207,7 +207,7 @@ export function adsAllowed(): boolean {
   if (isStaffMode()) return false;
   if (isKidsMode()) return false;
   if (onAuthPage()) return false;
-  return adsSeenToday() < DAILY_AD_LIMIT;
+  return true;
 }
 
 /** Count one shown advert. Returns false when the viewer is already at the cap. */
