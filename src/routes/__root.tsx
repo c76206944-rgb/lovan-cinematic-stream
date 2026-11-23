@@ -16,11 +16,12 @@ import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { Toaster } from "@/components/ui/sonner";
-import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth } from "@/lib/ads";
+import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth, getConsent } from "@/lib/ads";
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
-import { initializeAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
+import { initializeAnalytics, disableAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
+import { AdConsentBanner } from "@/components/site/AdConsentBanner";
 
 
 function NotFoundComponent() {
@@ -190,16 +191,6 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-T9RQGCN0MV" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `window.dataLayer = window.dataLayer || [];
-function gtag(){window.dataLayer.push(arguments);}
-window.gtag = gtag;
-gtag('js', new Date());
-// GA configuration is deferred until the account is known in AppFrame.`,
-          }}
-        />
       </head>
       <body>
         {children}
@@ -214,15 +205,21 @@ function AppFrame() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
-    // Wait until authentication and staff status are known. Studio/admin sessions
-    // never initialize GA, so their browsing does not inflate audience reports.
-    if (!account.ready || account.staff) return;
-    if (!initializeAnalytics()) return;
-    trackAnalyticsEvent("page_view", {
-      page_path: pathname,
-      page_location: window.location.href,
-      page_title: document.title,
-    });
+    // Analytics is loaded only after the visitor grants measurement consent.
+    // Staff sessions never send analytics events.
+    const syncAnalytics = () => {
+      if (!account.ready || account.staff || getConsent()?.analytics !== true || !initializeAnalytics()) {
+        disableAnalytics();
+        return;
+      }
+      trackAnalyticsEvent("page_view", {
+        page_path: pathname,
+        page_location: window.location.href,
+        page_title: document.title,
+      });
+    };
+    syncAnalytics();
+    return onAdStateChange(syncAnalytics);
   }, [account.ready, account.staff, pathname]);
 
   useEffect(() => {
@@ -258,6 +255,7 @@ function AppFrame() {
         <Outlet />
       </main>
       <Footer />
+      <AdConsentBanner />
       <MobileNav />
       <UploadDock />
       <Toaster position="top-center" />
