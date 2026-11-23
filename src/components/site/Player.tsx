@@ -402,7 +402,7 @@ export function Player({
             Weak signal, loading...
           </div>
         ) : null}
-        <WatermarkShield videoRef={videoRef} fit={fit} />
+        <WatermarkShield videoRef={videoRef} titleId={titleId} />
       </div>
       {next && remaining !== null && !skipNext ? (
         <div className="absolute bottom-16 right-3 z-10 flex items-center gap-3 rounded-md border border-primary bg-background/90 p-3 text-xs text-foreground">
