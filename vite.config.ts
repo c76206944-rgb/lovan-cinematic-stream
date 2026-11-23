@@ -13,13 +13,14 @@ export default defineConfig({
     plugins: [offlineShellPlugin(), VitePWA({
       strategies: "generateSW",
       filename: "sw.js",
-      outDir: "dist/client",
+      // Nitro serves static assets from its public output; publish the worker at site root.
+      outDir: ".output/public",
       injectRegister: null,
       registerType: "autoUpdate",
       manifest: false,
       devOptions: { enabled: false },
       // Generate after the client files have been written, not during SSR.
-      integration: { closeBundleOrder: "post" },
+      integration: { closeBundleOrder: "pre" },
       workbox: {
         globDirectory: "dist/client",
         globPatterns: ["**/*.{js,css,html}", "icon-*.png", "favicon.png"],
