@@ -32,6 +32,11 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Install image processing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
       - name: Add LOVAN launcher icon
         run: |
           set -e
