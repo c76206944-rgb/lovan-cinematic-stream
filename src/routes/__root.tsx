@@ -11,7 +11,6 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Header, MobileNav } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
@@ -49,9 +48,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -113,8 +109,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "LOVAN is a streaming service for films, series, documentaries and short films.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://lovan.site/" },
+      { property: "og:image", content: "https://lovan.site/og-lovan.jpg?v=2" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "LOVAN" },
+      { name: "twitter:image", content: "https://lovan.site/og-lovan.jpg?v=2" },
       {
         name: "twitter:description",
         content: "LOVAN is a streaming service for films, series, documentaries and short films.",
