@@ -75,6 +75,8 @@ export function clearConsent(): void {
   } catch {
     /* storage unavailable */
   }
+  removeAdScripts();
+  if (multitagLoaded && typeof location !== "undefined") location.reload();
   listeners.forEach((fn) => fn());
 }
 
