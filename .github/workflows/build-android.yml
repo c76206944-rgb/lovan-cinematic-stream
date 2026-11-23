@@ -2,11 +2,11 @@ name: Build LOVAN Android app
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/android-native-uploads]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -32,6 +32,27 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Install image processing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
+      - name: Add LOVAN launcher icon
+        run: |
+          set -e
+          mkdir -p android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}
+          for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $spec
+            density="$1"
+            pixels="$2"
+            convert public/icon-512.png -resize ${pixels}x${pixels} android/app/src/main/res/mipmap-${density}/ic_launcher.png
+            convert public/icon-512.png -resize ${pixels}x${pixels} android/app/src/main/res/mipmap-${density}/ic_launcher_round.png
+            convert public/icon-512.png -resize ${pixels}x${pixels} android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png
+          done
+
+      - name: Prepare Capacitor asset directory
+        run: mkdir -p android/app/src/main/assets/public
+
       - name: Sync LOVAN Android wrapper
         run: npx cap sync android
 
@@ -50,3 +71,13 @@ jobs:
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish Android APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: LOVAN Android build ${{ github.run_number }}
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          make_latest: true
+          draft: false
+          prerelease: false
