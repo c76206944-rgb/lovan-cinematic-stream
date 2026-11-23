@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { normalizeTitleKey } from "@/data/titles";
 
 /**
  * Stable public image endpoint for social crawlers.
@@ -50,6 +51,32 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
             for (const episode of episodes ?? []) {
               if (episode.poster_url && !candidates.includes(episode.poster_url)) {
                 candidates.push(episode.poster_url);
+              }
+            }
+
+            // Imported seasons sometimes differ only by punctuation in their
+            // series name. Match normalized names if the exact lookup has no poster.
+            if (!candidates.length) {
+              const { data: posterRows, error: posterRowsError } = await supabaseAdmin
+                .from("catalog_titles")
+                .select("name, series_name, poster_url, season, episode")
+                .eq("published", true)
+                .eq("archived", false)
+                .eq("kind", "series")
+                .not("poster_url", "is", null)
+                .order("season", { ascending: true })
+                .order("episode", { ascending: true })
+                .limit(2000);
+              if (posterRowsError) {
+                console.warn("[share-poster] Normalized poster lookup failed:", posterRowsError);
+              } else {
+                const wanted = normalizeTitleKey(seriesKey);
+                for (const item of posterRows ?? []) {
+                  if (normalizeTitleKey(item.series_name || item.name) === wanted
+                    && item.poster_url && !candidates.includes(item.poster_url)) {
+                    candidates.push(item.poster_url);
+                  }
+                }
               }
             }
           }
