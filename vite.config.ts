@@ -14,7 +14,7 @@ export default defineConfig({
       strategies: "generateSW",
       filename: "sw.js",
       // Nitro serves static assets from its public output; publish the worker at site root.
-      outDir: ".output/public",
+      outDir: "dist/client",
       injectRegister: null,
       registerType: "autoUpdate",
       manifest: false,
