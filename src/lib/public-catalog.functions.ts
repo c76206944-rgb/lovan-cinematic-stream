@@ -234,9 +234,9 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
     // Older catalogue records use videos/... without a provider prefix.
     // Match the offline-download resolver: these legacy objects live in the configured upload store.
     if (row.video_path.startsWith("videos/")) {
-      return { url: await r2.presign("GET", `${r2.uploadPrefix()}/${row.video_path}`, 60 * 20) };
+      return { url: await r2.presign("GET", `${r2.uploadPrefix()}/${row.video_path}`, playbackLinkSeconds) };
     }
-      const { data: s, error } = await supabaseAdmin.storage.from("media").createSignedUrl(row.video_path, 60 * 20);
+      const { data: s, error } = await supabaseAdmin.storage.from("media").createSignedUrl(row.video_path, playbackLinkSeconds);
       if (error || !s) throw new Error("Could not start playback.");
       return { url: s.signedUrl };
     } catch (err) {
