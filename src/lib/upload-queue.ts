@@ -428,9 +428,7 @@ async function uploadToR2(job: Job, path: string): Promise<string> {
   const parts: { partNumber: number; etag: string }[] = [];
   let cancelled = false;
   const current = new Set<XMLHttpRequest>();
-  // Three in-flight parts per video keeps the mobile connection busy without
-  // overwhelming phones or the storage endpoint. The queue already limits
-  // concurrent video jobs to two.
+  // Three in-flight chunks per video; the queue allows at most two videos.
   const PART_CONCURRENCY = 3;
   active.set(job.id, {
     abort: () => {
@@ -465,7 +463,10 @@ async function uploadToR2(job: Job, path: string): Promise<string> {
               url,
               blob,
               (sent) => { done[partNumber] = sent; report(); },
-              (xhr) => { current.add(xhr); xhr.addEventListener("loadend", () => current.delete(xhr), { once: true }); },
+              (xhr) => {
+                current.add(xhr);
+                xhr.addEventListener("loadend", () => current.delete(xhr), { once: true });
+              },
             );
             break;
           } catch (err) {
@@ -488,27 +489,7 @@ async function uploadToR2(job: Job, path: string): Promise<string> {
     await Promise.all(workers);
   }
   if (cancelled) throw new Error("Upload cancelled.");
-        try {
-          etag = await putPart(url, blob, (s) => { done[partNumber] = s; report(); }, (x) => { current = x; });
-          break;
-        } catch (err) {
-          done[partNumber] = 0;
-          report();
-          if (cancelled || attempt >= R2_MAX_ATTEMPTS || /CORS/.test(String(err))) throw err;
-          await waitForConnection(R2_RETRY_DELAYS[Math.min(attempt, R2_RETRY_DELAYS.length - 1)] ?? 30000, () => cancelled);
-          // Signed links can expire during long outages, so fetch a fresh one.
-          try {
-            await getValidSessionToken();
-            const fresh = await signR2Parts({ data: { path, uploadId, partNumbers: [partNumber] } });
-            if (fresh.urls[0]?.url) url = fresh.urls[0].url;
-          } catch { /* keep the old link and try again */ }
-        }
-      }
-      done[partNumber] = blob.size;
-      parts.push({ partNumber, etag });
-    }
-  }
-  if (cancelled) throw new Error("Upload cancelled.");
+  parts.sort((a, b) => a.partNumber - b.partNumber);
   await completeR2Upload({ data: { path, uploadId, parts } });
   active.delete(job.id);
   return path;
