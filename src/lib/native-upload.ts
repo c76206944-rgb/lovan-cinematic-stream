@@ -15,11 +15,14 @@ export type NativeUploadStatus = {
 };
 
 type NativeUploadPlugin = {
+  requestNotificationPermission(): Promise<{ granted: boolean }>;
   pickVideo(): Promise<NativePickedVideo>;
   startUpload(options: {
     uri: string;
     baseUrl: string;
     accessToken: string;
+    refreshToken: string;
+    supabaseUrl: string;
     apikey: string;
     path: string;
     uploadId: string;
