@@ -30,6 +30,7 @@ type NativeUploadPlugin = {
     contentType: string;
   }): Promise<{ started: boolean }>;
   getStatus(): Promise<NativeUploadStatus>;
+  resumeUpload(): Promise<void>;
   cancelUpload(): Promise<void>;
   addListener(eventName: "uploadUpdate", listener: (event: NativeUploadStatus) => void): Promise<{ remove: () => void }>;
 };
