@@ -12,10 +12,23 @@ export function NotificationBell() {
   const account = useAccount();
   const [notes, setNotes] = useState<Note[]>([]);
   const [open, setOpen] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [permission, setPermission] = useState<string>(() =>
+    typeof Notification === "undefined" ? "unsupported" : Notification.permission,
+  );
 
   const load = useCallback(async () => {
     if (!account.userId) return;
-    const { data } = await table().select("id, title, body, link_url, is_read, created_at").order("created_at", { ascending: false }).limit(20);
+    const { data, error } = await table()
+      .select("id, title, body, link_url, is_read, created_at")
+      .eq("user_id", account.userId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) {
+      setLoadError("Notifications could not be loaded. Please try again later.");
+      return;
+    }
+    setLoadError(null);
     setNotes((data ?? []) as Note[]);
   }, [account.userId]);
 
@@ -31,7 +44,11 @@ export function NotificationBell() {
           new Notification(n.title, { body: n.body, icon: "/icon-192.png" });
         }
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setLoadError("Live notifications are temporarily disconnected. Reopen this panel to refresh.");
+        }
+      });
     return () => { void supabase.removeChannel(ch); };
   }, [account.userId, load]);
 
@@ -42,7 +59,7 @@ export function NotificationBell() {
     const next = !open;
     setOpen(next);
     if (next && typeof Notification !== "undefined" && Notification.permission === "default") {
-      void Notification.requestPermission();
+      void Notification.requestPermission().then(setPermission);
     }
     if (next && unread) {
       await table().update({ is_read: true }).eq("is_read", false);
@@ -59,7 +76,14 @@ export function NotificationBell() {
       </button>
       {open ? (
         <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-md border border-border bg-background p-2 shadow-lg">
-          {notes.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No notifications yet.</p> : notes.map((n) => (
+          {permission !== "granted" && permission !== "unsupported" ? (
+            <button type="button" onClick={() => void Notification.requestPermission().then(setPermission)} className="m-2 block w-[calc(100%-1rem)] rounded-md border border-border px-3 py-2 text-left text-xs text-primary">
+              Enable device notifications
+            </button>
+          ) : null}
+          {permission === "denied" ? <p className="px-3 pb-2 text-xs text-muted-foreground">Notifications are blocked in your browser or Android app settings.</p> : null}
+          {loadError ? <p className="px-3 py-2 text-xs text-destructive">{loadError}</p> : null}
+          {notes.length === 0 && !loadError ? <p className="p-3 text-sm text-muted-foreground">No notifications yet.</p> : notes.map((n) => (
             <a key={n.id} href={n.link_url ?? "#"} className="block rounded p-3 hover:bg-surface">
               <p className="text-sm text-foreground">{n.title}</p>
               <p className="text-xs text-muted-foreground">{n.body}</p>
