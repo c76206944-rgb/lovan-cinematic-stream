@@ -8,7 +8,7 @@ export type NativePickedVideo = {
 };
 
 export type NativeUploadStatus = {
-  state: "idle" | "uploading" | "complete" | "failed";
+  state: "idle" | "uploading" | "complete" | "failed" | "cancelled";
   progress: number;
   path: string;
   error: string;
