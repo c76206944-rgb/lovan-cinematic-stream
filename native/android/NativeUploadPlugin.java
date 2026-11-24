@@ -1,10 +1,14 @@
 package site.lovan.app;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
+import android.os.Build;
 
 import com.getcapacitor.ActivityResult;
 import com.getcapacitor.Plugin;
@@ -16,6 +20,35 @@ import com.getcapacitor.JSObject;
 
 @CapacitorPlugin(name = "NativeUpload")
 public class NativeUploadPlugin extends Plugin {
+    private BroadcastReceiver uploadReceiver;
+
+    @Override
+    public void load() {
+        super.load();
+        uploadReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                JSObject data = new JSObject();
+                data.put("state", intent.getStringExtra("state"));
+                data.put("progress", intent.getIntExtra("progress", 0));
+                data.put("path", intent.getStringExtra("path"));
+                data.put("error", intent.getStringExtra("error"));
+                notifyListeners("uploadUpdate", data);
+            }
+        };
+        IntentFilter filter = new IntentFilter("site.lovan.app.NATIVE_UPLOAD_UPDATE");
+        if (Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(uploadReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else getContext().registerReceiver(uploadReceiver, filter);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (uploadReceiver != null) {
+            try { getContext().unregisterReceiver(uploadReceiver); } catch (Exception ignored) { }
+            uploadReceiver = null;
+        }
+        super.handleOnDestroy();
+    }
+
     @PluginMethod
     public void pickVideo(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -47,6 +80,10 @@ public class NativeUploadPlugin extends Plugin {
                 if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex);
             }
         } catch (Exception ignored) { }
+        if (size <= 0) {
+            call.reject("Android could not read the video file size. Choose a file stored on this device.");
+            return;
+        }
         JSObject ret = new JSObject();
         ret.put("uri", uri.toString());
         ret.put("name", name);
@@ -79,7 +116,7 @@ public class NativeUploadPlugin extends Plugin {
         service.putExtra("uploadId", uploadId);
         service.putExtra("size", size);
         service.putExtra("contentType", contentType);
-        if (android.os.Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(service);
+        if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(service);
         else getContext().startService(service);
         JSObject ret = new JSObject();
         ret.put("started", true);
