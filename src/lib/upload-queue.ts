@@ -382,7 +382,11 @@ function putPart(url: string, blob: Blob, onProgress: (sent: number) => void, re
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
+    // A stalled mobile request otherwise leaves the queue frozen at the last
+    // completed multipart chunk (often around 10–15%) forever.
+    xhr.timeout = 180_000;
     xhr.upload.onprogress = (e) => onProgress(e.loaded);
+    xhr.ontimeout = () => reject(new Error("This upload part timed out. Retrying with a fresh upload link."));
     xhr.onload = () => {
       const etag = xhr.getResponseHeader("ETag");
       if (xhr.status >= 200 && xhr.status < 300 && etag) return resolve(etag);
