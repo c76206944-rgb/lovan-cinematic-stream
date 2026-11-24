@@ -123,6 +123,7 @@ jobs:
           retention-days: 14
 
       - name: Publish Android APK download
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-${{ github.run_number }}
