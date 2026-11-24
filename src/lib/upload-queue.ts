@@ -427,8 +427,18 @@ async function uploadToR2(job: Job, path: string): Promise<string> {
   const done = new Array<number>(count + 1).fill(0);
   const parts: { partNumber: number; etag: string }[] = [];
   let cancelled = false;
-  let current: XMLHttpRequest | null = null;
-  active.set(job.id, { abort: () => { cancelled = true; current?.abort(); } });
+  const current = new Set<XMLHttpRequest>();
+  // Three in-flight parts per video keeps the mobile connection busy without
+  // overwhelming phones or the storage endpoint. The queue already limits
+  // concurrent video jobs to two.
+  const PART_CONCURRENCY = 3;
+  active.set(job.id, {
+    abort: () => {
+      cancelled = true;
+      current.forEach((xhr) => xhr.abort());
+      current.clear();
+    },
+  });
   const report = () => {
     const sent = done.reduce((a, b) => a + b, 0);
     const pct = Math.round((sent / file.size) * 100);
@@ -436,15 +446,48 @@ async function uploadToR2(job: Job, path: string): Promise<string> {
     if (cur?.state === "uploading") patch(job.id, { progress: pct, message: `Uploading ${pct}%` }, pct % 5 === 0);
   };
   for (let start = 1; start <= count; start += 20) {
+    if (cancelled) throw new Error("Upload cancelled.");
     const nums = Array.from({ length: Math.min(20, count - start + 1) }, (_, i) => start + i);
     const { urls } = await signR2Parts({ data: { path, uploadId, partNumbers: nums } });
-    for (const signedPart of urls) {
-      const { partNumber } = signedPart;
-      let url = signedPart.url;
-      const blob = file.slice((partNumber - 1) * R2_PART, Math.min(partNumber * R2_PART, file.size));
-      let etag = "";
-      for (let attempt = 0; ; attempt += 1) {
+    let next = 0;
+    const workers = Array.from({ length: Math.min(PART_CONCURRENCY, urls.length) }, async () => {
+      while (next < urls.length) {
         if (cancelled) throw new Error("Upload cancelled.");
+        const signedPart = urls[next++];
+        const { partNumber } = signedPart;
+        let url = signedPart.url;
+        const blob = file.slice((partNumber - 1) * R2_PART, Math.min(partNumber * R2_PART, file.size));
+        let etag = "";
+        for (let attempt = 0; ; attempt += 1) {
+          if (cancelled) throw new Error("Upload cancelled.");
+          try {
+            etag = await putPart(
+              url,
+              blob,
+              (sent) => { done[partNumber] = sent; report(); },
+              (xhr) => { current.add(xhr); xhr.addEventListener("loadend", () => current.delete(xhr), { once: true }); },
+            );
+            break;
+          } catch (err) {
+            done[partNumber] = 0;
+            report();
+            if (cancelled || attempt >= R2_MAX_ATTEMPTS || /CORS/.test(String(err))) throw err;
+            await waitForConnection(R2_RETRY_DELAYS[Math.min(attempt, R2_RETRY_DELAYS.length - 1)] ?? 30000, () => cancelled);
+            try {
+              await getValidSessionToken();
+              const fresh = await signR2Parts({ data: { path, uploadId, partNumbers: [partNumber] } });
+              if (fresh.urls[0]?.url) url = fresh.urls[0].url;
+            } catch { /* keep the old link and try again */ }
+          }
+        }
+        done[partNumber] = blob.size;
+        parts.push({ partNumber, etag });
+        report();
+      }
+    });
+    await Promise.all(workers);
+  }
+  if (cancelled) throw new Error("Upload cancelled.");
         try {
           etag = await putPart(url, blob, (s) => { done[partNumber] = s; report(); }, (x) => { current = x; });
           break;
