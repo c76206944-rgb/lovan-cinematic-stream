@@ -28,6 +28,7 @@ import java.util.concurrent.Executors;
 public class NativeUploadService extends Service {
     public static final String ACTION_START = "site.lovan.app.UPLOAD_START";
     public static final String ACTION_CANCEL = "site.lovan.app.UPLOAD_CANCEL";
+    public static final String ACTION_RESUME = "site.lovan.app.UPLOAD_RESUME";
     private static final String CHANNEL = "lovan_uploads";
     private static final int NOTIFICATION_ID = 4172;
     private static final int PART_SIZE = 8 * 1024 * 1024;
@@ -48,21 +49,70 @@ public class NativeUploadService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_CANCEL.equals(intent.getAction())) {
             cancelled = true;
-            saveState("cancelled", 0, getSharedPreferences(PREFS, 0).getString("path", ""), "Upload cancelled");
+            String path = getSharedPreferences(PREFS, 0).getString("path", "");
+            saveState("cancelled", 0, path, "Upload cancelled");
+            clearConfig();
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (intent == null || !ACTION_START.equals(intent.getAction())) return START_NOT_STICKY;
+        Intent config = intent;
+        boolean restarting = intent == null || ACTION_RESUME.equals(intent.getAction());
+        if (restarting) config = restoreConfig();
+        else if (intent != null && ACTION_START.equals(intent.getAction())) persistConfig(intent);
+        else return START_NOT_STICKY;
+        if (config == null) return START_NOT_STICKY;
         cancelled = false;
-        String name = displayName(intent.getStringExtra("uri"));
-        startForegroundCompat(buildNotification("Preparing " + name, 0));
-        saveState("uploading", 0, intent.getStringExtra("path"), "");
+        String name = displayName(config.getStringExtra("uri"));
+        startForegroundCompat(buildNotification(restarting ? "Resuming " + name : "Preparing " + name, 0));
+        saveState("uploading", 0, config.getStringExtra("path"), "");
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LOVAN:BackgroundVideoUpload");
-        wakeLock.acquire(6L * 60L * 60L * 1000L);
-        executor.execute(() -> upload(intent));
-        return START_NOT_STICKY;
+        if (!wakeLock.isHeld()) wakeLock.acquire(6L * 60L * 60L * 1000L);
+        Intent uploadConfig = config;
+        executor.execute(() -> upload(uploadConfig));
+        return START_STICKY;
+    }
+
+    private void persistConfig(Intent intent) {
+        android.content.SharedPreferences.Editor edit = getSharedPreferences(PREFS, 0).edit();
+        edit.putString("config_uri", intent.getStringExtra("uri"));
+        edit.putString("config_baseUrl", intent.getStringExtra("baseUrl"));
+        edit.putString("config_accessToken", intent.getStringExtra("accessToken"));
+        edit.putString("config_refreshToken", intent.getStringExtra("refreshToken"));
+        edit.putString("config_supabaseUrl", intent.getStringExtra("supabaseUrl"));
+        edit.putString("config_apikey", intent.getStringExtra("apikey"));
+        edit.putString("config_path", intent.getStringExtra("path"));
+        edit.putString("config_uploadId", intent.getStringExtra("uploadId"));
+        edit.putLong("config_size", intent.getLongExtra("size", -1));
+        edit.putString("config_contentType", intent.getStringExtra("contentType"));
+        edit.apply();
+    }
+
+    private Intent restoreConfig() {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS, 0);
+        String uri = prefs.getString("config_uri", null);
+        if (uri == null) return null;
+        Intent intent = new Intent(this, NativeUploadService.class);
+        intent.putExtra("uri", uri);
+        intent.putExtra("baseUrl", prefs.getString("config_baseUrl", ""));
+        intent.putExtra("accessToken", prefs.getString("config_accessToken", ""));
+        intent.putExtra("refreshToken", prefs.getString("config_refreshToken", ""));
+        intent.putExtra("supabaseUrl", prefs.getString("config_supabaseUrl", ""));
+        intent.putExtra("apikey", prefs.getString("config_apikey", ""));
+        intent.putExtra("path", prefs.getString("config_path", ""));
+        intent.putExtra("uploadId", prefs.getString("config_uploadId", ""));
+        intent.putExtra("size", prefs.getLong("config_size", -1));
+        intent.putExtra("contentType", prefs.getString("config_contentType", "video/mp4"));
+        return intent;
+    }
+
+    private void clearConfig() {
+        getSharedPreferences(PREFS, 0).edit()
+            .remove("config_uri").remove("config_baseUrl").remove("config_accessToken")
+            .remove("config_refreshToken").remove("config_supabaseUrl").remove("config_apikey")
+            .remove("config_path").remove("config_uploadId").remove("config_size")
+            .remove("config_contentType").apply();
     }
 
     private String displayName(String uri) {
@@ -151,6 +201,7 @@ public class NativeUploadService extends Service {
             finish.put("parts", parts);
             postJson(baseUrl + "/api/native-upload", activeAccessToken, apiKey, finish);
             saveState("complete", 100, path, "");
+            clearConfig();
             getSystemService(NotificationManager.class).notify(NOTIFICATION_ID,
                 buildNotification("Video uploaded successfully. Open LOVAN to add it to the catalogue.", 100));
             broadcast("complete", 100, path, "");
@@ -271,6 +322,7 @@ public class NativeUploadService extends Service {
             JSONObject tokens = new JSONObject(text);
             activeAccessToken = tokens.getString("access_token");
             activeRefreshToken = tokens.getString("refresh_token");
+            getSharedPreferences(PREFS, 0).edit().putString("config_accessToken", activeAccessToken).putString("config_refreshToken", activeRefreshToken).apply();
         } finally { connection.disconnect(); }
     }
 
