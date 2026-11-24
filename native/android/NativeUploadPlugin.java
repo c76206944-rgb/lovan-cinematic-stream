@@ -121,7 +121,8 @@ public class NativeUploadPlugin extends Plugin {
         String apikey = call.getString("apikey");
         String path = call.getString("path");
         String uploadId = call.getString("uploadId");
-        long size = call.getLong("size", -1L);
+        Object sizeValue = call.getData().opt("size");
+        long size = sizeValue instanceof Number ? ((Number) sizeValue).longValue() : -1L;
         String contentType = call.getString("contentType", "video/mp4");
         if (uri == null || baseUrl == null || token == null || refreshToken == null || supabaseUrl == null || apikey == null || path == null || uploadId == null || size <= 0) {
             call.reject("Missing native upload details");
