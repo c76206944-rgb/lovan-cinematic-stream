@@ -5,6 +5,14 @@ import { useAccount } from "@/lib/use-account";
 
 type Note = { id: string; title: string; body: string; link_url: string | null; is_read: boolean; created_at: string };
 
+function localUploadNotes(): Note[] {
+  try {
+    return JSON.parse(localStorage.getItem("lovan-upload-notifications") || "[]") as Note[];
+  } catch {
+    return [];
+  }
+}
+
 // Table is added by the user_notifications migration; cast until types regenerate.
 const table = () => (supabase as any).from("user_notifications");
 
@@ -29,12 +37,18 @@ export function NotificationBell() {
       return;
     }
     setLoadError(null);
-    setNotes((data ?? []) as Note[]);
+    const local = typeof window !== "undefined" ? localUploadNotes() : [];
+    setNotes([...local, ...((data ?? []) as Note[])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30));
   }, [account.userId]);
 
   useEffect(() => {
     if (!account.userId) return;
     void load();
+    const onLocalNotification = (event: Event) => {
+      const note = (event as CustomEvent<Note>).detail;
+      if (note?.id) setNotes((prev) => [note, ...prev.filter((item) => item.id !== note.id)].slice(0, 30));
+    };
+    window.addEventListener("lovan-upload-notification", onLocalNotification);
     const ch = supabase
       .channel(`notes-${account.userId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_notifications", filter: `user_id=eq.${account.userId}` }, (payload) => {
@@ -49,7 +63,10 @@ export function NotificationBell() {
           setLoadError("Live notifications are temporarily disconnected. Reopen this panel to refresh.");
         }
       });
-    return () => { void supabase.removeChannel(ch); };
+    return () => {
+      window.removeEventListener("lovan-upload-notification", onLocalNotification);
+      void supabase.removeChannel(ch);
+    };
   }, [account.userId, load]);
 
   if (!account.userId) return null;
@@ -63,6 +80,8 @@ export function NotificationBell() {
     }
     if (next && unread) {
       await table().update({ is_read: true }).eq("is_read", false);
+      const local = localUploadNotes().map((n) => ({ ...n, is_read: true }));
+      try { localStorage.setItem("lovan-upload-notifications", JSON.stringify(local)); } catch { /* ignore storage errors */ }
       setNotes((p) => p.map((n) => ({ ...n, is_read: true })));
     }
   };
