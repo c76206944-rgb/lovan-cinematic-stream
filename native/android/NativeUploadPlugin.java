@@ -16,9 +16,13 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.getcapacitor.PermissionState;
+import android.Manifest;
 import com.getcapacitor.JSObject;
 
-@CapacitorPlugin(name = "NativeUpload")
+@CapacitorPlugin(name = "NativeUpload", permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
 public class NativeUploadPlugin extends Plugin {
     private BroadcastReceiver uploadReceiver;
 
@@ -47,6 +51,21 @@ public class NativeUploadPlugin extends Plugin {
             uploadReceiver = null;
         }
         super.handleOnDestroy();
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33) {
+            JSObject result = new JSObject(); result.put("granted", true); call.resolve(result); return;
+        }
+        requestPermissionForAlias("notifications", call, "notificationPermissionResult");
+    }
+
+    @PermissionCallback
+    private void notificationPermissionResult(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
+        call.resolve(result);
     }
 
     @PluginMethod
@@ -97,12 +116,14 @@ public class NativeUploadPlugin extends Plugin {
         String uri = call.getString("uri");
         String baseUrl = call.getString("baseUrl");
         String token = call.getString("accessToken");
+        String refreshToken = call.getString("refreshToken");
+        String supabaseUrl = call.getString("supabaseUrl");
         String apikey = call.getString("apikey");
         String path = call.getString("path");
         String uploadId = call.getString("uploadId");
         long size = call.getLong("size", -1L);
         String contentType = call.getString("contentType", "video/mp4");
-        if (uri == null || baseUrl == null || token == null || apikey == null || path == null || uploadId == null || size <= 0) {
+        if (uri == null || baseUrl == null || token == null || refreshToken == null || supabaseUrl == null || apikey == null || path == null || uploadId == null || size <= 0) {
             call.reject("Missing native upload details");
             return;
         }
@@ -111,6 +132,8 @@ public class NativeUploadPlugin extends Plugin {
         service.putExtra("uri", uri);
         service.putExtra("baseUrl", baseUrl);
         service.putExtra("accessToken", token);
+        service.putExtra("refreshToken", refreshToken);
+        service.putExtra("supabaseUrl", supabaseUrl);
         service.putExtra("apikey", apikey);
         service.putExtra("path", path);
         service.putExtra("uploadId", uploadId);
