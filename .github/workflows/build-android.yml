@@ -70,7 +70,7 @@ jobs:
                   super.onCreate(savedInstanceState);
               }
           }"""
-              source, changed = re.subn(r"public class MainActivity extends BridgeActivity\\s*\\{\\s*\\}", replacement, source, count=1)
+              source, changed = re.subn(r"public class MainActivity extends BridgeActivity\s*\{\s*\}", replacement, source, count=1)
               if changed != 1:
                   raise SystemExit("Could not safely register NativeUploadPlugin in generated MainActivity")
               activity.write_text(source)
