@@ -89,6 +89,8 @@ function NativeUploadPage() {
         },
       });
       localStorage.removeItem(PENDING_KEY);
+      setPicked(null);
+      setName("");
       toast.success(result.duplicate ? "Video already exists in the catalogue." : "Video uploaded and saved as a draft.");
       setStatus((s) => ({ ...s, state: "complete", progress: 100, path }));
     } catch (error) {
@@ -249,7 +251,7 @@ function NativeUploadPage() {
                 </label>
               </div>
             ) : null}
-            <Button onClick={start} disabled={!picked || !name.trim() || starting || status.state === "uploading"}>
+            <Button onClick={start} disabled={!picked || !name.trim() || starting || saving || status.state === "uploading"}>
               {starting ? "Preparing upload…" : "Start background upload"}
             </Button>
             {status.state !== "idle" ? (
