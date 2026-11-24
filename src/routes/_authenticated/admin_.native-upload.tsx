@@ -5,6 +5,7 @@ import { AdminTabs, StaffGate } from "@/components/site/AdminTabs";
 import { useAccount } from "@/lib/use-account";
 import { NativeUpload, type NativePickedVideo, type NativeUploadStatus } from "@/lib/native-upload";
 import { getValidSessionToken } from "@/lib/upload-queue";
+import { supabase } from "@/integrations/supabase/client";
 import { getVideoStorage, startR2Upload, saveTitle } from "@/lib/catalog.functions";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -140,6 +141,12 @@ function NativeUploadPage() {
     setStarting(true);
     try {
       const token = await getValidSessionToken();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const refreshToken = sessionData.session?.refresh_token;
+      const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] as string;
+      if (!refreshToken || !supabaseUrl) throw new Error("Could not prepare secure background authentication. Sign in again.");
+      const notificationPermission = await NativeUpload.requestNotificationPermission();
+      if (!notificationPermission.granted) toast("Android upload notification permission is off. You can still upload, but progress may only appear in Active apps.");
       const storage = await getVideoStorage();
       if (!storage.r2 || !storage.prefix) {
         throw new Error("Native background uploads require the connected Backblaze B2 or Cloudflare R2 storage.");
