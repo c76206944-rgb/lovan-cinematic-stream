@@ -383,7 +383,9 @@ function useR2() {
 
 // Small 5 MB pieces (R2 minimum) so a dropped mobile connection only loses a few seconds of work.
 const R2_PART = 5 * 1024 * 1024;
-const R2_MAX_ATTEMPTS = 40;
+// Never let a stalled 5 MB part keep an upload stuck for hours.
+// This allows the initial attempt plus two retries.
+const R2_MAX_ATTEMPTS = 2;
 const R2_RETRY_DELAYS = [1000, 2000, 4000, 8000, 15000, 30000];
 
 /** Waits the delay, then keeps waiting until the device reports it is back online. */
@@ -472,7 +474,11 @@ async function uploadToR2(job: Job, path: string): Promise<string> {
           } catch (err) {
             done[partNumber] = 0;
             report();
-            if (cancelled || attempt >= R2_MAX_ATTEMPTS || /CORS/.test(String(err))) throw err;
+            if (cancelled || /CORS/.test(String(err))) throw err;
+            if (attempt >= R2_MAX_ATTEMPTS) {
+              const detail = err instanceof Error ? err.message : String(err);
+              throw new Error(`Upload part ${partNumber} failed after ${attempt + 1} attempts. ${detail}`);
+            }
             await waitForConnection(R2_RETRY_DELAYS[Math.min(attempt, R2_RETRY_DELAYS.length - 1)] ?? 30000, () => cancelled);
             try {
               await getValidSessionToken();
