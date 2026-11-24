@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
+import java.io.ByteArrayOutputStream;
 import android.app.ServiceInfo;
 
 import org.json.JSONArray;
@@ -32,6 +34,11 @@ public class NativeUploadService extends Service {
     private static final String PREFS = "lovan_native_upload";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean cancelled = false;
+    private volatile String activeAccessToken;
+    private volatile String activeRefreshToken;
+    private volatile String supabaseUrl;
+    private volatile String apiKey;
+    private PowerManager.WakeLock wakeLock;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -51,6 +58,9 @@ public class NativeUploadService extends Service {
         String name = displayName(intent.getStringExtra("uri"));
         startForegroundCompat(buildNotification("Preparing " + name, 0));
         saveState("uploading", 0, intent.getStringExtra("path"), "");
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LOVAN:BackgroundVideoUpload");
+        wakeLock.acquire(6L * 60L * 60L * 1000L);
         executor.execute(() -> upload(intent));
         return START_NOT_STICKY;
     }
@@ -93,8 +103,10 @@ public class NativeUploadService extends Service {
     private void upload(Intent config) {
         String uriText = config.getStringExtra("uri");
         String baseUrl = config.getStringExtra("baseUrl");
-        String token = config.getStringExtra("accessToken");
-        String apikey = config.getStringExtra("apikey");
+        activeAccessToken = config.getStringExtra("accessToken");
+        activeRefreshToken = config.getStringExtra("refreshToken");
+        supabaseUrl = config.getStringExtra("supabaseUrl");
+        apiKey = config.getStringExtra("apikey");
         String path = config.getStringExtra("path");
         String uploadId = config.getStringExtra("uploadId");
         long size = config.getLongExtra("size", -1);
@@ -112,7 +124,7 @@ public class NativeUploadService extends Service {
                 sign.put("path", path);
                 sign.put("uploadId", uploadId);
                 sign.put("partNumbers", numbers);
-                JSONObject signed = postJson(baseUrl + "/api/native-upload", token, apikey, sign);
+                JSONObject signed = postJson(baseUrl + "/api/native-upload", activeAccessToken, apiKey, sign);
                 JSONArray urls = signed.getJSONArray("urls");
                 for (int i = 0; i < urls.length(); i++) {
                     checkCancelled();
@@ -137,7 +149,7 @@ public class NativeUploadService extends Service {
             finish.put("path", path);
             finish.put("uploadId", uploadId);
             finish.put("parts", parts);
-            postJson(baseUrl + "/api/native-upload", token, apikey, finish);
+            postJson(baseUrl + "/api/native-upload", activeAccessToken, apiKey, finish);
             saveState("complete", 100, path, "");
             getSystemService(NotificationManager.class).notify(NOTIFICATION_ID,
                 buildNotification("Video uploaded successfully. Open LOVAN to add it to the catalogue.", 100));
@@ -148,6 +160,8 @@ public class NativeUploadService extends Service {
             getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification("Upload failed: " + message, 0));
             broadcast("failed", 0, path, message);
         } finally {
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+            wakeLock = null;
             stopForeground(false);
             stopSelf();
         }
@@ -197,6 +211,10 @@ public class NativeUploadService extends Service {
     }
 
     private JSONObject postJson(String address, String token, String apikey, JSONObject body) throws Exception {
+        return postJson(address, body, false);
+    }
+
+    private JSONObject postJson(String address, JSONObject body, boolean refreshed) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         try {
             connection.setRequestMethod("POST");
@@ -204,17 +222,55 @@ public class NativeUploadService extends Service {
             connection.setReadTimeout(60000);
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
-            connection.setRequestProperty("Authorization", "Bearer " + token);
-            connection.setRequestProperty("apikey", apikey);
+            connection.setRequestProperty("Authorization", "Bearer " + activeAccessToken);
+            connection.setRequestProperty("apikey", apiKey);
             byte[] bytes = body.toString().getBytes("UTF-8");
             connection.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
             int status = connection.getResponseCode();
             InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
-            byte[] response = stream == null ? new byte[0] : stream.readAllBytes();
+            byte[] response = stream == null ? new byte[0] : readStream(stream);
             String text = new String(response, "UTF-8");
+            if (status == 401 && !refreshed) {
+                connection.disconnect();
+                refreshSession();
+                return postJson(address, body, true);
+            }
             if (status < 200 || status >= 300) throw new Exception("LOVAN upload server error (" + status + "): " + text);
             return new JSONObject(text);
+        } finally { connection.disconnect(); }
+    }
+
+    private byte[] readStream(InputStream stream) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = stream.read(buffer)) != -1) output.write(buffer, 0, count);
+        return output.toByteArray();
+    }
+
+    private void refreshSession() throws Exception {
+        if (activeRefreshToken == null || supabaseUrl == null || apiKey == null) throw new Exception("Your LOVAN session expired. Open the app and sign in again.");
+        HttpURLConnection connection = (HttpURLConnection) new URL(supabaseUrl + "/auth/v1/token?grant_type=refresh_token").openConnection();
+        try {
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(30000);
+            connection.setReadTimeout(30000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("apikey", apiKey);
+            JSONObject payload = new JSONObject();
+            payload.put("refresh_token", activeRefreshToken);
+            byte[] bytes = payload.toString().getBytes("UTF-8");
+            connection.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
+            int status = connection.getResponseCode();
+            InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
+            String text = stream == null ? "" : new String(readStream(stream), "UTF-8");
+            if (status < 200 || status >= 300) throw new Exception("Could not refresh upload session (" + status + "): " + text);
+            JSONObject tokens = new JSONObject(text);
+            activeAccessToken = tokens.getString("access_token");
+            activeRefreshToken = tokens.getString("refresh_token");
         } finally { connection.disconnect(); }
     }
 
