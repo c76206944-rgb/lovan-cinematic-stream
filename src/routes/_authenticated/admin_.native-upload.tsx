@@ -172,6 +172,8 @@ function NativeUploadPage() {
         uri: picked.uri,
         baseUrl: window.location.origin,
         accessToken: token,
+        refreshToken,
+        supabaseUrl,
         apikey,
         path,
         uploadId,
