@@ -187,6 +187,16 @@ function NativeUploadPage() {
     }
   };
 
+  const resume = async () => {
+    try {
+      await NativeUpload.resumeUpload();
+      setStatus((s) => ({ ...s, state: "uploading", error: "" }));
+      toast.success("Resuming the native upload.");
+    } catch {
+      toast.error("Could not resume the upload. Choose the video again if the file is no longer available.");
+    }
+  };
+
   const cancel = async () => {
     try {
       await NativeUpload.cancelUpload();
@@ -246,6 +256,7 @@ function NativeUploadPage() {
                 <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${status.progress}%` }} /></div>
                 {status.error ? <p className="text-sm text-destructive">{status.error}</p> : null}
                 {status.state === "uploading" ? <Button variant="outline" onClick={cancel}>Cancel upload</Button> : null}
+                {status.state === "failed" ? <Button variant="outline" onClick={resume}>Resume upload</Button> : null}
                 {saving ? <p className="text-xs text-muted-foreground">Saving the uploaded video to the catalogue…</p> : null}
                 {status.state === "complete" ? <p className="text-sm text-green-700">Transfer complete. The video is saved as a draft in your catalogue.</p> : null}
               </div>
