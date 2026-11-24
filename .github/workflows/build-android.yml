@@ -2,7 +2,7 @@ name: Build LOVAN Android app
 
 on:
   push:
-    branches: [main, feature/android-native-uploads]
+    branches: [main, feature/android-native-uploads, feature/native-background-upload-service]
   workflow_dispatch:
 
 permissions:
@@ -49,6 +49,52 @@ jobs:
             convert public/icon-512.png -resize ${pixels}x${pixels} android/app/src/main/res/mipmap-${density}/ic_launcher_round.png
             convert public/icon-512.png -resize ${pixels}x${pixels} android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png
           done
+
+      - name: Install native upload service and plugin
+        run: |
+          set -e
+          MAIN_ACTIVITY=$(find android/app/src/main/java -name MainActivity.java | head -n 1)
+          test -n "$MAIN_ACTIVITY"
+          PACKAGE_DIR=$(dirname "$MAIN_ACTIVITY")
+          cp native/android/NativeUploadPlugin.java "$PACKAGE_DIR/NativeUploadPlugin.java"
+          cp native/android/NativeUploadService.java "$PACKAGE_DIR/NativeUploadService.java"
+          python3 - "$MAIN_ACTIVITY" android/app/src/main/AndroidManifest.xml <<'PY'
+          import pathlib, sys, xml.etree.ElementTree as ET
+          activity = pathlib.Path(sys.argv[1])
+          source = activity.read_text()
+          if "NativeUploadPlugin" not in source:
+              source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\nimport android.os.Bundle;\nimport site.lovan.app.NativeUploadPlugin;")
+              source = source.replace("public class MainActivity extends BridgeActivity {}", """public class MainActivity extends BridgeActivity {
+              @Override public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(NativeUploadPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }""")
+              activity.write_text(source)
+          manifest = pathlib.Path(sys.argv[2])
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          existing = {node.get(ns + "name") for node in root.findall("uses-permission")}
+          for permission in [
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+              "android.permission.POST_NOTIFICATIONS",
+          ]:
+              if permission not in existing:
+                  node = ET.Element("uses-permission")
+                  node.set(ns + "name", permission)
+                  root.insert(0, node)
+          app = root.find("application")
+          assert app is not None
+          if not any(node.get(ns + "name") == "site.lovan.app.NativeUploadService" for node in app.findall("service")):
+              service = ET.SubElement(app, "service")
+              service.set(ns + "name", "site.lovan.app.NativeUploadService")
+              service.set(ns + "exported", "false")
+              service.set(ns + "foregroundServiceType", "dataSync")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          PY
 
       - name: Prepare Capacitor asset directory
         run: mkdir -p android/app/src/main/assets/public
