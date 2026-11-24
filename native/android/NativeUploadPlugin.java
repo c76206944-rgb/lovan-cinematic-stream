@@ -158,6 +158,15 @@ public class NativeUploadPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void resumeUpload(PluginCall call) {
+        Intent service = new Intent(getContext(), NativeUploadService.class);
+        service.setAction(NativeUploadService.ACTION_RESUME);
+        if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(service);
+        else getContext().startService(service);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void cancelUpload(PluginCall call) {
         Intent service = new Intent(getContext(), NativeUploadService.class);
         service.setAction(NativeUploadService.ACTION_CANCEL);
