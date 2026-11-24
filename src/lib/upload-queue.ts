@@ -209,6 +209,25 @@ export function setAlertPrefs(prefs: AlertPrefs) {
 }
 
 function notify(event: AlertEvent, kind: "info" | "success" | "error", title: string, body: string) {
+  // Keep upload outcomes in the in-app notification centre as well as toasts.
+  // This works in the Android WebView even when the platform notification API
+  // is unavailable or permission has not yet been granted.
+  if (typeof window !== "undefined" && (event === "done" || event === "failed")) {
+    try {
+      const key = "lovan-upload-notifications";
+      const current = JSON.parse(localStorage.getItem(key) || "[]") as Array<Record<string, unknown>>;
+      const note = {
+        id: `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        title,
+        body,
+        link_url: "/admin/bulk",
+        is_read: false,
+        created_at: new Date().toISOString(),
+      };
+      localStorage.setItem(key, JSON.stringify([note, ...current].slice(0, 30)));
+      window.dispatchEvent(new CustomEvent("lovan-upload-notification", { detail: note }));
+    } catch { /* local notification storage is optional */ }
+  }
   const pref = getAlertPrefs()[event];
   if (pref.app) {
     if (kind === "success") toast.success(title, { description: body });
@@ -382,7 +401,11 @@ function putPart(url: string, blob: Blob, onProgress: (sent: number) => void, re
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
+    // A stalled mobile request otherwise leaves the queue frozen at the last
+    // completed multipart chunk (often around 10–15%) forever.
+    xhr.timeout = 180_000;
     xhr.upload.onprogress = (e) => onProgress(e.loaded);
+    xhr.ontimeout = () => reject(new Error("This upload part timed out. Retrying with a fresh upload link."));
     xhr.onload = () => {
       const etag = xhr.getResponseHeader("ETag");
       if (xhr.status >= 200 && xhr.status < 300 && etag) return resolve(etag);

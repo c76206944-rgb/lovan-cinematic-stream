@@ -61,6 +61,7 @@ export function Player({
   const boxRef = useRef<FullscreenBox | null>(null);
   const videoRef = useRef<FullscreenVideo | null>(null);
   const lastSaved = useRef(0);
+  const recoveryPosition = useRef<number | null>(null);
   const startedRef = useRef(false);
   const progressMarksRef = useRef(new Set<number>());
   const [full, setFull] = useState(false);
@@ -75,10 +76,10 @@ export function Player({
     stallTimer.current = window.setTimeout(() => {
       stallTimer.current = null;
       if (v.paused || v.readyState >= 3) return;
-      const t = v.currentTime;
+      // Preserve the playhead across load(); seeking before metadata is
+      // available can throw on Android WebView and leave playback stuck.
+      recoveryPosition.current = Number.isFinite(v.currentTime) ? v.currentTime : 0;
       v.load();
-      v.currentTime = t;
-      void v.play().catch(() => {});
     }, 12000);
   };
   const [speedOpen, setSpeedOpen] = useState(false);
@@ -335,8 +336,22 @@ export function Player({
             onLinkExpired?.(e.currentTarget.currentTime || 0);
           }}
           onLoadedMetadata={(e) => {
-            if (startAt > 0) e.currentTarget.currentTime = startAt;
+            const v = e.currentTarget;
+            const resumeAt = recoveryPosition.current ?? startAt;
+            recoveryPosition.current = null;
+            if (resumeAt > 0 && Number.isFinite(v.duration)) {
+              try { v.currentTime = Math.min(resumeAt, Math.max(0, v.duration - 1)); } catch { /* wait for canplay */ }
+            }
             readAudio();
+          }}
+          onCanPlay={(e) => {
+            clearStall();
+            if (recoveryPosition.current !== null) {
+              const v = e.currentTarget;
+              const resumeAt = recoveryPosition.current;
+              recoveryPosition.current = null;
+              try { if (resumeAt > 0) v.currentTime = Math.min(resumeAt, Math.max(0, v.duration - 1)); } catch { /* source may still be seeking */ }
+            }
           }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
@@ -377,7 +392,6 @@ export function Player({
           }}
           onWaiting={(e) => onStall(e.currentTarget)}
           onStalled={(e) => onStall(e.currentTarget)}
-          onCanPlay={clearStall}
           onEnded={(e) => {
             report(e.currentTarget, true);
             trackAnalyticsEvent("video_complete", {
