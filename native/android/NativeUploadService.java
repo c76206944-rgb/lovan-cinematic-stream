@@ -41,6 +41,7 @@ public class NativeUploadService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_CANCEL.equals(intent.getAction())) {
             cancelled = true;
+            saveState("cancelled", 0, getSharedPreferences(PREFS, 0).getString("path", ""), "Upload cancelled");
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
@@ -60,9 +61,8 @@ public class NativeUploadService extends Service {
     }
 
     private void startForegroundCompat(Notification notification) {
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        } else startForeground(NOTIFICATION_ID, notification);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        else startForeground(NOTIFICATION_ID, notification);
     }
 
     private void createChannel() {
@@ -74,18 +74,12 @@ public class NativeUploadService extends Service {
     }
 
     private Notification buildNotification(String text, int progress) {
-        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
-            ? new Notification.Builder(this, CHANNEL)
-            : new Notification.Builder(this);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent pending = open == null ? null : PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
-        builder.setContentTitle("LOVAN video upload")
-            .setContentText(text)
-            .setSmallIcon(getApplicationInfo().icon)
-            .setOngoing(progress < 100)
-            .setOnlyAlertOnce(true)
-            .setProgress(100, progress, false);
+        builder.setContentTitle("LOVAN video upload").setContentText(text).setSmallIcon(getApplicationInfo().icon)
+            .setOngoing(progress < 100).setOnlyAlertOnce(true).setProgress(100, progress, false);
         if (pending != null) builder.setContentIntent(pending);
         return builder.build();
     }
@@ -93,12 +87,7 @@ public class NativeUploadService extends Service {
     private void update(int progress, String message, String path) {
         saveState("uploading", progress, path, "");
         getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification(message, progress));
-        Intent event = new Intent("site.lovan.app.NATIVE_UPLOAD_UPDATE");
-        event.setPackage(getPackageName());
-        event.putExtra("state", "uploading");
-        event.putExtra("progress", progress);
-        event.putExtra("path", path);
-        sendBroadcast(event);
+        broadcast("uploading", progress, path, "");
     }
 
     private void upload(Intent config) {
@@ -108,11 +97,10 @@ public class NativeUploadService extends Service {
         String apikey = config.getStringExtra("apikey");
         String path = config.getStringExtra("path");
         String uploadId = config.getStringExtra("uploadId");
-        String contentType = config.getStringExtra("contentType");
         long size = config.getLongExtra("size", -1);
         List<JSONObject> completed = new ArrayList<>();
-        try {
-            Uri uri = Uri.parse(uriText);
+        try (InputStream fileStream = getContentResolver().openInputStream(Uri.parse(uriText))) {
+            if (fileStream == null) throw new Exception("Cannot read the selected video file");
             int count = (int) Math.ceil((double) size / PART_SIZE);
             for (int start = 1; start <= count; start += 50) {
                 checkCancelled();
@@ -130,15 +118,14 @@ public class NativeUploadService extends Service {
                     checkCancelled();
                     JSONObject item = urls.getJSONObject(i);
                     int part = item.getInt("partNumber");
-                    long offset = (long) (part - 1) * PART_SIZE;
-                    int length = (int) Math.min(PART_SIZE, size - offset);
-                    byte[] bytes = readRange(uri, offset, length);
+                    int length = (int) Math.min(PART_SIZE, size - ((long) (part - 1) * PART_SIZE));
+                    byte[] bytes = readFully(fileStream, length);
                     String etag = putPart(item.getString("url"), bytes);
                     JSONObject done = new JSONObject();
                     done.put("partNumber", part);
                     done.put("etag", etag);
                     completed.add(done);
-                    int pct = (int) Math.min(99, Math.round((offset + length) * 100.0 / size));
+                    int pct = (int) Math.min(99, Math.round(((long) part * PART_SIZE > size ? size : (long) part * PART_SIZE) * 100.0 / size));
                     update(pct, "Uploading " + pct + "%", path);
                 }
             }
@@ -152,7 +139,8 @@ public class NativeUploadService extends Service {
             finish.put("parts", parts);
             postJson(baseUrl + "/api/native-upload", token, apikey, finish);
             saveState("complete", 100, path, "");
-            getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification("Video uploaded successfully. Open LOVAN to add it to the catalogue.", 100));
+            getSystemService(NotificationManager.class).notify(NOTIFICATION_ID,
+                buildNotification("Video uploaded successfully. Open LOVAN to add it to the catalogue.", 100));
             broadcast("complete", 100, path, "");
         } catch (Exception e) {
             String message = e.getMessage() == null ? "Upload failed" : e.getMessage();
@@ -165,27 +153,16 @@ public class NativeUploadService extends Service {
         }
     }
 
-    private byte[] readRange(Uri uri, long offset, int length) throws Exception {
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new Exception("Cannot read the selected video file");
-            long skipped = 0;
-            while (skipped < offset) {
-                long n = in.skip(offset - skipped);
-                if (n <= 0) {
-                    if (in.read() == -1) throw new Exception("Video file ended unexpectedly");
-                    n = 1;
-                }
-                skipped += n;
-            }
-            byte[] bytes = new byte[length];
-            int read = 0;
-            while (read < length) {
-                int n = in.read(bytes, read, length - read);
-                if (n < 0) throw new Exception("Video file ended unexpectedly");
-                read += n;
-            }
-            return bytes;
+    private byte[] readFully(InputStream in, int length) throws Exception {
+        byte[] bytes = new byte[length];
+        int read = 0;
+        while (read < length) {
+            checkCancelled();
+            int n = in.read(bytes, read, length - read);
+            if (n < 0) throw new Exception("Video file ended before its recorded size");
+            read += n;
         }
+        return bytes;
     }
 
     private String putPart(String address, byte[] bytes) throws Exception {
@@ -246,8 +223,7 @@ public class NativeUploadService extends Service {
     }
 
     private void saveState(String state, int progress, String path, String error) {
-        getSharedPreferences(PREFS, 0).edit()
-            .putString("state", state).putInt("progress", progress)
+        getSharedPreferences(PREFS, 0).edit().putString("state", state).putInt("progress", progress)
             .putString("path", path == null ? "" : path).putString("error", error == null ? "" : error).apply();
     }
 
