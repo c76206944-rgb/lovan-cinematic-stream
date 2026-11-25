@@ -147,18 +147,50 @@ export function Player({
   const goFullscreen = async () => {
     const box = boxRef.current;
     const video = videoRef.current;
+    let entered = false;
+
+    // Prefer fullscreen on the video itself on phones. Mobile browsers can
+    // provide their native landscape video surface more reliably than a
+    // fullscreen wrapper around an inline video.
     try {
-      if (box?.requestFullscreen) await box.requestFullscreen();
-      else if (box?.webkitRequestFullscreen) await box.webkitRequestFullscreen();
-      else video?.webkitEnterFullscreen?.();
+      if (video?.requestFullscreen) {
+        await video.requestFullscreen();
+        entered = true;
+      }
     } catch {
-      video?.webkitEnterFullscreen?.();
+      // Fall through to the player container and legacy iOS video API.
     }
-    const orientation = screen.orientation as unknown as OrientationLock;
-    try {
-      await orientation?.lock?.("landscape");
-    } catch {
-      // Some devices do not allow locking; rotation still works.
+
+    if (!entered) {
+      try {
+        if (box?.requestFullscreen) {
+          await box.requestFullscreen();
+          entered = true;
+        } else if (box?.webkitRequestFullscreen) {
+          await box.webkitRequestFullscreen();
+          entered = true;
+        }
+      } catch {
+        // Try the legacy iPhone/iPad video fullscreen API below.
+      }
+    }
+
+    if (!entered) {
+      try {
+        video?.webkitEnterFullscreen?.();
+        entered = Boolean(video?.webkitEnterFullscreen);
+      } catch {
+        // Keep inline playback available if this browser blocks fullscreen.
+      }
+    }
+
+    if (entered) {
+      const orientation = screen.orientation as unknown as OrientationLock;
+      try {
+        await orientation?.lock?.("landscape");
+      } catch {
+        // Fullscreen can still work even when orientation locking is unsupported.
+      }
     }
   };
 
@@ -324,7 +356,7 @@ export function Player({
           autoPlay
           playsInline
           preload="metadata"
-          controlsList="nodownload nofullscreen"
+          controlsList="nodownload"
           onContextMenu={(e) => e.preventDefault()}
           onError={(e) => {
             trackAnalyticsEvent("video_error", {
