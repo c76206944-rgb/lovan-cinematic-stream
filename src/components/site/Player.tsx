@@ -143,76 +143,85 @@ export function Player({
     onProgress(v.currentTime, v.duration);
   };
 
+  const lockLandscape = () => {
+    const orientation = screen.orientation as unknown as OrientationLock;
+    try {
+      // Invoke the lock immediately from the fullscreen user gesture. Do not
+      // wait for requestFullscreen first: Android WebView can lose activation.
+      return orientation?.lock?.("landscape") ?? Promise.resolve();
+    } catch {
+      return Promise.resolve();
+    }
+  };
+
   const goFullscreen = async () => {
     const box = boxRef.current;
     const video = videoRef.current;
-    let entered = false;
 
-    // Prefer fullscreen on the video itself on phones. Mobile browsers can
-    // provide their native landscape video surface more reliably than a
-    // fullscreen wrapper around an inline video.
+    // Fullscreen the player surface rather than the video element. This keeps
+    // the app's controls available in Capacitor's Android WebView.
     try {
-      if (video?.requestFullscreen) {
-        await video.requestFullscreen();
-        entered = true;
+      if (box?.requestFullscreen) {
+        const fullscreen = box.requestFullscreen();
+        const orientation = lockLandscape();
+        await fullscreen;
+        await orientation.catch(() => {});
+        return;
+      }
+      if (box?.webkitRequestFullscreen) {
+        const fullscreen = box.webkitRequestFullscreen();
+        const orientation = lockLandscape();
+        await fullscreen;
+        await orientation.catch(() => {});
+        return;
       }
     } catch {
-      // Fall through to the player container and legacy iOS video API.
+      // Fall through to the native video fullscreen API where available.
     }
 
-    if (!entered) {
-      try {
-        if (box?.requestFullscreen) {
-          await box.requestFullscreen();
-          entered = true;
-        } else if (box?.webkitRequestFullscreen) {
-          await box.webkitRequestFullscreen();
-          entered = true;
-        }
-      } catch {
-        // Try the legacy iPhone/iPad video fullscreen API below.
+    try {
+      if (video?.requestFullscreen) {
+        const fullscreen = video.requestFullscreen();
+        const orientation = lockLandscape();
+        await fullscreen;
+        await orientation.catch(() => {});
+        return;
       }
+    } catch {
+      // Try the legacy native video fullscreen API below.
     }
 
-    if (!entered) {
-      try {
-        video?.webkitEnterFullscreen?.();
-        entered = Boolean(video?.webkitEnterFullscreen);
-      } catch {
-        // Keep inline playback available if this browser blocks fullscreen.
+    try {
+      if (video?.webkitEnterFullscreen) {
+        const orientation = lockLandscape();
+        video.webkitEnterFullscreen();
+        await orientation.catch(() => {});
       }
-    }
-
-    if (entered) {
-      const orientation = screen.orientation as unknown as OrientationLock;
-      try {
-        await orientation?.lock?.("landscape");
-      } catch {
-        // Fullscreen can still work even when orientation locking is unsupported.
-      }
+    } catch {
+      // Keep inline playback available if this browser blocks fullscreen.
     }
   };
 
   useEffect(() => {
+    const orientation = screen.orientation as unknown as OrientationLock;
     const onChange = () => {
       const active = Boolean(document.fullscreenElement);
       setFull(active);
-      if (!active) (screen.orientation as unknown as OrientationLock)?.unlock?.();
+      if (active) void lockLandscape().catch(() => {});
+      else orientation?.unlock?.();
     };
+    const video = videoRef.current;
+    const onNativeFullscreenStart = () => { void lockLandscape().catch(() => {}); };
+    const onNativeFullscreenEnd = () => { orientation?.unlock?.(); };
     document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-
-  useEffect(() => {
-    const media = window.matchMedia("(orientation: landscape)");
-    const onRotate = (event: MediaQueryListEvent) => {
-      const video = videoRef.current;
-      if (!video || video.paused) return;
-      if (event.matches && !document.fullscreenElement) void goFullscreen();
-      if (!event.matches && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    video?.addEventListener("webkitbeginfullscreen", onNativeFullscreenStart);
+    video?.addEventListener("webkitendfullscreen", onNativeFullscreenEnd);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      video?.removeEventListener("webkitbeginfullscreen", onNativeFullscreenStart);
+      video?.removeEventListener("webkitendfullscreen", onNativeFullscreenEnd);
+      orientation?.unlock?.();
     };
-    media.addEventListener("change", onRotate);
-    return () => media.removeEventListener("change", onRotate);
   }, []);
 
   useEffect(() => {
