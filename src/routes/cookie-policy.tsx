@@ -15,7 +15,7 @@ export const Route = createFileRoute("/cookie-policy")({
   component: () => (
     <Prose
       title="Cookie Policy"
-      description="LOVAN uses essential storage to operate the service. Optional analytics and advertising technologies load only after you choose to allow them. You can change your choice at any time using Privacy choices in the footer."
+      description="LOVAN uses essential storage to operate the service. Optional analytics are enabled only when you allow them through Privacy choices in the footer."
       sections={[
         {
           heading: "Essential",
@@ -27,11 +27,11 @@ export const Route = createFileRoute("/cookie-policy")({
         },
         {
           heading: "Measurement",
-          body: "Google Analytics is loaded only if you allow measurement. If you reject optional measurement, the analytics script is not loaded.",
+          body: "Google Analytics is loaded only if you allow analytics through Privacy choices. If you keep analytics off, the analytics script is not loaded. You can change this preference at any time from the footer.",
         },
         {
           heading: "Advertising",
-          body: "Advertising tags are loaded only if you allow advertising. Rejecting advertising keeps third-party ad scripts from loading.",
+          body: "Advertising tags may load to support the free service. Advertising delivery is managed separately from the optional analytics preference.",
         },
       ]}
     />
