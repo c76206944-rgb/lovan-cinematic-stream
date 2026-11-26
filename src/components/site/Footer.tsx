@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { openConsentSettings } from "@/lib/ads";
+import { AdConsentBanner } from "@/components/site/AdConsentBanner";
 
 const links = [
   { to: "/movies", label: "Movies" },
@@ -70,6 +71,7 @@ export function Footer() {
           Disclaimer: LOVAN does not own the films and series shown here. They come from different sources, and all rights belong to their respective owners. If you own a title and want it removed, use Request removal.
         </p>
       </div>
+      <AdConsentBanner />
     </footer>
   );
 }
