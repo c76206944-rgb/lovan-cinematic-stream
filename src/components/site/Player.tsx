@@ -148,22 +148,32 @@ export function Player({
     const video = videoRef.current;
     let entered = false;
 
-    // Fullscreen the player container, not the video element. On Android,
-    // native video fullscreen can keep a portrait phone-shaped surface and
-    // bypass the page's landscape layout.
+    // Prefer fullscreen on the video itself on phones. Mobile browsers can
+    // provide their native landscape video surface more reliably than a
+    // fullscreen wrapper around an inline video.
     try {
-      if (box?.requestFullscreen) {
-        await box.requestFullscreen();
-        entered = true;
-      } else if (box?.webkitRequestFullscreen) {
-        await box.webkitRequestFullscreen();
+      if (video?.requestFullscreen) {
+        await video.requestFullscreen();
         entered = true;
       }
     } catch {
-      // Keep inline playback available if this browser blocks container fullscreen.
+      // Fall through to the player container and legacy iOS video API.
     }
 
-    // Older iOS browsers expose fullscreen only on the video element.
+    if (!entered) {
+      try {
+        if (box?.requestFullscreen) {
+          await box.requestFullscreen();
+          entered = true;
+        } else if (box?.webkitRequestFullscreen) {
+          await box.webkitRequestFullscreen();
+          entered = true;
+        }
+      } catch {
+        // Try the legacy iPhone/iPad video fullscreen API below.
+      }
+    }
+
     if (!entered) {
       try {
         video?.webkitEnterFullscreen?.();
@@ -184,30 +194,13 @@ export function Player({
   };
 
   useEffect(() => {
-    const orientation = screen.orientation as unknown as OrientationLock;
-    const lockLandscape = () => {
-      try {
-        const result = orientation?.lock?.("landscape");
-        if (result && typeof result.catch === "function") void result.catch(() => {});
-      } catch {
-        // Some mobile browsers only rotate when their system auto-rotate is enabled.
-      }
-    };
     const onChange = () => {
       const active = Boolean(document.fullscreenElement);
       setFull(active);
-      if (active) lockLandscape();
-      else orientation?.unlock?.();
+      if (!active) (screen.orientation as unknown as OrientationLock)?.unlock?.();
     };
-    // Also catch the browser's own video-controls fullscreen button, not only
-    // LOVAN's custom fullscreen button.
-    const video = videoRef.current as (FullscreenVideo & EventTarget) | null;
-    video?.addEventListener("webkitbeginfullscreen", lockLandscape);
     document.addEventListener("fullscreenchange", onChange);
-    return () => {
-      video?.removeEventListener("webkitbeginfullscreen", lockLandscape);
-      document.removeEventListener("fullscreenchange", onChange);
-    };
+    return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
   useEffect(() => {
@@ -443,7 +436,7 @@ export function Player({
           }}
 
           style={{ filter: PICTURE[picture].filter }}
-          className={`h-full w-full bg-black ${full ? "object-contain" : fit === "full" ? "object-cover object-[center_100%]" : fit === "stretch" ? "object-fill" : "object-contain"}`}
+          className={`h-full w-full bg-black ${fit === "full" ? "object-cover object-[center_100%]" : fit === "stretch" ? "object-fill" : "object-contain"}`}
         >
           {tracks.filter((t) => local[t.lang]).map((t) => (
             <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} />
