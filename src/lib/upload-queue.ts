@@ -381,8 +381,10 @@ function useR2() {
   return r2Check;
 }
 
-// Small 5 MB pieces (R2 minimum) so a dropped mobile connection only loses a few seconds of work.
-const R2_PART = 5 * 1024 * 1024;
+// 8 MB multipart pieces with a small parallel window: fewer round trips than 5 MB
+// sequential uploads, while keeping memory use bounded on mobile devices.
+const R2_PART = 8 * 1024 * 1024;
+const R2_PART_CONCURRENCY = 3;
 const R2_MAX_ATTEMPTS = 40;
 const R2_RETRY_DELAYS = [1000, 2000, 4000, 8000, 15000, 30000];
 
@@ -427,48 +429,78 @@ async function uploadToR2(job: Job, path: string): Promise<string> {
   const done = new Array<number>(count + 1).fill(0);
   const parts: { partNumber: number; etag: string }[] = [];
   let cancelled = false;
-  let current: XMLHttpRequest | null = null;
-  active.set(job.id, { abort: () => { cancelled = true; current?.abort(); } });
+  const inFlight = new Set<XMLHttpRequest>();
+  active.set(job.id, { abort: () => {
+    cancelled = true;
+    for (const xhr of inFlight) xhr.abort();
+  } });
   const report = () => {
     const sent = done.reduce((a, b) => a + b, 0);
-    const pct = Math.round((sent / file.size) * 100);
+    const pct = Math.min(99, Math.round((sent / file.size) * 100));
     const cur = jobs.find((j) => j.id === job.id);
-    if (cur?.state === "uploading") patch(job.id, { progress: pct, message: `Uploading ${pct}%` }, pct % 5 === 0);
-  };
-  for (let start = 1; start <= count; start += 20) {
-    const nums = Array.from({ length: Math.min(20, count - start + 1) }, (_, i) => start + i);
-    const { urls } = await signR2Parts({ data: { path, uploadId, partNumbers: nums } });
-    for (const signedPart of urls) {
-      const { partNumber } = signedPart;
-      let url = signedPart.url;
-      const blob = file.slice((partNumber - 1) * R2_PART, Math.min(partNumber * R2_PART, file.size));
-      let etag = "";
-      for (let attempt = 0; ; attempt += 1) {
-        if (cancelled) throw new Error("Upload cancelled.");
-        try {
-          etag = await putPart(url, blob, (s) => { done[partNumber] = s; report(); }, (x) => { current = x; });
-          break;
-        } catch (err) {
-          done[partNumber] = 0;
-          report();
-          if (cancelled || attempt >= R2_MAX_ATTEMPTS || /CORS/.test(String(err))) throw err;
-          await waitForConnection(R2_RETRY_DELAYS[Math.min(attempt, R2_RETRY_DELAYS.length - 1)] ?? 30000, () => cancelled);
-          // Signed links can expire during long outages, so fetch a fresh one.
-          try {
-            await getValidSessionToken();
-            const fresh = await signR2Parts({ data: { path, uploadId, partNumbers: [partNumber] } });
-            if (fresh.urls[0]?.url) url = fresh.urls[0].url;
-          } catch { /* keep the old link and try again */ }
-        }
-      }
-      done[partNumber] = blob.size;
-      parts.push({ partNumber, etag });
+    if (cur?.state === "uploading") {
+      patch(job.id, { progress: pct, message: `Uploading ${pct}% · ${parts.length}/${count} parts` }, pct % 2 === 0);
     }
+  };
+
+  try {
+    // Sign in modest batches, then transfer up to three independent parts at once.
+    for (let start = 1; start <= count; start += 20) {
+      if (cancelled) throw new Error("Upload cancelled.");
+      const nums = Array.from({ length: Math.min(20, count - start + 1) }, (_, i) => start + i);
+      const { urls } = await signR2Parts({ data: { path, uploadId, partNumbers: nums } });
+
+      for (let offset = 0; offset < urls.length; offset += R2_PART_CONCURRENCY) {
+        if (cancelled) throw new Error("Upload cancelled.");
+        const batch = urls.slice(offset, offset + R2_PART_CONCURRENCY);
+        const uploaded = await Promise.all(batch.map(async (signedPart) => {
+          const { partNumber } = signedPart;
+          const blob = file.slice((partNumber - 1) * R2_PART, Math.min(partNumber * R2_PART, file.size));
+          let url = signedPart.url;
+
+          for (let attempt = 0; ; attempt += 1) {
+            if (cancelled) throw new Error("Upload cancelled.");
+            try {
+              const etag = await putPart(
+                url,
+                blob,
+                (sent) => { done[partNumber] = sent; report(); },
+                (xhr) => {
+                  inFlight.add(xhr);
+                  xhr.addEventListener("loadend", () => inFlight.delete(xhr), { once: true });
+                },
+              );
+              done[partNumber] = blob.size;
+              report();
+              return { partNumber, etag };
+            } catch (err) {
+              done[partNumber] = 0;
+              report();
+              if (cancelled || attempt >= R2_MAX_ATTEMPTS || /CORS/.test(String(err))) throw err;
+              await waitForConnection(
+                R2_RETRY_DELAYS[Math.min(attempt, R2_RETRY_DELAYS.length - 1)] ?? 30000,
+                () => cancelled,
+              );
+              // Refresh the individual signed URL after a timeout or network interruption.
+              await getValidSessionToken();
+              const fresh = await signR2Parts({ data: { path, uploadId, partNumbers: [partNumber] } });
+              if (fresh.urls[0]?.url) url = fresh.urls[0].url;
+            }
+          }
+        }));
+        parts.push(...uploaded);
+        report();
+      }
+    }
+
+    if (cancelled) throw new Error("Upload cancelled.");
+    await completeR2Upload({ data: { path, uploadId, parts } });
+    active.delete(job.id);
+    return path;
+  } catch (error) {
+    active.delete(job.id);
+    throw error;
   }
-  if (cancelled) throw new Error("Upload cancelled.");
-  await completeR2Upload({ data: { path, uploadId, parts } });
-  active.delete(job.id);
-  return path;
 }
 
 async function upload(job: Job): Promise<string> {
