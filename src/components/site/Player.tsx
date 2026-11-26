@@ -184,13 +184,30 @@ export function Player({
   };
 
   useEffect(() => {
+    const orientation = screen.orientation as unknown as OrientationLock;
+    const lockLandscape = () => {
+      try {
+        const result = orientation?.lock?.("landscape");
+        if (result && typeof result.catch === "function") void result.catch(() => {});
+      } catch {
+        // Some mobile browsers only rotate when their system auto-rotate is enabled.
+      }
+    };
     const onChange = () => {
       const active = Boolean(document.fullscreenElement);
       setFull(active);
-      if (!active) (screen.orientation as unknown as OrientationLock)?.unlock?.();
+      if (active) lockLandscape();
+      else orientation?.unlock?.();
     };
+    // Also catch the browser's own video-controls fullscreen button, not only
+    // LOVAN's custom fullscreen button.
+    const video = videoRef.current as (FullscreenVideo & EventTarget) | null;
+    video?.addEventListener("webkitbeginfullscreen", lockLandscape);
     document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
+    return () => {
+      video?.removeEventListener("webkitbeginfullscreen", lockLandscape);
+      document.removeEventListener("fullscreenchange", onChange);
+    };
   }, []);
 
   useEffect(() => {
