@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Gauge, Maximize2, Subtitles } from "lucide-react";
 import { enterPlayback } from "@/lib/ads";
 import { trackAnalyticsEvent } from "@/lib/analytics";
-import { WatermarkShield } from "@/components/site/WatermarkShield";
 
 type OrientationLock = { lock?: (o: string) => Promise<void>; unlock?: () => void };
 type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
@@ -86,7 +85,7 @@ export function Player({
   const [subOpen, setSubOpen] = useState(false);
   const [subtitle, setSubtitle] = useState<string>("off");
   // Fit shows the whole picture; Full fills the screen while keeping the subtitle zone visible; Stretch fills without cropping.
-  const [fit, setFit] = useState<"fit" | "full" | "stretch">("full");
+  const [fit, setFit] = useState<"fit" | "full" | "stretch">("fit");
   const [audioOpen, setAudioOpen] = useState(false);
   const [audioList, setAudioList] = useState<AudioOption[]>([]);
   const [pictureOpen, setPictureOpen] = useState(false);
@@ -149,32 +148,22 @@ export function Player({
     const video = videoRef.current;
     let entered = false;
 
-    // Prefer fullscreen on the video itself on phones. Mobile browsers can
-    // provide their native landscape video surface more reliably than a
-    // fullscreen wrapper around an inline video.
+    // Fullscreen the player container, not the video element. On Android,
+    // native video fullscreen can keep a portrait phone-shaped surface and
+    // bypass the page's landscape layout.
     try {
-      if (video?.requestFullscreen) {
-        await video.requestFullscreen();
+      if (box?.requestFullscreen) {
+        await box.requestFullscreen();
+        entered = true;
+      } else if (box?.webkitRequestFullscreen) {
+        await box.webkitRequestFullscreen();
         entered = true;
       }
     } catch {
-      // Fall through to the player container and legacy iOS video API.
+      // Keep inline playback available if this browser blocks container fullscreen.
     }
 
-    if (!entered) {
-      try {
-        if (box?.requestFullscreen) {
-          await box.requestFullscreen();
-          entered = true;
-        } else if (box?.webkitRequestFullscreen) {
-          await box.webkitRequestFullscreen();
-          entered = true;
-        }
-      } catch {
-        // Try the legacy iPhone/iPad video fullscreen API below.
-      }
-    }
-
+    // Older iOS browsers expose fullscreen only on the video element.
     if (!entered) {
       try {
         video?.webkitEnterFullscreen?.();
@@ -437,7 +426,7 @@ export function Player({
           }}
 
           style={{ filter: PICTURE[picture].filter }}
-          className={`h-full w-full bg-black ${fit === "full" ? "object-cover object-[center_100%]" : fit === "stretch" ? "object-fill" : "object-contain"}`}
+          className={`h-full w-full bg-black ${full ? "object-contain" : fit === "full" ? "object-cover object-[center_100%]" : fit === "stretch" ? "object-fill" : "object-contain"}`}
         >
           {tracks.filter((t) => local[t.lang]).map((t) => (
             <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} />
@@ -448,7 +437,6 @@ export function Player({
             Weak signal, loading...
           </div>
         ) : null}
-        <WatermarkShield videoRef={videoRef} titleId={titleId} />
       </div>
       {next && remaining !== null && !skipNext ? (
         <div className="absolute bottom-16 right-3 z-10 flex items-center gap-3 rounded-md border border-primary bg-background/90 p-3 text-xs text-foreground">
