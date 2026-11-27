@@ -483,9 +483,9 @@ export function Player({
           {full ? <span className="hidden items-center gap-1 text-xs sm:inline-flex">{clock}<BatteryFull className="size-4"/>{batteryLevel !== null ? `${batteryLevel}%` : ""}</span> : null}
         </div>
         <div className="pointer-events-auto flex items-center justify-center gap-7 text-white">
-          {full ? <button type="button" aria-label="Back 10 seconds" onClick={() => seekBy(-10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55"><SkipBack className="size-6"/></button> : null}
+          <button type="button" aria-label="Back 10 seconds" title="Back 10 seconds" onClick={() => seekBy(-10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55 disabled:opacity-40"><SkipBack className="size-6"/></button>
           <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} className="grid size-16 place-items-center rounded-full bg-black/65 ring-1 ring-white/30"><>{playing ? <Pause className="size-8 fill-white"/> : <Play className="size-8 fill-white"/>}</></button>
-          {full ? <button type="button" aria-label="Forward 10 seconds" onClick={() => seekBy(10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55"><SkipForward className="size-6"/></button> : null}
+          <button type="button" aria-label="Forward 10 seconds" title="Forward 10 seconds" onClick={() => seekBy(10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55 disabled:opacity-40"><SkipForward className="size-6"/></button>
         </div>
         <div className="pointer-events-auto flex flex-col gap-3 text-white">
           <div className="flex items-center gap-3 text-xs tabular-nums">
