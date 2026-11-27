@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
 import { ScreenOrientation } from "@capacitor/screen-orientation";
 import { StatusBar } from "@capacitor/status-bar";
 import { ChevronDown, Headphones, ListVideo, Lock, Maximize2, Minimize2, MoreVertical, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
@@ -307,6 +308,15 @@ export function Player({
     await leaveFullscreen();
     onExit?.();
   };
+  useEffect(() => {
+    if (!nativeApp) return;
+    let handle: { remove: () => Promise<void> } | undefined;
+    void App.addListener("backButton", () => {
+      if (full) void leaveFullscreen();
+      else void leave();
+    }).then((listener) => { handle = listener; });
+    return () => { void handle?.remove(); };
+  }, [nativeApp, full]);
   const rotateScreen = async () => { const next = !manualLandscape; setManualLandscape(next); try { if (nativeApp) await ScreenOrientation.lock({ orientation: next ? "landscape" : "portrait" }); else await screen.orientation?.lock(next ? "landscape" : "portrait"); } catch { /* orientation lock not supported in this browser */ } };
   const cycleAspect = () => {
     const nextMode = fit === "stretch" ? "full" : fit === "full" ? "fit" : "stretch";
