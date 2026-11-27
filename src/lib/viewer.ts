@@ -56,19 +56,35 @@ export type Progress = { title_id: string; position_seconds: number; duration_se
 /** Where the viewer stopped in each title, newest first. */
 export function useProgress() {
   const { userId } = useAccount();
+  const queryClient = useQueryClient();
+  const queryKey = ["progress", userId];
   const q = useQuery({
-    queryKey: ["progress", userId],
+    queryKey,
     enabled: Boolean(userId),
     queryFn: async (): Promise<Progress[]> => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("watch_progress")
         .select("title_id, position_seconds, duration_seconds, updated_at")
         .order("updated_at", { ascending: false })
         .limit(50);
+      if (error) throw error;
       return data ?? [];
     },
   });
-  return q.data ?? [];
+
+  const clear = async () => {
+    if (!userId) throw new Error("Sign in to manage your watch history.");
+    const { error } = await supabase.from("watch_progress").delete().eq("user_id", userId);
+    if (error) throw error;
+    await queryClient.invalidateQueries({ queryKey });
+  };
+
+  return {
+    progress: q.data ?? [],
+    signedIn: Boolean(userId),
+    clearing: q.isFetching,
+    clear,
+  };
 }
 
 export async function saveProgress(userId: string, titleId: string, position: number, duration: number) {
