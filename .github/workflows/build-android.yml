@@ -2,7 +2,7 @@ name: Build LOVAN Android app
 
 on:
   push:
-    branches: [main, feature/android-native-uploads, feature/native-background-upload-service]
+    branches: [main, feature/android-native-uploads, feature/native-background-upload-service, fix/android-webview-landscape-fullscreen]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,27 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Make a side-by-side Android 13 test APK
+        run: |
+          set -e
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text()
+          if 'applicationIdSuffix ".orientationtest"' not in source:
+              match = re.search(r'buildTypes\s*\{', source)
+              if not match:
+                  raise SystemExit("Generated Android Gradle file has no buildTypes block")
+              source = source[:match.end()] + '\n        debug { applicationIdSuffix ".orientationtest" }' + source[match.end():]
+              gradle.write_text(source)
+          for strings in Path("android/app/src/main/res").glob("values*/strings.xml"):
+              xml = strings.read_text()
+              xml = re.sub(r'(<string\s+name="app_name"[^>]*>).*?(</string>)', r'\1LOVAN Test\2', xml, count=1)
+              strings.write_text(xml)
+          PY
+          grep -q 'applicationIdSuffix ".orientationtest"' android/app/build.gradle
+
       - name: Install image processing tools
         run: |
           sudo apt-get update
@@ -57,22 +78,24 @@ jobs:
           test -n "$MAIN_ACTIVITY"
           PACKAGE_DIR=$(dirname "$MAIN_ACTIVITY")
           cp native/android/NativeUploadPlugin.java "$PACKAGE_DIR/NativeUploadPlugin.java"
+          cp native/android/NativeOrientationPlugin.java "$PACKAGE_DIR/NativeOrientationPlugin.java"
           cp native/android/NativeUploadService.java "$PACKAGE_DIR/NativeUploadService.java"
           python3 - "$MAIN_ACTIVITY" android/app/src/main/AndroidManifest.xml <<'PY'
           import pathlib, re, sys, xml.etree.ElementTree as ET
           activity = pathlib.Path(sys.argv[1])
           source = activity.read_text()
-          if "NativeUploadPlugin" not in source:
-              source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\nimport android.os.Bundle;\nimport site.lovan.app.NativeUploadPlugin;")
+          if "NativeUploadPlugin" not in source or "NativeOrientationPlugin" not in source:
+              source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\nimport android.os.Bundle;\nimport site.lovan.app.NativeUploadPlugin;\nimport site.lovan.app.NativeOrientationPlugin;")
               replacement = """public class MainActivity extends BridgeActivity {
               @Override public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(NativeUploadPlugin.class);
+                  registerPlugin(NativeOrientationPlugin.class);
                   super.onCreate(savedInstanceState);
               }
           }"""
               source, changed = re.subn(r"public class MainActivity extends BridgeActivity\s*\{\s*\}", replacement, source, count=1)
               if changed != 1:
-                  raise SystemExit("Could not safely register NativeUploadPlugin in generated MainActivity")
+                  raise SystemExit("Could not safely register LOVAN native plugins in generated MainActivity")
               activity.write_text(source)
           manifest = pathlib.Path(sys.argv[2])
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
