@@ -179,6 +179,7 @@ export function Player({
     const box = boxRef.current;
     if (!box) return;
     setFit("fit");
+    setManualLandscape(true);
     let entered = false;
     try {
       if (box.requestFullscreen) { await box.requestFullscreen(); entered = true; }
