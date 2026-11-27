@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { ScreenOrientation } from "@capacitor/screen-orientation";
 import { StatusBar } from "@capacitor/status-bar";
-import { ChevronDown, Headphones, ListVideo, Lock, MoreVertical, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { ChevronDown, Headphones, ListVideo, Lock, Maximize2, Minimize2, MoreVertical, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { enterPlayback } from "@/lib/ads";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 
@@ -92,6 +92,7 @@ export function Player({
   const [muted, setMuted] = useState(false);
   const [audioOnly, setAudioOnly] = useState(false);
   const [cssRotated, setCssRotated] = useState(false);
+  const [manualLandscape, setManualLandscape] = useState(false);
   const [toast, setToast] = useState("");
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -198,6 +199,7 @@ export function Player({
       try { await document.exitFullscreen(); } catch { /* restore CSS/native state regardless */ }
     }
     setFull(false);
+    setManualLandscape(false);
     await unlockOrientation();
   };
 
@@ -305,6 +307,7 @@ export function Player({
     await leaveFullscreen();
     onExit?.();
   };
+  const rotateScreen = async () => { const next = !manualLandscape; setManualLandscape(next); try { if (nativeApp) await ScreenOrientation.lock({ orientation: next ? "landscape" : "portrait" }); else await screen.orientation?.lock(next ? "landscape" : "portrait"); } catch { /* orientation lock not supported in this browser */ } };
   const cycleAspect = () => {
     const nextMode = fit === "stretch" ? "full" : fit === "full" ? "fit" : "stretch";
     setFit(nextMode);
@@ -461,7 +464,8 @@ export function Player({
           <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
           {tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
-          <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><MoreVertical className="size-5"/></button>
+          <button type="button" onClick={() => full ? void leaveFullscreen() : void goFullscreen()} disabled={locked} aria-label={full ? "Exit full screen" : "Full screen"} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40">{full ? <Minimize2 className="size-5"/> : <Maximize2 className="size-5"/>}</button>
+          <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} disabled={locked} aria-label="More player options" className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><MoreVertical className="size-5"/></button>
           {full ? <span className="hidden text-xs sm:inline">{clock}{batteryLevel !== null ? ` · ${batteryLevel}%` : ""}</span> : null}
         </div>
         <div className="pointer-events-auto flex items-center justify-center gap-7 text-white">
@@ -479,7 +483,7 @@ export function Player({
           <div className="flex items-center justify-center gap-2 sm:gap-4">
             <button type="button" aria-label="Lock controls" onClick={() => setLocked(v => !v)} className="grid size-11 place-items-center rounded-full bg-black/60">{locked ? <Lock className="size-5 text-amber-400"/> : <Lock className="size-5"/>}</button>
             <button type="button" aria-label="Mute" onClick={() => { const v=videoRef.current; if(v) v.muted=!v.muted; }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60">{muted ? <VolumeX className="size-5"/> : <Volume2 className="size-5"/>}</button>
-            <button type="button" aria-label="Rotate screen" onClick={() => { if(full) void leaveFullscreen(); else void goFullscreen(); }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
+            <button type="button" aria-label="Rotate screen" onClick={() => void rotateScreen()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
             <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "fit" ? "FIT" : fit === "full" ? "CROP" : "FILL"}</button>
             <button type="button" aria-label="Playback speed" onClick={() => setSpeed(v => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length])} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-40">{speed}x</button>
             <button type="button" aria-label="Audio only" onClick={() => setAudioOnly(v => !v)} disabled={locked} className={`grid size-11 place-items-center rounded-full bg-black/60 ${audioOnly ? "text-amber-400" : ""}`}><Headphones className="size-5"/></button>
