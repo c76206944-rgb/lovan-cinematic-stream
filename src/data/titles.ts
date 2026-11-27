@@ -29,6 +29,7 @@ export type Title = {
   streamStatus?: "self_hosted" | "stream_only" | "coming_soon";
   tmdbId?: number | null;
   imdbId?: string | null;
+  translatedForUganda?: boolean;
   addedAt: string;
   /** Size of the video file in bytes, when known. */
   bytes?: number | null;
