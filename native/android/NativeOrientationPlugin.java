@@ -8,9 +8,16 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "NativeOrientation")
 public class NativeOrientationPlugin extends Plugin {
+    private int previousRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+    private boolean orientationSaved = false;
+
     @PluginMethod
     public void lockLandscape(PluginCall call) {
         getActivity().runOnUiThread(() -> {
+            if (!orientationSaved) {
+                previousRequestedOrientation = getActivity().getRequestedOrientation();
+                orientationSaved = true;
+            }
             getActivity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
             call.resolve();
         });
@@ -19,7 +26,10 @@ public class NativeOrientationPlugin extends Plugin {
     @PluginMethod
     public void unlock(PluginCall call) {
         getActivity().runOnUiThread(() -> {
-            getActivity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            if (orientationSaved) {
+                getActivity().setRequestedOrientation(previousRequestedOrientation);
+                orientationSaved = false;
+            }
             call.resolve();
         });
     }
