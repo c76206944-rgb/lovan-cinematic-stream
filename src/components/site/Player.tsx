@@ -491,7 +491,7 @@ export function Player({
             {full ? <button type="button" aria-label="Playlist" disabled className="grid size-10 place-items-center rounded-full bg-black/45 opacity-40"><ListVideo className="size-5"/></button> : null}
           </div>
           <div className="flex items-center justify-center gap-2 sm:gap-4">
-            <button type="button" aria-label="Lock controls" onClick={() => setLocked(v => !v)} className="grid size-11 place-items-center rounded-full bg-black/60">{locked ? <Lock className="size-5 text-amber-400"/> : <Lock className="size-5"/>}</button>
+            <button type="button" aria-label="Lock controls" onClick={() => setLocked(v => { const next = !v; if (next) { setAudioOpen(false); setSpeedOpen(false); setSubOpen(false); setPictureOpen(false); } return next; })} className="grid size-11 place-items-center rounded-full bg-black/60">{locked ? <Lock className="size-5 text-amber-400"/> : <Lock className="size-5"/>}</button>
             <button type="button" aria-label="Mute" onClick={() => { const v=videoRef.current; if(v) v.muted=!v.muted; }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60">{muted ? <VolumeX className="size-5"/> : <Volume2 className="size-5"/>}</button>
             <button type="button" aria-label="Rotate screen" onClick={() => void rotateScreen()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
             <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "fit" ? "FIT" : fit === "full" ? "CROP" : "FILL"}</button>
