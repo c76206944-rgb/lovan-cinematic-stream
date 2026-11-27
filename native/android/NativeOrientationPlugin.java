@@ -18,7 +18,7 @@ public class NativeOrientationPlugin extends Plugin {
                 previousRequestedOrientation = getActivity().getRequestedOrientation();
                 orientationSaved = true;
             }
-            getActivity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            getActivity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
             call.resolve();
         });
     }
