@@ -2,7 +2,7 @@ name: Build LOVAN Android app
 
 on:
   push:
-    branches: [main, feature/android-native-uploads, feature/native-background-upload-service]
+    branches: [main, feature/android-native-uploads, feature/native-background-upload-service, feat/android-cinematic-player]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,27 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Configure Android orientation and fullscreen manifest
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          activity = next((a for a in app.findall("activity") if a.get(ns + "name", "").endswith("MainActivity")), None)
+          if activity is None:
+              raise SystemExit("Generated Capacitor MainActivity not found in AndroidManifest.xml")
+          activity.set(ns + "screenOrientation", "unspecified")
+          flags = set((activity.get(ns + "configChanges") or "").split("|"))
+          flags.update(["orientation", "screenSize", "keyboardHidden", "smallestScreenSize"])
+          activity.set(ns + "configChanges", "|".join(sorted(flags)))
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          PY
 
       - name: Install image processing tools
         run: |
