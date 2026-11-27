@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { openConsentSettings } from "@/lib/ads";
+import { AdConsentBanner } from "@/components/site/AdConsentBanner";
 
 const links = [
   { to: "/movies", label: "Movies" },
@@ -54,7 +55,7 @@ export function Footer() {
               <p className="mt-1 max-w-xl text-sm text-muted-foreground">Prefer an app? Download LOVAN for Android, install it, and keep enjoying the same live LOVAN library. The browser version will remain available too.</p>
             </div>
             <a
-              href="https://github.com/c76206944-rgb/lovan-cinematic-stream/releases/latest/download/app-debug.apk"
+              href="/api/download-apk"
               className="inline-flex shrink-0 items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
               download
             >
@@ -70,6 +71,7 @@ export function Footer() {
           Disclaimer: LOVAN does not own the films and series shown here. They come from different sources, and all rights belong to their respective owners. If you own a title and want it removed, use Request removal.
         </p>
       </div>
+      <AdConsentBanner />
     </footer>
   );
 }
