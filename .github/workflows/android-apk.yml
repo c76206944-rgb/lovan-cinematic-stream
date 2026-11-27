@@ -1,0 +1,68 @@
+name: Build LOVAN Android APK
+
+on:
+  push:
+    branches:
+      - feat/android-cinematic-player
+    paths:
+      - '.github/workflows/android-apk.yml'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - 'src/**'
+      - 'public/**'
+      - 'offline-build/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # The Capacitor app loads LOVAN from lovan.site. A tiny local web shell is
+      # enough for Capacitor's packaging step; the live site is loaded at runtime.
+      - name: Prepare Capacitor web directory
+        run: |
+          mkdir -p dist/client
+          printf '%s\n' '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>LOVAN</body></html>' > dist/client/index.html
+
+      - name: Generate Android project
+        run: bunx cap add android
+
+      - name: Sync Capacitor
+        run: bunx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lovan-android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
