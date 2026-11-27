@@ -41,13 +41,14 @@ jobs:
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           if 'applicationIdSuffix ".orientationtest"' not in source:
-              source, count = re.subn(r'(buildTypes\\s*\\{)', r'\\1\\n        debug { applicationIdSuffix ".orientationtest" }', source, count=1)
-              if count != 1:
-                  raise SystemExit("Could not add isolated test application ID to generated Android build")
+              match = re.search(r'buildTypes\s*\{', source)
+              if not match:
+                  raise SystemExit("Generated Android Gradle file has no buildTypes block")
+              source = source[:match.end()] + '\n        debug { applicationIdSuffix ".orientationtest" }' + source[match.end():]
               gradle.write_text(source)
           for strings in Path("android/app/src/main/res").glob("values*/strings.xml"):
               xml = strings.read_text()
-              xml = re.sub(r'(<string\\s+name="app_name"[^>]*>).*?(</string>)', r'\\1LOVAN Test\\2', xml, count=1)
+              xml = re.sub(r'(<string\s+name="app_name"[^>]*>).*?(</string>)', r'\1LOVAN Test\2', xml, count=1)
               strings.write_text(xml)
           PY
           grep -q 'applicationIdSuffix ".orientationtest"' android/app/build.gradle
