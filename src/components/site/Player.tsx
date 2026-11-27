@@ -311,8 +311,8 @@ export function Player({
     setToast(nextMode === "stretch" ? "Switched to Stretch" : nextMode === "full" ? "Switched to Crop" : "Switched to Fit to Screen");
     window.setTimeout(() => setToast(""), 1500);
   };
-  const togglePlay = () => { const v = videoRef.current; if (!v || locked) return; if (v.paused) void v.play().catch(() => {}); else v.pause(); };
-  const seekBy = (seconds: number) => { const v = videoRef.current; if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + seconds)); };
+  const togglePlay = () => { if (locked) return; const v = videoRef.current; if (!v || locked) return; if (v.paused) void v.play().catch(() => {}); else v.pause(); };
+  const seekBy = (seconds: number) => { if (locked) return; const v = videoRef.current; if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + seconds)); };
   useEffect(() => { const update = () => setClock(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })); update(); const id = window.setInterval(update, 30000); return () => window.clearInterval(id); }, []);
   useEffect(() => { let active = true; const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; addEventListener: (name: string, fn: () => void) => void }> }; void nav.getBattery?.().then(b => { if (!active) return; const sync = () => setBatteryLevel(Math.round(b.level * 100)); sync(); b.addEventListener("levelchange", sync); }).catch(() => {}); return () => { active = false; }; }, []);
 
@@ -330,7 +330,7 @@ export function Player({
       onPointerUp={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
-      className={`relative isolate z-40 bg-black ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
+      className={`relative isolate z-40 bg-black ${full ? "fixed inset-0 z-[9998] h-dvh w-full" : ""} ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
       style={cssRotated ? { position: "fixed", left: "100vw", top: 0, width: "100dvh", height: "100vw", transform: "rotate(90deg)", transformOrigin: "top left", zIndex: 9999 } : undefined}
     >
       {/* Sharpening filters that make low resolution films look crisper on the viewer's phone. */}
@@ -342,7 +342,7 @@ export function Player({
           <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0" />
         </filter>
       </svg>
-      <div className={`relative overflow-hidden ${full ? "flex h-dvh w-full items-center justify-center bg-black" : "mx-auto aspect-video w-full max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
+      <div className={`relative overflow-hidden ${full ? "flex h-full w-full items-center justify-center bg-black" : "mx-auto aspect-video w-full max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
         <video
           ref={videoRef}
           src={src}
@@ -458,16 +458,16 @@ export function Player({
       {toast ? <div className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-4 py-2 text-xs font-medium text-white">{toast}</div> : null}
       <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-5 transition-opacity ${shown || !playing ? "opacity-100" : "opacity-0"}`}>
         <div className="pointer-events-auto flex items-center gap-3 text-white">
-          <button type="button" aria-label="Close player" onClick={() => void leave()} className="grid size-11 place-items-center rounded-full bg-black/55"><ChevronDown className="size-5"/></button>
+          <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
-          {tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold">CC</button> : null}
-          <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} className="grid size-11 place-items-center rounded-full bg-black/55"><MoreVertical className="size-5"/></button>
+          {tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
+          <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><MoreVertical className="size-5"/></button>
           {full ? <span className="hidden text-xs sm:inline">{clock}{batteryLevel !== null ? ` · ${batteryLevel}%` : ""}</span> : null}
         </div>
         <div className="pointer-events-auto flex items-center justify-center gap-7 text-white">
-          {full ? <button type="button" aria-label="Back 10 seconds" onClick={() => seekBy(-10)} className="grid size-12 place-items-center rounded-full bg-black/55"><SkipBack className="size-6"/></button> : null}
+          {full ? <button type="button" aria-label="Back 10 seconds" onClick={() => seekBy(-10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55"><SkipBack className="size-6"/></button> : null}
           <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} className="grid size-16 place-items-center rounded-full bg-black/65 ring-1 ring-white/30"><>{playing ? <Pause className="size-8 fill-white"/> : <Play className="size-8 fill-white"/>}</></button>
-          {full ? <button type="button" aria-label="Forward 10 seconds" onClick={() => seekBy(10)} className="grid size-12 place-items-center rounded-full bg-black/55"><SkipForward className="size-6"/></button> : null}
+          {full ? <button type="button" aria-label="Forward 10 seconds" onClick={() => seekBy(10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55"><SkipForward className="size-6"/></button> : null}
         </div>
         <div className="pointer-events-auto flex flex-col gap-3 text-white">
           <div className="flex items-center gap-3 text-xs tabular-nums">
@@ -478,11 +478,11 @@ export function Player({
           </div>
           <div className="flex items-center justify-center gap-2 sm:gap-4">
             <button type="button" aria-label="Lock controls" onClick={() => setLocked(v => !v)} className="grid size-11 place-items-center rounded-full bg-black/60">{locked ? <Lock className="size-5 text-amber-400"/> : <Lock className="size-5"/>}</button>
-            <button type="button" aria-label="Mute" onClick={() => { const v=videoRef.current; if(v) v.muted=!v.muted; }} className="grid size-11 place-items-center rounded-full bg-black/60">{muted ? <VolumeX className="size-5"/> : <Volume2 className="size-5"/>}</button>
-            <button type="button" aria-label="Rotate screen" onClick={() => { if(full) void leaveFullscreen(); else void goFullscreen(); }} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
-            <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "fit" ? "FIT" : fit === "full" ? "CROP" : "FILL"}</button>
-            <button type="button" aria-label="Playback speed" onClick={() => setSpeedOpen(v => !v)} className="grid size-11 place-items-center rounded-full bg-black/60 text-xs">{speed}x</button>
-            <button type="button" aria-label="Audio only" onClick={() => setAudioOnly(v => !v)} className={`grid size-11 place-items-center rounded-full bg-black/60 ${audioOnly ? "text-amber-400" : ""}`}><Headphones className="size-5"/></button>
+            <button type="button" aria-label="Mute" onClick={() => { const v=videoRef.current; if(v) v.muted=!v.muted; }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60">{muted ? <VolumeX className="size-5"/> : <Volume2 className="size-5"/>}</button>
+            <button type="button" aria-label="Rotate screen" onClick={() => { if(full) void leaveFullscreen(); else void goFullscreen(); }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
+            <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "fit" ? "FIT" : fit === "full" ? "CROP" : "FILL"}</button>
+            <button type="button" aria-label="Playback speed" onClick={() => setSpeed(v => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length])} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-40">{speed}x</button>
+            <button type="button" aria-label="Audio only" onClick={() => setAudioOnly(v => !v)} disabled={locked} className={`grid size-11 place-items-center rounded-full bg-black/60 ${audioOnly ? "text-amber-400" : ""}`}><Headphones className="size-5"/></button>
             <button type="button" aria-label="Unavailable player feature" disabled className="grid size-11 place-items-center rounded-full bg-black/30 opacity-30"><ListVideo className="size-5"/></button>
           </div>
         </div>
