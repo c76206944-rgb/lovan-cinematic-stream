@@ -272,7 +272,9 @@ export function loadMultitag(): void {
   if (!adsAllowed()) return;
   multitagLoaded = true;
 
-  injectOnce(AD_TAG_SRC, MULTITAG_ZONE);
+  // Do not load the MultiTag format: it includes popunders that can hijack
+  // taps and send viewers away from LOVAN. Keep the less intrusive in-page
+  // placement, and retain the player popup shield above as a second safeguard.
   injectOnce(INPAGE_TAG_SRC, INPAGE_ZONE);
   countAd();
 }
