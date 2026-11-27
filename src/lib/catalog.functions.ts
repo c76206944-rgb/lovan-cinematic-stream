@@ -85,6 +85,7 @@ const TitleInput = z
     imdb_id: z.string().regex(/^tt\d{7,10}$/i).nullable().optional(),
     // Optional so metadata-only updates can leave an existing title status unchanged.
     stream_status: z.enum(["self_hosted", "stream_only", "coming_soon"]).optional(),
+    translated_for_uganda: z.boolean().optional(),
     upload_key: z.string().uuid().optional(),
     // Copy this poster to other episodes of the same series that have no poster yet.
     apply_series_poster: z.boolean().optional(),
