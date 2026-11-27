@@ -2,7 +2,7 @@ name: Build LOVAN Android app
 
 on:
   push:
-    branches: [main, feature/android-native-uploads, feature/native-background-upload-service]
+    branches: [main, feature/android-native-uploads, feature/native-background-upload-service, fix/android-webview-landscape-fullscreen]
   workflow_dispatch:
 
 permissions:
@@ -57,22 +57,24 @@ jobs:
           test -n "$MAIN_ACTIVITY"
           PACKAGE_DIR=$(dirname "$MAIN_ACTIVITY")
           cp native/android/NativeUploadPlugin.java "$PACKAGE_DIR/NativeUploadPlugin.java"
+          cp native/android/NativeOrientationPlugin.java "$PACKAGE_DIR/NativeOrientationPlugin.java"
           cp native/android/NativeUploadService.java "$PACKAGE_DIR/NativeUploadService.java"
           python3 - "$MAIN_ACTIVITY" android/app/src/main/AndroidManifest.xml <<'PY'
           import pathlib, re, sys, xml.etree.ElementTree as ET
           activity = pathlib.Path(sys.argv[1])
           source = activity.read_text()
-          if "NativeUploadPlugin" not in source:
-              source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\nimport android.os.Bundle;\nimport site.lovan.app.NativeUploadPlugin;")
+          if "NativeUploadPlugin" not in source or "NativeOrientationPlugin" not in source:
+              source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\nimport android.os.Bundle;\nimport site.lovan.app.NativeUploadPlugin;\nimport site.lovan.app.NativeOrientationPlugin;")
               replacement = """public class MainActivity extends BridgeActivity {
               @Override public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(NativeUploadPlugin.class);
+                  registerPlugin(NativeOrientationPlugin.class);
                   super.onCreate(savedInstanceState);
               }
           }"""
               source, changed = re.subn(r"public class MainActivity extends BridgeActivity\s*\{\s*\}", replacement, source, count=1)
               if changed != 1:
-                  raise SystemExit("Could not safely register NativeUploadPlugin in generated MainActivity")
+                  raise SystemExit("Could not safely register LOVAN native plugins in generated MainActivity")
               activity.write_text(source)
           manifest = pathlib.Path(sys.argv[2])
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
