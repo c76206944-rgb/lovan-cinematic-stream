@@ -41,6 +41,12 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Apply LOVAN launcher icon
+        run: |
+          mkdir -p assets
+          cp public/icon-512.png assets/icon.png
+          npx --yes @capacitor/assets generate --android
+
       - name: Sync Capacitor to feature preview
         env:
           CAPACITOR_SERVER_URL: https://lovan-cinematic-stream-git-feat-be506d-c76206944-rgbs-projects.vercel.app
