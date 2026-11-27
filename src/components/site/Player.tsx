@@ -486,7 +486,7 @@ export function Player({
         <div className="pointer-events-auto flex flex-col gap-3 text-white">
           <div className="flex items-center gap-3 text-xs tabular-nums">
             <span>{formatTime(currentTime)}</span>
-            <input aria-label="Seek video" type="range" min="0" max={Math.max(duration,1)} step="0.1" value={Math.min(currentTime,duration || 0)} onChange={e => { if(videoRef.current) videoRef.current.currentTime=Number(e.target.value); }} className="h-1 min-w-0 flex-1 accent-white"/>
+            <input aria-label="Seek video" type="range" min="0" max={Math.max(duration,1)} step="0.1" value={Math.min(currentTime,duration || 0)} disabled={locked} onChange={e => { if(videoRef.current) videoRef.current.currentTime=Number(e.target.value); }} className="h-1 min-w-0 flex-1 accent-white"/>
             <span>{formatTime(duration)}</span>
             {full ? <button type="button" aria-label="Playlist" disabled className="grid size-10 place-items-center rounded-full bg-black/45 opacity-40"><ListVideo className="size-5"/></button> : null}
           </div>
