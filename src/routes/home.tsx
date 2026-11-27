@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Dices, Play } from "lucide-react";
+import { toast } from "sonner";
 import { buildRails, collapseSeries } from "@/data/titles";
 import { PosterImage } from "@/components/site/PosterImage";
 import { Rail } from "@/components/site/Rail";
@@ -44,7 +45,16 @@ function HomePage() {
   const { titles, loading } = useCatalog();
   const navigate = useNavigate();
   const collections = useCollections().filter((c) => c.published);
-  const progress = useProgress();
+  const { progress, signedIn, clearing, clear: clearProgress } = useProgress();
+  const clearContinueWatching = async () => {
+    if (!window.confirm("Clear your Continue Watching history? Your My List and account will not be affected.")) return;
+    try {
+      await clearProgress();
+      toast.success("Continue Watching history cleared.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not clear watch history. Try again.");
+    }
+  };
   const byId = (id: string) => titles.find((t) => t.id === id);
   const pickIds = (ids: string[]) => ids.map(byId).filter((t): t is Title => Boolean(t));
   const heroList = collections.find((c) => c.placement === "hero");
@@ -125,7 +135,12 @@ function HomePage() {
       <div className="mx-auto max-w-[1600px]">
         {rails.map((rail, i) => (
           <Fragment key={rail.id}>
-            <Rail rail={rail} progress={rail.id === "continue" ? continuePercent : undefined} />
+            <Rail
+              rail={rail}
+              progress={rail.id === "continue" ? continuePercent : undefined}
+              onClear={rail.id === "continue" && signedIn ? clearContinueWatching : undefined}
+              clearing={rail.id === "continue" && clearing}
+            />
             {i === 1 ? <AdSlot placement="banner" /> : null}
             {i === 0 ? <ComingSoon /> : null}
           </Fragment>
