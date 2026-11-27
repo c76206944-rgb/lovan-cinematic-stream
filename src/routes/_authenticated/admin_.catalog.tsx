@@ -114,6 +114,7 @@ type Row = {
   stream_status?: "self_hosted" | "stream_only" | "coming_soon" | null;
   tmdb_id?: number | null;
   imdb_id?: string | null;
+  translated_for_uganda: boolean;
   updated_at: string;
 };
 
@@ -172,6 +173,7 @@ function CatalogPage() {
 
   const [rows, setRows] = useState<Row[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
+  const [catalogGroup, setCatalogGroup] = useState<"all" | "regular" | "translated">("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
@@ -200,6 +202,8 @@ function CatalogPage() {
     if (filter === "published") request = request.eq("published", true).eq("archived", false);
     if (filter === "draft") request = request.eq("published", false).eq("archived", false);
     if (filter === "archived") request = request.eq("archived", true);
+    if (catalogGroup === "regular") request = request.eq("translated_for_uganda", false);
+    if (catalogGroup === "translated") request = request.eq("translated_for_uganda", true);
     if (searchQuery) {
       const pattern = searchQuery.replace(/[%,()\\_]/g, " ");
       request = request.or(`name.ilike.%${pattern}%,series_name.ilike.%${pattern}%`);
@@ -208,7 +212,7 @@ function CatalogPage() {
     if (error) setMessage({ text: error.message, error: true });
     else { setRows((data ?? []) as Row[]); setTotal(count ?? 0); }
     setLoading(false);
-  }, [page, filter, searchQuery]);
+  }, [page, filter, searchQuery, catalogGroup]);
 
   const loadSeries = useCallback(async () => {
     const all: Row[] = [];
@@ -305,6 +309,7 @@ function CatalogPage() {
             stream_status: e.video_path ? "self_hosted" : (e.stream_status === "coming_soon" ? "coming_soon" : "stream_only"),
             tmdb_id: e.tmdb_id ?? undefined,
             imdb_id: e.imdb_id ?? undefined,
+            translated_for_uganda: Boolean(e.translated_for_uganda),
             apply_series_poster: e.kind === "series" && applySeriesPoster,
           },
         }).then(() => closeEdit()),
@@ -579,6 +584,8 @@ function CatalogPage() {
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
+          <label className="text-xs text-muted-foreground">Catalogue:</label>
+          <select value={catalogGroup} onChange={(e) => { setCatalogGroup(e.target.value as "all" | "regular" | "translated"); setPage(0); }} className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"><option value="all">All titles</option><option value="regular">International / original</option><option value="translated">Uganda translated</option></select>
           <input
             className="w-64 rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
             placeholder="Search by name"
@@ -645,7 +652,7 @@ function CatalogPage() {
                 visible.map((r) => (
                   <tr key={r.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3"><input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>
-                    <td className="px-4 py-3 text-foreground">{r.name}</td>
+                    <td className="px-4 py-3 text-foreground">{r.name} {r.translated_for_uganda ? <span className="ml-2 rounded bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-500">UG · Translated</span> : null}</td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {r.kind === "series" ? `${r.series_name || "Series"} S${r.season ?? "?"} E${r.episode ?? "?"}` : "Film"}
                     </td>
@@ -837,6 +844,7 @@ function CatalogPage() {
                 <L label="Cast, comma separated"><input className={inputClass} defaultValue={editing.cast_members.join(", ")} onBlur={(e) => patch({ cast_members: splitList(e.target.value) })} /></L>
                 <L label="Director"><input className={inputClass} value={editing.director} onChange={(e) => patch({ director: e.target.value })} /></L>
                 <L label="Year"><input className={inputClass} inputMode="numeric" value={editing.year} onChange={(e) => patch({ year: Number(e.target.value) || 0 })} /></L>
+                <label className="flex items-center gap-3 rounded-md border border-border bg-surface p-3 text-sm text-foreground sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={editing.translated_for_uganda} onChange={(e) => patch({ translated_for_uganda: e.target.checked })} /><span><strong className="block">Translated catalogue — Uganda</strong><span className="text-xs text-muted-foreground">Keep this title in the separate Uganda translated-movies collection.</span></span></label>
                 <L label="Country"><input className={inputClass} value={editing.country} onChange={(e) => patch({ country: e.target.value })} /></L>
                 <L label="Language"><input className={inputClass} value={editing.language} onChange={(e) => patch({ language: e.target.value })} /></L>
                 <L label="Runtime"><input className={inputClass} value={editing.runtime} onChange={(e) => patch({ runtime: e.target.value })} /></L>
