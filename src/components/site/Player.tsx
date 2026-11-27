@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { ScreenOrientation } from "@capacitor/screen-orientation";
 import { StatusBar } from "@capacitor/status-bar";
-import { ArrowLeft, ChevronDown, Gauge, Headphones, ListVideo, Lock, Maximize2, MoreVertical, Pause, Play, RotateCw, SkipBack, SkipForward, Subtitles, Volume2, VolumeX } from "lucide-react";
+import { ChevronDown, Headphones, ListVideo, Lock, MoreVertical, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { enterPlayback } from "@/lib/ads";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 
-type OrientationLock = { lock?: (o: string) => Promise<void>; unlock?: () => void };
 type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type FullscreenBox = HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> };
 
@@ -382,6 +381,8 @@ export function Player({
           }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
+            setCurrentTime(v.currentTime);
+            setDuration(Number.isFinite(v.duration) ? v.duration : 0);
             report(v);
             if (Number.isFinite(v.duration) && v.duration > 0) {
               const percent = Math.min(100, Math.floor((v.currentTime / v.duration) * 100));
@@ -418,7 +419,6 @@ export function Player({
             setPlaying(true);
             if (audioGraph.current?.ctx.state === "suspended") void audioGraph.current.ctx.resume();
           }}
-          onTimeUpdate={(e) => { setCurrentTime(e.currentTarget.currentTime); setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0); }}
           onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
           onWaiting={(e) => onStall(e.currentTarget)}
           onStalled={(e) => onStall(e.currentTarget)}
@@ -489,11 +489,6 @@ export function Player({
       </div>
       <div style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingLeft: "max(0.5rem, env(safe-area-inset-left))", paddingRight: "max(0.5rem, env(safe-area-inset-right))" }} className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 transition-opacity duration-300 motion-reduce:transition-none sm:p-3 ${shown || speedOpen || subOpen || audioOpen || pictureOpen ? "opacity-100" : "invisible opacity-0"}`}>
         <div className="flex min-w-0 max-w-[45%] flex-col items-start gap-1">
-        <button type="button" onClick={() => void leave()} className={`pointer-events-auto ${chip}`}>
-          <ArrowLeft className="size-4" strokeWidth={1.5} />
-          Back
-        </button>
-        {title ? <div className="max-w-full rounded-sm bg-background/80 px-2 py-1 text-xs text-foreground"><p className="break-words">{title}</p>{episodeLabel ? <p className="mt-1 font-semibold text-primary">{episodeLabel}</p> : null}</div> : null}
         </div>
         <div className="pointer-events-auto flex min-w-0 flex-col items-end gap-2">
           {speedOpen ? (
