@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { COUNTRIES } from "@/lib/countries";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -22,6 +23,7 @@ function AuthPage() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [countryCode, setCountryCode] = useState("UG");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +39,12 @@ function AuthPage() {
             password,
             options: { emailRedirectTo: window.location.origin },
           });
+    if (!result.error && mode === "up" && result.data.user) {
+      const { error: profileError } = await supabase.from("profiles").upsert({ user_id: result.data.user.id, country_code: countryCode, updated_at: new Date().toISOString() });
+      if (profileError) {
+        setError("Account created, but country preference could not be saved. You can set it in Profile.");
+      }
+    }
     if (result.error) {
       setError(result.error.message);
       setBusy(false);
@@ -73,6 +81,15 @@ function AuthPage() {
             className="mt-2 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
           />
         </div>
+        {mode === "up" ? (
+          <div>
+            <label htmlFor="country" className="text-sm text-muted-foreground">Your country</label>
+            <select id="country" required value={countryCode} onChange={(event) => setCountryCode(event.target.value)} className="mt-2 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary">
+              {COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">Country helps LOVAN show the right catalogue for your region.</p>
+          </div>
+        ) : null}
         <div>
           <label htmlFor="password" className="text-sm text-muted-foreground">
             Password
