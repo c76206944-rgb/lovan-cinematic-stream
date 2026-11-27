@@ -3,7 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { ScreenOrientation } from "@capacitor/screen-orientation";
 import { StatusBar } from "@capacitor/status-bar";
-import { ChevronDown, Headphones, ListVideo, Lock, Maximize2, Minimize2, MoreVertical, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { BatteryFull, ChevronDown, Headphones, ListVideo, Lock, Maximize2, Minimize2, MoreVertical, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { enterPlayback } from "@/lib/ads";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 
@@ -477,7 +477,7 @@ export function Player({
           {tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
           <button type="button" onClick={() => full ? void leaveFullscreen() : void goFullscreen()} disabled={locked} aria-label={full ? "Exit full screen" : "Full screen"} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40">{full ? <Minimize2 className="size-5"/> : <Maximize2 className="size-5"/>}</button>
           <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} disabled={locked} aria-label="More player options" className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><MoreVertical className="size-5"/></button>
-          {full ? <span className="hidden text-xs sm:inline">{clock}{batteryLevel !== null ? ` · ${batteryLevel}%` : ""}</span> : null}
+          {full ? <span className="hidden items-center gap-1 text-xs sm:inline-flex">{clock}<BatteryFull className="size-4"/>{batteryLevel !== null ? `${batteryLevel}%` : ""}</span> : null}
         </div>
         <div className="pointer-events-auto flex items-center justify-center gap-7 text-white">
           {full ? <button type="button" aria-label="Back 10 seconds" onClick={() => seekBy(-10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55"><SkipBack className="size-6"/></button> : null}
