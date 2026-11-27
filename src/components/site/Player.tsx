@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { ArrowLeft, Gauge, Maximize2, Subtitles } from "lucide-react";
 import { enterPlayback } from "@/lib/ads";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 
 type OrientationLock = { lock?: (o: string) => Promise<void>; unlock?: () => void };
+const NativeOrientation = registerPlugin<{ lockLandscape: () => Promise<void>; unlock: () => Promise<void> }>("NativeOrientation");
 type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type FullscreenBox = HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> };
 
@@ -144,14 +146,26 @@ export function Player({
   };
 
   const lockLandscape = () => {
+    // Capacitor's Android activity must rotate natively; WebView's Screen
+    // Orientation API is not consistently supported by embedded WebViews.
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+      return NativeOrientation.lockLandscape().catch(() => {});
+    }
     const orientation = screen.orientation as unknown as OrientationLock;
     try {
-      // Invoke the lock immediately from the fullscreen user gesture. Do not
-      // wait for requestFullscreen first: Android WebView can lose activation.
+      // Invoke the browser lock immediately from the fullscreen user gesture.
       return orientation?.lock?.("landscape") ?? Promise.resolve();
     } catch {
       return Promise.resolve();
     }
+  };
+  const unlockOrientation = () => {
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+      void NativeOrientation.unlock().catch(() => {});
+      return;
+    }
+    const orientation = screen.orientation as unknown as OrientationLock;
+    orientation?.unlock?.();
   };
 
   const goFullscreen = async () => {
@@ -203,16 +217,15 @@ export function Player({
   };
 
   useEffect(() => {
-    const orientation = screen.orientation as unknown as OrientationLock;
     const onChange = () => {
       const active = Boolean(document.fullscreenElement);
       setFull(active);
       if (active) void lockLandscape().catch(() => {});
-      else orientation?.unlock?.();
+      else unlockOrientation();
     };
     const video = videoRef.current;
     const onNativeFullscreenStart = () => { void lockLandscape().catch(() => {}); };
-    const onNativeFullscreenEnd = () => { orientation?.unlock?.(); };
+    const onNativeFullscreenEnd = () => { unlockOrientation(); };
     document.addEventListener("fullscreenchange", onChange);
     video?.addEventListener("webkitbeginfullscreen", onNativeFullscreenStart);
     video?.addEventListener("webkitendfullscreen", onNativeFullscreenEnd);
@@ -220,7 +233,7 @@ export function Player({
       document.removeEventListener("fullscreenchange", onChange);
       video?.removeEventListener("webkitbeginfullscreen", onNativeFullscreenStart);
       video?.removeEventListener("webkitendfullscreen", onNativeFullscreenEnd);
-      orientation?.unlock?.();
+      unlockOrientation();
     };
   }, []);
 
