@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/use-account";
@@ -58,6 +59,7 @@ export function useProgress() {
   const { userId } = useAccount();
   const queryClient = useQueryClient();
   const queryKey = ["progress", userId];
+  const [clearing, setClearing] = useState(false);
   const q = useQuery({
     queryKey,
     enabled: Boolean(userId),
@@ -74,15 +76,20 @@ export function useProgress() {
 
   const clear = async () => {
     if (!userId) throw new Error("Sign in to manage your watch history.");
-    const { error } = await supabase.from("watch_progress").delete().eq("user_id", userId);
-    if (error) throw error;
-    await queryClient.invalidateQueries({ queryKey });
+    setClearing(true);
+    try {
+      const { error } = await supabase.from("watch_progress").delete().eq("user_id", userId);
+      if (error) throw error;
+      await queryClient.invalidateQueries({ queryKey });
+    } finally {
+      setClearing(false);
+    }
   };
 
   return {
     progress: q.data ?? [],
     signedIn: Boolean(userId),
-    clearing: q.isFetching,
+    clearing,
     clear,
   };
 }
