@@ -63,6 +63,7 @@ export function Header() {
               ))}
             </div>
           </details>
+          {account.countryCode === "UG" ? <Link to="/translated" className="text-sm text-primary transition-colors hover:text-foreground">Translated</Link> : null}
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
@@ -109,6 +110,7 @@ export function Header() {
 }
 
 export function MobileNav() {
+  const account = useAccount();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="mx-auto flex max-w-lg items-center justify-between px-2 py-2">
