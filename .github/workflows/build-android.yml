@@ -2,7 +2,7 @@ name: Build LOVAN Android app
 
 on:
   push:
-    branches: [main, feature/android-native-uploads, feature/native-background-upload-service, feat/android-cinematic-player]
+    branches: [main, feature/android-native-uploads, feature/native-background-upload-service, feat/android-cinematic-player, feat/viewer-language-progress-metadata]
   workflow_dispatch:
 
 permissions:
