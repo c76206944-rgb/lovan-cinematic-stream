@@ -44,7 +44,9 @@ jobs:
       - name: Sync Capacitor to feature preview
         env:
           CAPACITOR_SERVER_URL: https://lovan-cinematic-stream-git-feat-be506d-c76206944-rgbs-projects.vercel.app
-        run: npx cap sync android
+        run: |
+          mkdir -p android/app/src/main/assets
+          npx cap sync android
 
       - name: Build debug APK
         working-directory: android
