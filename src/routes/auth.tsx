@@ -37,14 +37,8 @@ function AuthPage() {
         : await supabase.auth.signUp({
             email,
             password,
-            options: { emailRedirectTo: window.location.origin },
+            options: { emailRedirectTo: window.location.origin, data: { country_code: countryCode } },
           });
-    if (!result.error && mode === "up" && result.data.user) {
-      const { error: profileError } = await supabase.from("profiles").upsert({ user_id: result.data.user.id, country_code: countryCode, updated_at: new Date().toISOString() });
-      if (profileError) {
-        setError("Account created, but country preference could not be saved. You can set it in Profile.");
-      }
-    }
     if (result.error) {
       setError(result.error.message);
       setBusy(false);
