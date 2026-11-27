@@ -1,15 +1,18 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
+const serverUrl =
+  process.env.CAPACITOR_SERVER_URL ?? "https://lovan.site";
+const serverHost = new URL(serverUrl).hostname;
+
 const config: CapacitorConfig = {
   appId: "site.lovan.app",
   appName: "LOVAN",
   webDir: "dist/client",
   server: {
-    // LOVAN is a server-rendered PWA. Load the live production site so
-    // authentication, catalogue data, playback and admin APIs stay online.
-    url: "https://lovan.site",
+    // The APK build can target the feature preview without changing production.
+    url: serverUrl,
     cleartext: false,
-    allowNavigation: ["lovan.site", "www.lovan.site"],
+    allowNavigation: [...new Set(["lovan.site", "www.lovan.site", serverHost])],
   },
   android: {
     allowMixedContent: false,
