@@ -106,7 +106,10 @@ export function Player({
   // Audio delay: holds sound back so it lines up with the picture on files where sound runs ahead.
   const [audioDelay, setAudioDelay] = useState(0);
   const audioGraph = useRef<{ ctx: AudioContext; delay: DelayNode } | null>(null);
-  const corsOk = /backblazeb2\.com|r2\.cloudflarestorage\.com|^blob:/.test(src);
+  // Vercel preview hostnames are not on the production bucket CORS allowlist.
+  // Normal video playback does not require CORS; only the optional Web Audio delay does.
+  const previewHost = typeof window === "undefined" || window.location.hostname.endsWith(".vercel.app");
+  const corsOk = !previewHost && /backblazeb2\.com|r2\.cloudflarestorage\.com|^blob:/.test(src);
   useEffect(() => {
     const saved = Number(localStorage.getItem("lovan-audio-delay") || 0);
     if (saved > 0 && saved <= 3) setAudioDelay(saved);
