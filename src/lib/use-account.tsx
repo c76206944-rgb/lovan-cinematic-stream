@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type Account = { ready: boolean; email: string | null; userId: string | null; staff: boolean; countryCode: string };
 
-const initialAccount: Account = { ready: false, email: null, userId: null, staff: false, countryCode: "UG" };
+const initialAccount: Account = { ready: false, email: null, userId: null, staff: false, countryCode: "ZZ" };
 const AccountContext = createContext<Account>(initialAccount);
 
 /**
@@ -22,12 +22,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const { data } = await supabase.auth.getSession();
       const user = data.session?.user ?? null;
       let staff = false;
-      let countryCode = "UG";
+      let countryCode = "ZZ";
       if (user) {
         const { data: isStaff } = await supabase.rpc("is_staff", { _user_id: user.id });
         staff = Boolean(isStaff);
         const { data: profile } = await supabase.from("profiles").select("country_code").eq("user_id", user.id).maybeSingle();
-        countryCode = profile?.country_code ?? "UG";
+        countryCode = profile?.country_code ?? String(user.user_metadata?.country_code ?? "ZZ").toUpperCase();
       }
       if (active) setState({ ready: true, email: user?.email ?? null, userId: user?.id ?? null, staff, countryCode });
     };
