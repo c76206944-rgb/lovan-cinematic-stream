@@ -300,6 +300,20 @@ function TitleDetails() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title.id, autoPlay]);
 
+  if (title.translatedForUganda && !account.ready) {
+    return <div className="mx-auto max-w-xl px-4 py-24 text-center text-sm text-muted-foreground">Checking your registered country…</div>;
+  }
+
+  if (title.translatedForUganda && account.countryCode !== "UG") {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <h1 className="text-2xl font-semibold text-foreground">This translated title is not available in your region</h1>
+        <p className="mt-3 text-sm text-muted-foreground">Translated titles in this collection are available only to viewers who registered with Uganda as their country.</p>
+        <Link to="/home" className="mt-6 inline-block rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground">Back to LOVAN</Link>
+      </div>
+    );
+  }
+
   if (kids && !isKidsTitle(title)) {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
