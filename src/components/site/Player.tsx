@@ -358,7 +358,7 @@ export function Player({
       onPointerUp={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
-      className={`relative isolate z-40 bg-black ${full ? "fixed inset-0 z-[9998] h-dvh w-full" : ""} ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
+      className={`relative isolate z-40 bg-black fixed inset-0 z-[9998] h-dvh w-full md:relative md:inset-auto md:z-40 md:h-auto md:w-auto ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
       style={cssRotated ? { position: "fixed", left: "100vw", top: 0, width: "100dvh", height: "100vw", transform: "rotate(90deg)", transformOrigin: "top left", zIndex: 9999 } : undefined}
     >
       {/* Sharpening filters that make low resolution films look crisper on the viewer's phone. */}
@@ -370,7 +370,7 @@ export function Player({
           <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0" />
         </filter>
       </svg>
-      <div className={`relative overflow-hidden ${full ? "flex h-full min-h-0 w-full items-center justify-center bg-black" : "mx-auto aspect-video max-w-[1600px]"}`} style={!full ? { width: "min(100%, calc((100svh - 5rem) * 16 / 9))" } : undefined} onClick={() => { if (!locked) wake(); }}>
+      <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full ? "flex items-center justify-center" : "md:mx-auto md:aspect-video md:h-auto md:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
         <video
           ref={videoRef}
           src={src}
