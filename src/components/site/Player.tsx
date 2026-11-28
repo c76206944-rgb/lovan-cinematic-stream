@@ -370,7 +370,7 @@ export function Player({
           <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0" />
         </filter>
       </svg>
-      <div className={`relative overflow-hidden ${full ? "flex h-full w-full items-center justify-center bg-black" : "mx-auto aspect-video w-full max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
+      <div className={`relative overflow-hidden ${full ? "flex h-full min-h-0 w-full items-center justify-center bg-black" : "mx-auto aspect-video max-w-[1600px]"}`} style={!full ? { width: "min(100%, calc((100svh - 5rem) * 16 / 9))" } : undefined} onClick={() => { if (!locked) wake(); }}>
         <video
           ref={videoRef}
           src={src}
@@ -484,7 +484,7 @@ export function Player({
       ) : null}
 
       {toast ? <div className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-4 py-2 text-xs font-medium text-white">{toast}</div> : null}
-      <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-5 transition-opacity ${shown || !playing ? "opacity-100" : "opacity-0"}`}>
+      <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 transition-opacity ${shown || !playing ? "opacity-100" : "opacity-0"}`}>
         <div className="pointer-events-auto flex items-center gap-3 text-white">
           <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
