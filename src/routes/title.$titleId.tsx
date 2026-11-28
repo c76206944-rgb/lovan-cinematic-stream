@@ -238,10 +238,13 @@ function TitleDetails() {
   const { title, seriesEpisodes } = Route.useLoaderData();
   const { titles } = useCatalog();
   const play = useServerFn(getPlaybackUrl);
-  const loadTracks = useServerFn(getSubtitleTracks);\n  const searchOnline = useServerFn(searchViewerSubtitles);\n  const downloadOnline = useServerFn(downloadViewerSubtitle);
+  const loadTracks = useServerFn(getSubtitleTracks);
+  const searchOnline = useServerFn(searchViewerSubtitles);
+  const downloadOnline = useServerFn(downloadViewerSubtitle);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showEmbed, setShowEmbed] = useState(false);
-  const [tracks, setTracks] = useState<{ lang: string; label: string; url: string }[]>([]);\n  const onlineBlobUrls = useRef<string[]>([]);
+  const [tracks, setTracks] = useState<{ lang: string; label: string; url: string }[]>([]);
+  const onlineBlobUrls = useRef<string[]>([]);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
   const [startAt, setStartAt] = useState(0);
   const lastRefresh = useRef(0);
