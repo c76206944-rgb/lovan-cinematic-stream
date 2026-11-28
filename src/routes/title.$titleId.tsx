@@ -257,6 +257,8 @@ function TitleDetails() {
     setShowEmbed(false);
     setPlayMsg(null);
     setTracks([]);
+    onlineBlobUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    onlineBlobUrls.current = [];
   }, [title.id]);
 
   // The route loader already supplies episodes grouped by this exact series.
@@ -302,7 +304,10 @@ function TitleDetails() {
       setStartAt(account.userId ? await loadProgress(title.id).catch(() => 0) : 0);
       setVideoUrl(url);
       window.scrollTo({ top: 0, behavior: "smooth" });
-      void loadTracks({ data: { id: title.id } }).then(setTracks).catch(() => setTracks([]));
+      void loadTracks({ data: { id: title.id } }).then((loaded) => {
+        // Preserve an online subtitle if the stored-track request finishes later.
+        setTracks((current) => [...loaded, ...current.filter((track) => !loaded.some((item) => item.lang === track.lang))]);
+      }).catch(() => setTracks((current) => current));
     } catch (e) {
       setPlayMsg(e instanceof Error ? e.message : "Could not start playback.");
     }
