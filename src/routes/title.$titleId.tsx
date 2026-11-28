@@ -10,7 +10,7 @@ import { AdSlot } from "@/components/site/AdSlot";
 import { Player } from "@/components/site/Player";
 import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { getOfflineVideoUrl } from "@/lib/offline.functions";
-import { getSubtitleTracks } from "@/lib/subtitles.functions";
+import { getSubtitleTracks, searchViewerSubtitles, downloadViewerSubtitle, type SubtitleMatch } from "@/lib/subtitles.functions";
 import { getPlaybackUrl, getTitlePageData } from "@/lib/public-catalog.functions";
 
 import { getOffline } from "@/lib/offline-store";
@@ -238,10 +238,10 @@ function TitleDetails() {
   const { title, seriesEpisodes } = Route.useLoaderData();
   const { titles } = useCatalog();
   const play = useServerFn(getPlaybackUrl);
-  const loadTracks = useServerFn(getSubtitleTracks);
+  const loadTracks = useServerFn(getSubtitleTracks);\n  const searchOnline = useServerFn(searchViewerSubtitles);\n  const downloadOnline = useServerFn(downloadViewerSubtitle);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showEmbed, setShowEmbed] = useState(false);
-  const [tracks, setTracks] = useState<{ lang: string; label: string; url: string }[]>([]);
+  const [tracks, setTracks] = useState<{ lang: string; label: string; url: string }[]>([]);\n  const onlineBlobUrls = useRef<string[]>([]);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
   const [startAt, setStartAt] = useState(0);
   const lastRefresh = useRef(0);
@@ -268,6 +268,25 @@ function TitleDetails() {
   const related = collapseSeries(titles)
     .filter((t) => t.id !== title.id && t.seriesName !== title.seriesName && t.genres.some((g) => title.genres.includes(g)))
     .slice(0, 8);
+
+  const findOnlineSubtitles = async (): Promise<SubtitleMatch[]> => {
+    const result = await searchOnline({ data: { titleId: title.id } });
+    return result;
+  };
+
+  const addOnlineSubtitle = async (fileId: number) => {
+    const { text } = await downloadOnline({ data: { titleId: title.id, fileId } });
+    const clean = text.replace(/^\\uFEFF/, "").replace(/\\r\\n?/g, "\\n").trim();
+    const vtt = clean.startsWith("WEBVTT") ? clean : `WEBVTT\\n\\n${clean.replace(/(\\d{2}:\\d{2}:\\d{2}),(\\d{3})/g, "$1.$2")}`;
+    if (!vtt.includes("-->")) throw new Error("This subtitle file has no readable captions.");
+    const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
+    onlineBlobUrls.current.push(url);
+    const lang = `en-online-${fileId}`;
+    const track = { lang, label: "English · OpenSubtitles", url };
+    localStorage.setItem("lovan-subtitle", lang);
+    setTracks((current) => [...current.filter((item) => item.lang !== lang), track]);
+    return track;
+  };
 
   const startPlay = async () => {
     setPlayMsg(null);
@@ -342,7 +361,7 @@ function TitleDetails() {
         </section>
       ) : videoUrl ? (
         <section className="bg-background">
-          <Player title={title.seriesName || title.name} titleId={title.id} contentType={title.kind === "series" ? "episode" : "movie"} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
+          <Player title={title.seriesName || title.name} titleId={title.id} contentType={title.kind === "series" ? "episode" : "movie"} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onSearchOnline={findOnlineSubtitles} onDownloadOnline={addOnlineSubtitle} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
             if (Date.now() - lastRefresh.current < 15000) return;
             lastRefresh.current = Date.now();
             void play({ data: { id: title.id } }).then(({ url }) => { setStartAt(pos); setVideoUrl(url); }).catch(() => null);
