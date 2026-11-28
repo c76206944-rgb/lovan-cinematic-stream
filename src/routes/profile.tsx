@@ -4,7 +4,6 @@ import { PageHeading } from "@/components/site/TitleGrid";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/use-account";
 import { Button } from "@/components/ui/button";
-import { COUNTRIES } from "@/lib/countries";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -24,14 +23,12 @@ function ProfilePage() {
   const account = useAccount();
   const navigate = useNavigate();
   const [aiLanguage, setAiLanguage] = useState("English");
-  const [countryCode, setCountryCode] = useState("UG");
   const [languageStatus, setLanguageStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!account.userId) return;
-    void supabase.from("profiles").select("ai_language,country_code").eq("user_id", account.userId).maybeSingle().then(({ data }) => {
+    void supabase.from("profiles").select("ai_language").eq("user_id", account.userId).maybeSingle().then(({ data }) => {
       if (data?.ai_language) setAiLanguage(data.ai_language);
-      if (data?.country_code) setCountryCode(data.country_code);
     });
   }, [account.userId]);
 
@@ -59,7 +56,7 @@ function ProfilePage() {
     { label: "Email", value: account.email },
     { label: "Account type", value: account.staff ? "Studio administrator" : "Viewer" },
     { label: "Plan", value: "Free with limited advertising" },
-    { label: "Country", value: COUNTRIES.find((c) => c.code === countryCode)?.name ?? countryCode },
+    { label: "Registered country", value: account.countryCode },
     { label: "Preferred audio", value: "Original language" },
     { label: "Preferred subtitles", value: "English" },
     { label: "Playback quality", value: "Automatic" },
@@ -76,7 +73,6 @@ function ProfilePage() {
     const { error } = await supabase.from("profiles").upsert({
       user_id: account.userId,
       ai_language: aiLanguage,
-      country_code: countryCode,
       updated_at: new Date().toISOString(),
     });
     setLanguageStatus(error ? "Could not save the language." : "AI language saved.");
