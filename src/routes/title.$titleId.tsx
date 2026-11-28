@@ -276,8 +276,8 @@ function TitleDetails() {
 
   const addOnlineSubtitle = async (fileId: number) => {
     const { text } = await downloadOnline({ data: { titleId: title.id, fileId } });
-    const clean = text.replace(/^\\uFEFF/, "").replace(/\\r\\n?/g, "\\n").trim();
-    const vtt = clean.startsWith("WEBVTT") ? clean : `WEBVTT\\n\\n${clean.replace(/(\\d{2}:\\d{2}:\\d{2}),(\\d{3})/g, "$1.$2")}`;
+    const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+    const vtt = clean.startsWith("WEBVTT") ? clean : `WEBVTT\n\n${clean.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`;
     if (!vtt.includes("-->")) throw new Error("This subtitle file has no readable captions.");
     const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
     onlineBlobUrls.current.push(url);
