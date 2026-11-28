@@ -1,3 +1,5 @@
+import { getConsent } from "./ads";
+
 type AnalyticsParams = Record<string, string | number | boolean | undefined>;
 type Gtag = (...args: unknown[]) => void;
 
@@ -15,11 +17,12 @@ let initialized = false;
 let gtagBootstrapped = false;
 
 /**
- * Initialize GA4 once consent has been granted. Page views are sent by the
- * router integration, so automatic page views stay disabled to avoid doubles.
+ * Initialize GA4 once analytics consent has been granted. Page views are sent
+ * by the router integration, so automatic page views stay disabled to avoid doubles.
  */
 export function initializeAnalytics(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
+  if (getConsent()?.analytics !== true) return false;
 
   window[`ga-disable-${MEASUREMENT_ID}`] = false;
   window.dataLayer = window.dataLayer || [];
@@ -51,6 +54,7 @@ export function initializeAnalytics(): boolean {
       // Allow a later route change to retry if the request was temporarily blocked.
       initialized = false;
       gtagBootstrapped = false;
+      script.remove();
     };
     document.head.appendChild(script);
   }
@@ -71,6 +75,6 @@ export function disableAnalytics(): void {
 
 /** Send a named event only after analytics has been initialized. */
 export function trackAnalyticsEvent(name: string, params: AnalyticsParams = {}): void {
-  if (!initialized || typeof window === "undefined" || typeof window.gtag !== "function") return;
+  if (!initialized || getConsent()?.analytics !== true || typeof window === "undefined" || typeof window.gtag !== "function") return;
   window.gtag("event", name, params);
 }
