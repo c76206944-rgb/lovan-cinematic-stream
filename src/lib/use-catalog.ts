@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getCatalog } from "@/lib/public-catalog.functions";
 import { fallbackImage, type Title } from "@/data/titles";
 import { isKidsTitle, useKidsMode } from "@/lib/kids-mode";
+import { useAccount } from "@/lib/use-account";
 
 const CACHE_KEY = "lovan-public-catalog-v4";
 
@@ -64,6 +65,15 @@ export const catalogQuery = queryOptions({
 export function useCatalog(): { titles: Title[]; loading: boolean } {
   const q = useQuery(catalogQuery);
   const kids = useKidsMode();
-  const all = q.data ?? [];
+  const all = (q.data ?? []).filter((title) => !title.translatedForUganda);
+  return { titles: kids ? all.filter(isKidsTitle) : all, loading: q.isLoading };
+}
+
+/** Uganda-only translated collection; non-Ugandan accounts receive no titles. */
+export function useTranslatedCatalog(): { titles: Title[]; loading: boolean } {
+  const q = useQuery(catalogQuery);
+  const kids = useKidsMode();
+  const account = useAccount();
+  const all = account.countryCode === "UG" ? (q.data ?? []).filter((title) => title.translatedForUganda) : [];
   return { titles: kids ? all.filter(isKidsTitle) : all, loading: q.isLoading };
 }

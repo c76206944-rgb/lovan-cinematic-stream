@@ -4,6 +4,7 @@ import { PageHeading } from "@/components/site/TitleGrid";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/use-account";
 import { Button } from "@/components/ui/button";
+import { COUNTRIES } from "@/lib/countries";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -56,6 +57,7 @@ function ProfilePage() {
     { label: "Email", value: account.email },
     { label: "Account type", value: account.staff ? "Studio administrator" : "Viewer" },
     { label: "Plan", value: "Free with limited advertising" },
+    { label: "Registered country", value: COUNTRIES.find((c) => c.code === account.countryCode)?.name ?? "Not set" },
     { label: "Preferred audio", value: "Original language" },
     { label: "Preferred subtitles", value: "English" },
     { label: "Playback quality", value: "Automatic" },
@@ -88,6 +90,7 @@ function ProfilePage() {
           </div>
         ))}
       </dl>
+      <p className="mt-4 text-xs text-muted-foreground">Your registered country is fixed to keep your regional catalogue consistent. Contact LOVAN support if it needs correcting.</p>
       <section className="mt-6 rounded-lg border border-border bg-surface p-5">
         <label className="block text-sm text-foreground" htmlFor="ai-language">AI metadata language</label>
         <p className="mt-1 text-xs text-muted-foreground">Synopses and AI suggestions in the upload studio will use this language.</p>

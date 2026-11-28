@@ -3,7 +3,7 @@ import { z } from "zod";
 import { normalizeTitleKey, type Title } from "@/data/titles";
 
 const fields =
-  "id, name, kind, year, country, language, genres, runtime, maturity, synopsis, director, cast_members, poster_url, trailer_url, series_name, season, episode, episode_title, video_path, video_bytes, offline_allowed, stream_status, tmdb_id, imdb_id, created_at";
+  "id, name, kind, year, country, language, genres, runtime, maturity, synopsis, director, cast_members, poster_url, trailer_url, series_name, season, episode, episode_title, video_path, video_bytes, offline_allowed, stream_status, tmdb_id, imdb_id, created_at, translated_for_uganda";
 
 export function mapCatalogStreamFields(r: {
   video_path?: string | null;
@@ -144,6 +144,7 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
       streamStatus: mapCatalogStreamFields(r).streamStatus,
       tmdbId: r.tmdb_id ?? null,
       imdbId: r.imdb_id ?? null,
+      translatedForUganda: Boolean(r.translated_for_uganda),
       addedAt: r.created_at,
       bytes: r.video_bytes ?? null,
     }));
@@ -322,6 +323,7 @@ export const getTitlePageData = createServerFn({ method: "GET" })
       streamStatus: mapCatalogStreamFields(item).streamStatus,
       tmdbId: item.tmdb_id ?? null,
       imdbId: item.imdb_id ?? null,
+      translatedForUganda: Boolean(item.translated_for_uganda),
       addedAt: item.created_at,
       bytes: item.video_bytes ?? null,
     });

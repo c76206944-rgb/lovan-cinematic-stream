@@ -35,6 +35,7 @@ export function TitleCard({ title, progress, className }: Props) {
               height={1500}
               className="aspect-[2/3] w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.035]"
             />
+            {title.translatedForUganda ? <span className="absolute left-2 top-2 z-20 rounded-sm border border-amber-300/70 bg-amber-500 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-black shadow-md">Translated</span> : null}
             {typeof progress === "number" ? (
               <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-black/60">
                 <div className="h-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />

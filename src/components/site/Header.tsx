@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Compass, Home, List, Search, User } from "lucide-react";
+import { Compass, Home, Languages, List, Search, User } from "lucide-react";
 import { useAccount } from "@/lib/use-account";
 import { KidsModeButton } from "@/components/site/KidsModeButton";
 import { InstallButton } from "@/components/site/InstallButton";
@@ -63,6 +63,7 @@ export function Header() {
               ))}
             </div>
           </details>
+          {account.countryCode === "UG" ? <Link to="/translated" className="text-sm text-primary transition-colors hover:text-foreground">Translated</Link> : null}
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
@@ -109,6 +110,7 @@ export function Header() {
 }
 
 export function MobileNav() {
+  const account = useAccount();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="mx-auto flex max-w-lg items-center justify-between px-2 py-2">
@@ -124,6 +126,18 @@ export function MobileNav() {
             </Link>
           </li>
         ))}
+        {account.countryCode === "UG" ? (
+          <li>
+            <Link
+              to="/translated"
+              className="flex w-14 flex-col sm:w-16 items-center gap-1 py-1 text-[11px] text-muted-foreground"
+              activeProps={{ className: "text-primary" }}
+            >
+              <Languages className="size-5" strokeWidth={1.5} />
+              Translated
+            </Link>
+          </li>
+        ) : null}
       </ul>
     </nav>
   );

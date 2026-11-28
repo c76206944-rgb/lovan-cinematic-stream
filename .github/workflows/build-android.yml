@@ -2,11 +2,15 @@ name: Build LOVAN Android app
 
 on:
   push:
-    branches: [main, feature/android-native-uploads, feature/native-background-upload-service]
+    branches: [main, feature/android-native-uploads, feature/native-background-upload-service, feat/android-cinematic-player]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: lovan-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   android:
@@ -31,6 +35,27 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Configure Android orientation and fullscreen manifest
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          activity = next((a for a in app.findall("activity") if a.get(ns + "name", "").endswith("MainActivity")), None)
+          if activity is None:
+              raise SystemExit("Generated Capacitor MainActivity not found in AndroidManifest.xml")
+          activity.set(ns + "screenOrientation", "unspecified")
+          flags = set((activity.get(ns + "configChanges") or "").split("|"))
+          flags.update(["orientation", "screenSize", "keyboardHidden", "smallestScreenSize"])
+          activity.set(ns + "configChanges", "|".join(sorted(flags)))
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          PY
 
       - name: Install image processing tools
         run: |
@@ -63,14 +88,14 @@ jobs:
           activity = pathlib.Path(sys.argv[1])
           source = activity.read_text()
           if "NativeUploadPlugin" not in source:
-              source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\nimport android.os.Bundle;\nimport site.lovan.app.NativeUploadPlugin;")
+              source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\\nimport android.os.Bundle;\\nimport site.lovan.app.NativeUploadPlugin;")
               replacement = """public class MainActivity extends BridgeActivity {
               @Override public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(NativeUploadPlugin.class);
                   super.onCreate(savedInstanceState);
               }
           }"""
-              source, changed = re.subn(r"public class MainActivity extends BridgeActivity\s*\{\s*\}", replacement, source, count=1)
+              source, changed = re.subn(r"public class MainActivity extends BridgeActivity\\s*\\{\\s*\\}", replacement, source, count=1)
               if changed != 1:
                   raise SystemExit("Could not safely register NativeUploadPlugin in generated MainActivity")
               activity.write_text(source)
@@ -100,11 +125,12 @@ jobs:
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
           PY
 
-      - name: Prepare Capacitor asset directory
-        run: mkdir -p android/app/src/main/assets/public
-
-      - name: Sync LOVAN Android wrapper
-        run: npx cap sync android
+      - name: Sync LOVAN Android wrapper to feature preview
+        env:
+          CAPACITOR_SERVER_URL: https://lovan-cinematic-stream-git-feat-be506d-c76206944-rgbs-projects.vercel.app
+        run: |
+          mkdir -p android/app/src/main/assets/public
+          npx cap sync android
 
       - name: Build APK and AAB
         working-directory: android
@@ -115,7 +141,7 @@ jobs:
       - name: Upload Android builds
         uses: actions/upload-artifact@v4
         with:
-          name: lovan-android-builds
+          name: lovan-android-preview-builds
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/bundle/release/app-release.aab

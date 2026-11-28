@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Gauge, Maximize2, Subtitles } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { ScreenOrientation } from "@capacitor/screen-orientation";
+import { StatusBar } from "@capacitor/status-bar";
+import { BatteryFull, ChevronDown, Headphones, ListVideo, Lock, Maximize2, Minimize2, MoreVertical, Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { enterPlayback } from "@/lib/ads";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 
-type OrientationLock = { lock?: (o: string) => Promise<void>; unlock?: () => void };
 type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type FullscreenBox = HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> };
 
 export type SubtitleTrack = { label: string; lang: string; url: string };
 const NO_TRACKS: SubtitleTrack[] = [];
 
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
 
 type AudioOption = { index: number; label: string; enabled: boolean };
 type AudioTrackList = { length: number; [i: number]: { label: string; language: string; enabled: boolean } | undefined };
@@ -85,14 +88,28 @@ export function Player({
   const [subOpen, setSubOpen] = useState(false);
   const [subtitle, setSubtitle] = useState<string>("off");
   // Fit shows the whole picture; Full fills the screen while keeping the subtitle zone visible; Stretch fills without cropping.
-  const [fit, setFit] = useState<"fit" | "full" | "stretch">("full");
+  const [fit, setFit] = useState<"fit" | "full" | "stretch">("fit");
+  const [locked, setLocked] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [audioOnly, setAudioOnly] = useState(false);
+  const [cssRotated, setCssRotated] = useState(false);
+  const [manualLandscape, setManualLandscape] = useState(false);
+  const [toast, setToast] = useState("");
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [clock, setClock] = useState("");
+  const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
   const [audioOpen, setAudioOpen] = useState(false);
   const [audioList, setAudioList] = useState<AudioOption[]>([]);
   const [pictureOpen, setPictureOpen] = useState(false);
   // Audio delay: holds sound back so it lines up with the picture on files where sound runs ahead.
   const [audioDelay, setAudioDelay] = useState(0);
   const audioGraph = useRef<{ ctx: AudioContext; delay: DelayNode } | null>(null);
-  const corsOk = /backblazeb2\.com|r2\.cloudflarestorage\.com|^blob:/.test(src);
+  // Vercel preview hostnames are not on the production bucket CORS allowlist.
+  // Normal video playback does not require CORS; only the optional Web Audio delay does.
+  const previewHost = typeof window === "undefined" || window.location.hostname.endsWith(".vercel.app");
+  const corsOk = !previewHost && /backblazeb2\.com|r2\.cloudflarestorage\.com|^blob:/.test(src);
   useEffect(() => {
     const saved = Number(localStorage.getItem("lovan-audio-delay") || 0);
     if (saved > 0 && saved <= 3) setAudioDelay(saved);
@@ -135,6 +152,7 @@ export function Player({
     const saved = localStorage.getItem("lovan-picture") as PictureMode | null;
     if (saved && saved in PICTURE) setPicture(saved);
   }, []);
+  const formatTime = (seconds: number) => { if (!Number.isFinite(seconds) || seconds < 0) return "0:00"; const m = Math.floor(seconds / 60); const s = Math.floor(seconds % 60); return `${m}:${String(s).padStart(2, "0")}`; };
   const report = (v: HTMLVideoElement, force = false) => {
     if (!onProgress) return;
     const now = Date.now();
@@ -143,77 +161,52 @@ export function Player({
     onProgress(v.currentTime, v.duration);
   };
 
+  const nativeApp = Capacitor.isNativePlatform();
+  const lockLandscape = async () => {
+    if (nativeApp) {
+      try { await ScreenOrientation.lock({ orientation: "landscape" }); } catch { /* native lock may be unavailable */ }
+      try { await StatusBar.hide(); } catch { /* status bar plugin is optional on some devices */ }
+      return;
+    }
+    try { await screen.orientation?.lock("landscape"); } catch { /* browser fallback below */ }
+  };
+  const unlockOrientation = async () => {
+    if (nativeApp) {
+      try { await ScreenOrientation.unlock(); } catch { /* ignore */ }
+      try { await StatusBar.show(); } catch { /* ignore */ }
+      return;
+    }
+    try { screen.orientation?.unlock(); } catch { /* ignore */ }
+  };
   const goFullscreen = async () => {
     const box = boxRef.current;
-    const video = videoRef.current;
+    if (!box) return;
+    setFit("fit");
+    setManualLandscape(true);
     let entered = false;
-
-    // Prefer fullscreen on the video itself on phones. Mobile browsers can
-    // provide their native landscape video surface more reliably than a
-    // fullscreen wrapper around an inline video.
     try {
-      if (video?.requestFullscreen) {
-        await video.requestFullscreen();
-        entered = true;
-      }
-    } catch {
-      // Fall through to the player container and legacy iOS video API.
-    }
-
+      if (box.requestFullscreen) { await box.requestFullscreen(); entered = true; }
+      else if (box.webkitRequestFullscreen) { await box.webkitRequestFullscreen(); entered = true; }
+    } catch { entered = false; }
     if (!entered) {
-      try {
-        if (box?.requestFullscreen) {
-          await box.requestFullscreen();
-          entered = true;
-        } else if (box?.webkitRequestFullscreen) {
-          await box.webkitRequestFullscreen();
-          entered = true;
-        }
-      } catch {
-        // Try the legacy iPhone/iPad video fullscreen API below.
-      }
+      // Embedded WebViews may deny the fullscreen API; keep the whole player visible
+      // using the fixed in-page landscape surface.
+      setFull(true);
     }
-
-    if (!entered) {
-      try {
-        video?.webkitEnterFullscreen?.();
-        entered = Boolean(video?.webkitEnterFullscreen);
-      } catch {
-        // Keep inline playback available if this browser blocks fullscreen.
-      }
-    }
-
-    if (entered) {
-      const orientation = screen.orientation as unknown as OrientationLock;
-      try {
-        await orientation?.lock?.("landscape");
-      } catch {
-        // Fullscreen can still work even when orientation locking is unsupported.
-      }
-    }
+    await lockLandscape();
+    window.setTimeout(() => {
+      if (!window.matchMedia("(orientation: landscape)").matches) setCssRotated(true);
+    }, 350);
   };
-
-  useEffect(() => {
-    const onChange = () => {
-      const active = Boolean(document.fullscreenElement);
-      setFull(active);
-      if (!active) (screen.orientation as unknown as OrientationLock)?.unlock?.();
-    };
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-
-  useEffect(() => {
-    const media = window.matchMedia("(orientation: landscape)");
-    const onRotate = (event: MediaQueryListEvent) => {
-      const video = videoRef.current;
-      if (!video || video.paused) return;
-      if (event.matches && !document.fullscreenElement) void goFullscreen();
-      if (!event.matches && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    };
-    media.addEventListener("change", onRotate);
-    return () => media.removeEventListener("change", onRotate);
-  }, []);
+  const leaveFullscreen = async () => {
+    setCssRotated(false);
+    if (document.fullscreenElement) {
+      try { await document.exitFullscreen(); } catch { /* restore CSS/native state regardless */ }
+    }
+    setFull(false);
+    setManualLandscape(false);
+    await unlockOrientation();
+  };
 
   useEffect(() => {
     const onSeek = (e: Event) => {
@@ -316,12 +309,31 @@ export function Player({
   };
 
   const leave = async () => {
-    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    await leaveFullscreen();
     onExit?.();
   };
+  useEffect(() => {
+    if (!nativeApp) return;
+    let handle: { remove: () => Promise<void> } | undefined;
+    void App.addListener("backButton", () => {
+      if (full) void leaveFullscreen();
+      else void leave();
+    }).then((listener) => { handle = listener; });
+    return () => { void handle?.remove(); };
+  }, [nativeApp, full]);
+  const rotateScreen = async () => { const next = !manualLandscape; setManualLandscape(next); try { if (nativeApp) await ScreenOrientation.lock({ orientation: next ? "landscape" : "portrait" }); else await screen.orientation?.lock(next ? "landscape" : "portrait"); } catch { /* orientation lock not supported in this browser */ } };
+  const cycleAspect = () => {
+    const nextMode = fit === "stretch" ? "full" : fit === "full" ? "fit" : "stretch";
+    setFit(nextMode);
+    setToast(nextMode === "stretch" ? "Switched to Stretch" : nextMode === "full" ? "Switched to Crop" : "Switched to Fit to Screen");
+    window.setTimeout(() => setToast(""), 1500);
+  };
+  const togglePlay = () => { if (locked) return; const v = videoRef.current; if (!v || locked) return; if (v.paused) void v.play().catch(() => {}); else v.pause(); };
+  const seekBy = (seconds: number) => { if (locked) return; const v = videoRef.current; if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + seconds)); };
+  useEffect(() => { const update = () => setClock(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })); update(); const id = window.setInterval(update, 30000); return () => window.clearInterval(id); }, []);
+  useEffect(() => { let active = true; const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; addEventListener: (name: string, fn: () => void) => void }> }; void nav.getBattery?.().then(b => { if (!active) return; const sync = () => setBatteryLevel(Math.round(b.level * 100)); sync(); b.addEventListener("levelchange", sync); }).catch(() => {}); return () => { active = false; }; }, []);
 
-  const chip =
-    "inline-flex items-center gap-1.5 rounded-md border border-border bg-background/80 px-2.5 py-1.5 text-xs text-foreground";
+  const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-background/80 px-3 py-2 text-xs text-foreground";
 
   return (
     <div
@@ -335,7 +347,8 @@ export function Player({
       onPointerUp={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
-      className="relative isolate z-40 bg-black"
+      className={`relative isolate z-40 bg-black ${full ? "fixed inset-0 z-[9998] h-dvh w-full" : ""} ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
+      style={cssRotated ? { position: "fixed", left: "100vw", top: 0, width: "100dvh", height: "100vw", transform: "rotate(90deg)", transformOrigin: "top left", zIndex: 9999 } : undefined}
     >
       {/* Sharpening filters that make low resolution films look crisper on the viewer's phone. */}
       <svg aria-hidden="true" width="0" height="0" className="absolute">
@@ -346,11 +359,10 @@ export function Player({
           <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0" />
         </filter>
       </svg>
-      <div className={`relative overflow-hidden ${full ? "flex h-dvh w-full items-center justify-center bg-black" : "mx-auto aspect-video w-full max-w-[1600px]"}`}>
+      <div className={`relative overflow-hidden ${full ? "flex h-full w-full items-center justify-center bg-black" : "mx-auto aspect-video w-full max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
         <video
           ref={videoRef}
           src={src}
-          controls
           crossOrigin={corsOk ? "anonymous" : undefined}
           autoPlay
           playsInline
@@ -386,6 +398,8 @@ export function Player({
           }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
+            setCurrentTime(v.currentTime);
+            setDuration(Number.isFinite(v.duration) ? v.duration : 0);
             report(v);
             if (Number.isFinite(v.duration) && v.duration > 0) {
               const percent = Math.min(100, Math.floor((v.currentTime / v.duration) * 100));
@@ -407,7 +421,7 @@ export function Player({
               setRemaining(left <= 60 ? Math.ceil(left) : null);
             }
           }}
-          onPause={(e) => { report(e.currentTarget, true); setShown(true); }}
+          onPause={(e) => { report(e.currentTarget, true); setShown(true); setPlaying(false); }}
           onPlay={() => {
             if (!startedRef.current) {
               startedRef.current = true;
@@ -419,8 +433,10 @@ export function Player({
               });
             }
             wake();
+            setPlaying(true);
             if (audioGraph.current?.ctx.state === "suspended") void audioGraph.current.ctx.resume();
           }}
+          onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
           onWaiting={(e) => onStall(e.currentTarget)}
           onStalled={(e) => onStall(e.currentTarget)}
           onEnded={(e) => {
@@ -436,7 +452,7 @@ export function Player({
           }}
 
           style={{ filter: PICTURE[picture].filter }}
-          className={`h-full w-full bg-black ${fit === "full" ? "object-cover object-[center_100%]" : fit === "stretch" ? "object-fill" : "object-contain"}`}
+          className={`h-full w-full bg-black ${audioOnly ? "opacity-0" : ""} ${fit === "full" ? "object-cover" : fit === "stretch" ? "object-fill" : "object-contain"}`}
         >
           {tracks.filter((t) => local[t.lang]).map((t) => (
             <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} />
@@ -444,7 +460,7 @@ export function Player({
         </video>
         {buffering ? (
           <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-md bg-background/85 px-3 py-1.5 text-xs text-foreground">
-            Weak signal, loading...
+            Loading...
           </div>
         ) : null}
       </div>
@@ -456,55 +472,43 @@ export function Player({
         </div>
       ) : null}
 
+      {toast ? <div className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-4 py-2 text-xs font-medium text-white">{toast}</div> : null}
+      <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-5 transition-opacity ${shown || !playing ? "opacity-100" : "opacity-0"}`}>
+        <div className="pointer-events-auto flex items-center gap-3 text-white">
+          <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
+          {tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
+          <button type="button" onClick={() => full ? void leaveFullscreen() : void goFullscreen()} disabled={locked} aria-label={full ? "Exit full screen" : "Full screen"} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40">{full ? <Minimize2 className="size-5"/> : <Maximize2 className="size-5"/>}</button>
+          <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} disabled={locked} aria-label="More player options" className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><MoreVertical className="size-5"/></button>
+          {full ? <span className="hidden items-center gap-1 text-xs sm:inline-flex">{clock}<BatteryFull className="size-4"/>{batteryLevel !== null ? `${batteryLevel}%` : ""}</span> : null}
+        </div>
+        <div className="pointer-events-auto flex items-center justify-center gap-7 text-white">
+          <button type="button" aria-label="Back 10 seconds" title="Back 10 seconds" onClick={() => seekBy(-10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55 disabled:opacity-40"><SkipBack className="size-6"/></button>
+          <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} className="grid size-16 place-items-center rounded-full bg-black/65 ring-1 ring-white/30"><>{playing ? <Pause className="size-8 fill-white"/> : <Play className="size-8 fill-white"/>}</></button>
+          <button type="button" aria-label="Forward 10 seconds" title="Forward 10 seconds" onClick={() => seekBy(10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55 disabled:opacity-40"><SkipForward className="size-6"/></button>
+        </div>
+        <div className="pointer-events-auto flex flex-col gap-3 text-white">
+          <div className="flex items-center gap-3 text-xs tabular-nums">
+            <span>{formatTime(currentTime)}</span>
+            <input aria-label="Seek video" type="range" min="0" max={Math.max(duration,1)} step="0.1" value={Math.min(currentTime,duration || 0)} disabled={locked} onChange={e => { if(videoRef.current) videoRef.current.currentTime=Number(e.target.value); }} className="h-1 min-w-0 flex-1 accent-white"/>
+            <span>{formatTime(duration)}</span>
+            {full ? <button type="button" aria-label="Playlist" disabled className="grid size-10 place-items-center rounded-full bg-black/45 opacity-40"><ListVideo className="size-5"/></button> : null}
+          </div>
+          <div className="flex items-center justify-center gap-2 sm:gap-4">
+            <button type="button" aria-label="Lock controls" onClick={() => setLocked(v => { const next = !v; if (next) { setAudioOpen(false); setSpeedOpen(false); setSubOpen(false); setPictureOpen(false); } return next; })} className="grid size-11 place-items-center rounded-full bg-black/60">{locked ? <Lock className="size-5 text-amber-400"/> : <Lock className="size-5"/>}</button>
+            <button type="button" aria-label="Mute" onClick={() => { const v=videoRef.current; if(v) v.muted=!v.muted; }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60">{muted ? <VolumeX className="size-5"/> : <Volume2 className="size-5"/>}</button>
+            <button type="button" aria-label="Rotate screen" onClick={() => void rotateScreen()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
+            <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "fit" ? "FIT" : fit === "full" ? "CROP" : "FILL"}</button>
+            <button type="button" aria-label="Playback speed" onClick={() => setSpeed(v => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length])} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-40">{speed}x</button>
+            <button type="button" aria-label="Audio only" onClick={() => setAudioOnly(v => !v)} disabled={locked} className={`grid size-11 place-items-center rounded-full bg-black/60 ${audioOnly ? "text-amber-400" : ""}`}><Headphones className="size-5"/></button>
+            <button type="button" aria-label="Unavailable player feature" disabled className="grid size-11 place-items-center rounded-full bg-black/30 opacity-30"><ListVideo className="size-5"/></button>
+          </div>
+        </div>
+      </div>
       <div style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingLeft: "max(0.5rem, env(safe-area-inset-left))", paddingRight: "max(0.5rem, env(safe-area-inset-right))" }} className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 transition-opacity duration-300 motion-reduce:transition-none sm:p-3 ${shown || speedOpen || subOpen || audioOpen || pictureOpen ? "opacity-100" : "invisible opacity-0"}`}>
         <div className="flex min-w-0 max-w-[45%] flex-col items-start gap-1">
-        <button type="button" onClick={() => void leave()} className={`pointer-events-auto ${chip}`}>
-          <ArrowLeft className="size-4" strokeWidth={1.5} />
-          Back
-        </button>
-        {title ? <div className="max-w-full rounded-sm bg-background/80 px-2 py-1 text-xs text-foreground"><p className="break-words">{title}</p>{episodeLabel ? <p className="mt-1 font-semibold text-primary">{episodeLabel}</p> : null}</div> : null}
         </div>
         <div className="pointer-events-auto flex min-w-0 flex-col items-end gap-2">
-          <div className="flex flex-wrap justify-end gap-1.5">
-            {tracks.length > 0 ? (
-              <button
-                type="button"
-                aria-label="Choose subtitles"
-                aria-pressed={subtitle !== "off"}
-                onClick={() => { setSubOpen((v) => !v); setSpeedOpen(false); }}
-                className={`${chip} font-semibold ${subtitle !== "off" ? "border-primary text-primary" : ""}`}
-              >
-                <Subtitles className="size-4" strokeWidth={1.5} />
-                CC
-              </button>
-            ) : null}
-            <button type="button" onClick={() => { setAudioOpen((v) => !v); setSubOpen(false); setSpeedOpen(false); setPictureOpen(false); }} className={chip}>
-              Audio
-            </button>
-            <button
-              type="button"
-              aria-pressed={picture !== "normal" && picture !== "hd"}
-              onClick={() => { setPictureOpen((v) => !v); setSubOpen(false); setSpeedOpen(false); setAudioOpen(false); }}
-              className={`${chip} ${picture !== "normal" && picture !== "hd" ? "border-primary text-primary" : ""}`}
-            >
-              Picture
-            </button>
-            <button type="button" onClick={() => { setSpeedOpen((v) => !v); setSubOpen(false); setAudioOpen(false); setPictureOpen(false); }} className={chip}>
-              <Gauge className="size-4" strokeWidth={1.5} />
-              {speed}x
-            </button>
-            <button
-              type="button"
-              onClick={() => setFit((v) => (v === "fit" ? "full" : v === "full" ? "stretch" : "fit"))}
-              aria-label="Change picture size"
-              className={`${chip} ${fit !== "fit" ? "border-primary text-primary" : ""}`}
-            >
-              {fit === "fit" ? "Fit" : fit === "full" ? "Full" : "Stretch"}
-            </button>
-            <button type="button" onClick={() => void goFullscreen()} aria-label="Full screen" className={chip}>
-              <Maximize2 className="size-4" strokeWidth={1.5} />
-            </button>
-          </div>
           {speedOpen ? (
             <div className="rounded-md border border-border bg-background p-1">
               {SPEEDS.map((s) => (
