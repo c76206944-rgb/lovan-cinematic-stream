@@ -14,6 +14,34 @@ export type SubtitleTrack = { label: string; lang: string; url: string };
 export type OnlineSubtitleMatch = { fileId: number; release: string; downloads: number; hearingImpaired: boolean };
 const NO_TRACKS: SubtitleTrack[] = [];
 
+type SubtitleCue = { start: number; end: number; text: string };
+function parseSubtitleCues(source: string): SubtitleCue[] {
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const toSeconds = (stamp: string) => {
+    const parts = stamp.replace(",", ".").split(":").map(Number);
+    if (parts.some((part) => !Number.isFinite(part))) return NaN;
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    return NaN;
+  };
+  const cues: SubtitleCue[] = [];
+  for (const block of text.split(/\n\s*\n/)) {
+    const lines = block.split("\n").map((line) => line.trim()).filter(Boolean);
+    const timingIndex = lines.findIndex((line) => line.includes("-->"));
+    if (timingIndex < 0) continue;
+    const timing = lines[timingIndex]!.match(/((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3})\s*-->\s*((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3})/);
+    if (!timing) continue;
+    const start = toSeconds(timing[1]!);
+    const end = toSeconds(timing[2]!);
+    const cueText = lines.slice(timingIndex + 1).join("\n")
+      .replace(/<br\s*\/?\s*>/gi, "\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start && cueText) cues.push({ start, end, text: cueText });
+  }
+  return cues;
+}
+
 const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
 
 type AudioOption = { index: number; label: string; enabled: boolean };
@@ -21,11 +49,8 @@ type AudioTrackList = { length: number; [i: number]: { label: string; language: 
 
 /** Picture modes run on the viewer's device: no extra data, no buffering. */
 const PICTURE = {
-  hd: { label: "HD Clarity", filter: "url(#lovan-sharpen) contrast(1.06) saturate(1.08)" },
-  ultra: { label: "HD Clarity Max", filter: "url(#lovan-sharpen-max) contrast(1.08) saturate(1.1) brightness(1.02)" },
   normal: { label: "Original", filter: "none" },
-  bright: { label: "Bright boost", filter: "brightness(1.15) contrast(1.05) saturate(1.05)" },
-  vivid: { label: "Vivid and crisp", filter: "contrast(1.12) saturate(1.15) brightness(1.04)" },
+  bright: { label: "Bright", filter: "brightness(1.15)" },
 } as const;
 type PictureMode = keyof typeof PICTURE;
 
@@ -94,6 +119,7 @@ export function Player({
   const [onlineMatches, setOnlineMatches] = useState<OnlineSubtitleMatch[]>([]);
   const [onlineLoading, setOnlineLoading] = useState(false);
   const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [onlineSearched, setOnlineSearched] = useState(false);
   const [subtitle, setSubtitle] = useState<string>("off");
   // Fit shows the whole picture; Full fills the screen while keeping the subtitle zone visible; Stretch fills without cropping.
   const [fit, setFit] = useState<"fit" | "full" | "stretch">("fit");
@@ -156,10 +182,7 @@ export function Player({
     startedRef.current = false;
     progressMarksRef.current.clear();
   }, [src]);
-  useEffect(() => {
-    const saved = localStorage.getItem("lovan-picture") as PictureMode | null;
-    if (saved && saved in PICTURE) setPicture(saved);
-  }, []);
+  // Original is always the starting picture; brightness is an optional per-playback choice.
   const formatTime = (seconds: number) => { if (!Number.isFinite(seconds) || seconds < 0) return "0:00"; const m = Math.floor(seconds / 60); const s = Math.floor(seconds % 60); return `${m}:${String(s).padStart(2, "0")}`; };
   const report = (v: HTMLVideoElement, force = false) => {
     if (!onProgress) return;
@@ -234,54 +257,41 @@ export function Player({
     if (video) video.playbackRate = speed;
   }, [speed]);
 
-  // Subtitle files are copied into the page so the browser never blocks them.
-  const [local, setLocal] = useState<Record<string, string>>({});
+  // Parse captions ourselves instead of relying on native text-track rendering,
+  // which is inconsistent in mobile landscape and CSS-rotated fullscreen.
+  const [cueTracks, setCueTracks] = useState<Record<string, SubtitleCue[]>>({});
   useEffect(() => {
     let alive = true;
-    const made: string[] = [];
-    void Promise.all(
-      tracks.map(async (t) => {
-        try {
-          const raw = await (await fetch(t.url)).text();
-          // Preserve original cue timing and placement; fixed line offsets can
-          // push captions outside the visible area in landscape.
-          const url = URL.createObjectURL(new Blob([raw], { type: "text/vtt" }));
-          made.push(url);
-          return [t.lang, url] as const;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((pairs) => {
+    void Promise.all(tracks.map(async (track) => {
+      try {
+        const response = await fetch(track.url);
+        if (!response.ok) throw new Error("Subtitle file unavailable");
+        const source = await response.text();
+        return [track.lang, parseSubtitleCues(source)] as const;
+      } catch {
+        return [track.lang, []] as const;
+      }
+    })).then((entries) => {
       if (!alive) return;
-      setLocal(Object.fromEntries(pairs.filter((p): p is readonly [string, string] => Boolean(p))));
-      // Turn on the viewer's last choice, otherwise English, otherwise the first track.
+      setCueTracks(Object.fromEntries(entries));
       const saved = localStorage.getItem("lovan-subtitle");
       if (saved === "off") return;
-      const pick = tracks.find((t) => t.lang === saved) ?? tracks.find((t) => t.lang.slice(0, 2).toLowerCase() === "en") ?? tracks[0];
-      if (pick) setSubtitle(pick.lang);
+      const selected = tracks.find((track) => track.lang.toLowerCase() === saved?.toLowerCase())
+        ?? tracks.find((track) => track.lang.slice(0, 2).toLowerCase() === "en")
+        ?? tracks[0];
+      if (selected) setSubtitle(selected.lang);
     });
-    return () => {
-      alive = false;
-      made.forEach((u) => URL.revokeObjectURL(u));
-    };
+    return () => { alive = false; };
   }, [tracks]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const list = video.textTracks;
-    for (let i = 0; i < list.length; i += 1) {
-      const track = list[i];
-      if (track) track.mode = subtitle !== "off" && track.language.toLowerCase() === subtitle.toLowerCase() ? "showing" : "disabled";
-    }
-  }, [subtitle, local]);
 
   const chooseSubtitle = (lang: string) => {
     setSubtitle(lang);
     setSubOpen(false);
     localStorage.setItem("lovan-subtitle", lang);
   };
+
+  const activeTrackCues = Object.entries(cueTracks).find(([lang]) => lang.toLowerCase() === subtitle.toLowerCase())?.[1] ?? [];
+  const activeCue = subtitle === "off" ? "" : activeTrackCues.find((cue) => currentTime >= cue.start && currentTime < cue.end)?.text ?? "";
 
   const readAudio = () => {
     const list = (videoRef.current as (HTMLVideoElement & { audioTracks?: AudioTrackList }) | null)?.audioTracks;
@@ -461,10 +471,15 @@ export function Player({
           style={{ filter: PICTURE[picture].filter }}
           className={`lovan-video h-full w-full bg-black ${audioOnly ? "opacity-0" : ""} ${fit === "stretch" ? "object-fill" : fit === "full" ? "object-cover" : "object-contain"}`}
         >
-          {tracks.filter((t) => local[t.lang]).map((t) => (
-            <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} default={t.lang === subtitle} onLoad={(e) => { e.currentTarget.track.mode = subtitle !== "off" && t.lang.toLowerCase() === subtitle.toLowerCase() ? "showing" : "disabled"; }} />
-          ))}
+
         </video>
+        {activeCue && !audioOnly ? (
+          <div aria-live="off" className="pointer-events-none absolute bottom-[16%] left-1/2 z-10 w-[90%] max-w-4xl -translate-x-1/2 text-center">
+            <span className="inline-block rounded-md bg-black/75 px-3 py-1.5 text-white shadow-lg whitespace-pre-line text-[clamp(13px,2.8vh,22px)] leading-snug font-medium">
+              {activeCue}
+            </span>
+          </div>
+        ) : null}
         {buffering ? (
           <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-md bg-background/85 px-3 py-1.5 text-xs text-foreground">
             Loading...
@@ -506,6 +521,7 @@ export function Player({
             <button type="button" aria-label="Mute" onClick={() => { const v=videoRef.current; if(v) v.muted=!v.muted; }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60">{muted ? <VolumeX className="size-5"/> : <Volume2 className="size-5"/>}</button>
             <button type="button" aria-label="Rotate screen" onClick={() => void rotateScreen()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
             <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "fit" ? "FIT" : fit === "full" ? "CROP" : "FILL"}</button>
+            <button type="button" aria-label="Picture settings" onClick={() => { setPictureOpen(v => !v); setAudioOpen(false); setSpeedOpen(false); setSubOpen(false); }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">PIC</button>
             <button type="button" aria-label="Playback speed" onClick={() => setSpeed(v => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length])} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-40">{speed}x</button>
             <button type="button" aria-label="Audio only" onClick={() => setAudioOnly(v => !v)} disabled={locked} className={`grid size-11 place-items-center rounded-full bg-black/60 ${audioOnly ? "text-amber-400" : ""}`}><Headphones className="size-5"/></button>
             <button type="button" aria-label="Unavailable player feature" disabled className="grid size-11 place-items-center rounded-full bg-black/30 opacity-30"><ListVideo className="size-5"/></button>
@@ -572,7 +588,7 @@ export function Player({
                 <button
                   key={m}
                   type="button"
-                  onClick={() => { setPicture(m); setPictureOpen(false); localStorage.setItem("lovan-picture", m); }}
+                  onClick={() => { setPicture(m); setPictureOpen(false); }}
                   className={`block w-40 rounded px-2 py-1 text-left text-xs ${m === picture ? "text-primary" : "text-foreground"}`}
                 >
                   {PICTURE[m].label}
@@ -602,16 +618,16 @@ export function Player({
               {onSearchOnline ? (
                 <div className="mt-1 border-t border-border pt-1">
                   <button type="button" disabled={onlineLoading} onClick={async () => {
-                    setOnlineLoading(true); setOnlineError(null); setOnlineMatches([]);
-                    try { setOnlineMatches(await onSearchOnline()); }
-                    catch (error) { setOnlineError(error instanceof Error ? error.message : "Subtitle search failed."); }
+                    setOnlineLoading(true); setOnlineError(null); setOnlineMatches([]); setOnlineSearched(false);
+                    try { setOnlineMatches(await onSearchOnline()); setOnlineSearched(true); }
+                    catch (error) { setOnlineError(error instanceof Error ? error.message : "Subtitle search failed."); setOnlineSearched(true); }
                     finally { setOnlineLoading(false); }
                   }} className="block w-48 rounded px-2 py-2 text-left text-xs font-semibold text-primary disabled:opacity-50">
                     {onlineLoading ? "Searching…" : "Search online subtitles"}
                   </button>
                   {onlineError ? <p className="max-w-48 px-2 py-1 text-xs text-destructive">{onlineError}</p> : null}
-                  {!onlineLoading && onlineMatches.length === 0 && !onlineError ? (
-                    <p className="max-w-48 px-2 py-2 text-xs text-muted-foreground">No matching English subtitles found. Try again later.</p>
+                  {onlineSearched && !onlineLoading && onlineMatches.length === 0 && !onlineError ? (
+                    <p className="max-w-48 px-2 py-2 text-xs text-muted-foreground">No matching English subtitles found. Try another search.</p>
                   ) : null}
                   {onlineMatches.map((match) => (
                     <button key={match.fileId} type="button" disabled={onlineLoading} onClick={async () => {
@@ -624,7 +640,6 @@ export function Player({
                       <span className="text-[10px] text-muted-foreground">{match.downloads.toLocaleString()} downloads{match.hearingImpaired ? " · SDH" : ""}</span>
                     </button>
                   ))}
-                  {!onlineLoading && onlineMatches.length === 0 && !onlineError ? null : null}
                 </div>
               ) : null}
             </div>
