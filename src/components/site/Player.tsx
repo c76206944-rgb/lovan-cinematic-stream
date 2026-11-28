@@ -16,7 +16,7 @@ const NO_TRACKS: SubtitleTrack[] = [];
 
 type SubtitleCue = { start: number; end: number; text: string };
 function parseSubtitleCues(source: string): SubtitleCue[] {
-  const text = source.replace(/^\\uFEFF/, "").replace(/\\r\\n?/g, "\\n");
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const toSeconds = (stamp: string) => {
     const parts = stamp.replace(",", ".").split(":").map(Number);
     if (parts.some((part) => !Number.isFinite(part))) return NaN;
@@ -25,16 +25,16 @@ function parseSubtitleCues(source: string): SubtitleCue[] {
     return NaN;
   };
   const cues: SubtitleCue[] = [];
-  for (const block of text.split(/\\n\\s*\\n/)) {
-    const lines = block.split("\\n").map((line) => line.trim()).filter(Boolean);
+  for (const block of text.split(/\n\s*\n/)) {
+    const lines = block.split("\n").map((line) => line.trim()).filter(Boolean);
     const timingIndex = lines.findIndex((line) => line.includes("-->"));
     if (timingIndex < 0) continue;
-    const timing = lines[timingIndex]!.match(/((?:\\d{1,2}:)?\\d{2}:\\d{2}[.,]\\d{3})\\s*-->\\s*((?:\\d{1,2}:)?\\d{2}:\\d{2}[.,]\\d{3})/);
+    const timing = lines[timingIndex]!.match(/((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3})\s*-->\s*((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3})/);
     if (!timing) continue;
     const start = toSeconds(timing[1]!);
     const end = toSeconds(timing[2]!);
-    const cueText = lines.slice(timingIndex + 1).join("\\n")
-      .replace(/<br\\s*\\/?\s*>/gi, "\\n")
+    const cueText = lines.slice(timingIndex + 1).join("\n")
+      .replace(/<br\s*\/?\s*>/gi, "\n")
       .replace(/<[^>]*>/g, "")
       .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
     if (Number.isFinite(start) && Number.isFinite(end) && end > start && cueText) cues.push({ start, end, text: cueText });
