@@ -122,7 +122,7 @@ export function Player({
   const [onlineSearched, setOnlineSearched] = useState(false);
   const [subtitle, setSubtitle] = useState<string>("off");
   // Fit shows the whole picture; Full fills the screen while keeping the subtitle zone visible; Stretch fills without cropping.
-  const [fit, setFit] = useState<"fit" | "full" | "stretch">("fit");
+  const [fit, setFit] = useState<"stretch" | "fit" | "full">("stretch");
   const [locked, setLocked] = useState(false);
   const [muted, setMuted] = useState(false);
   const [audioOnly, setAudioOnly] = useState(false);
@@ -327,8 +327,10 @@ export function Player({
     return () => { void handle?.remove(); };
   }, [nativeApp, full]);
   const rotateScreen = async () => { const next = !manualLandscape; setManualLandscape(next); try { if (nativeApp) await ScreenOrientation.lock({ orientation: next ? "landscape" : "portrait" }); else await screen.orientation?.lock(next ? "landscape" : "portrait"); } catch { /* orientation lock not supported in this browser */ } };
+  const closeMenus = () => { setPictureOpen(false); setSubOpen(false); setAudioOpen(false); setSpeedOpen(false); };
   const cycleAspect = () => {
-    const nextMode = fit === "stretch" ? "full" : fit === "full" ? "fit" : "stretch";
+    closeMenus();
+    const nextMode = fit === "stretch" ? "fit" : fit === "fit" ? "full" : "stretch";
     setFit(nextMode);
     setToast(nextMode === "stretch" ? "Switched to Stretch" : nextMode === "full" ? "Switched to Crop" : "Switched to Fit to Screen");
     window.setTimeout(() => setToast(""), 1500);
@@ -338,6 +340,14 @@ export function Player({
   useEffect(() => { const update = () => setClock(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })); update(); const id = window.setInterval(update, 30000); return () => window.clearInterval(id); }, []);
   useEffect(() => { let active = true; const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; addEventListener: (name: string, fn: () => void) => void }> }; void nav.getBattery?.().then(b => { if (!active) return; const sync = () => setBatteryLevel(Math.round(b.level * 100)); sync(); b.addEventListener("levelchange", sync); }).catch(() => {}); return () => { active = false; }; }, []);
 
+  useEffect(() => {
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (boxRef.current && !boxRef.current.contains(event.target as Node)) closeMenus();
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
+  }, []);
+
   const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-background/80 px-3 py-2 text-xs text-foreground";
 
   return (
@@ -345,7 +355,7 @@ export function Player({
       ref={boxRef}
       data-no-ads="true"
       onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => { e.stopPropagation(); wake(); }}
+      onPointerDown={(e) => { e.stopPropagation(); wake(); if (!(e.target as HTMLElement).closest("[data-player-menu-trigger], [data-player-menu-panel]")) closeMenus(); }}
       onPointerMove={wake}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -488,7 +498,7 @@ export function Player({
         <div className="pointer-events-auto flex items-center gap-3 text-white">
           <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
-          {titleId ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
+          {titleId ? <button type="button" onClick={() => { setSubOpen(v => !v); setPictureOpen(false); setAudioOpen(false); setSpeedOpen(false); }} data-player-menu-trigger="true" disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : tracks.length ? <button type="button" onClick={() => { setSubOpen(v => !v); setPictureOpen(false); setAudioOpen(false); setSpeedOpen(false); }} data-player-menu-trigger="true" disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
           <button type="button" onClick={() => full ? void leaveFullscreen() : void goFullscreen()} disabled={locked} aria-label={full ? "Exit full screen" : "Full screen"} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40">{full ? <Minimize2 className="size-5"/> : <Maximize2 className="size-5"/>}</button>
           <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} disabled={locked} aria-label="More player options" className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><MoreVertical className="size-5"/></button>
           {full ? <span className="hidden items-center gap-1 text-xs sm:inline-flex">{clock}<BatteryFull className="size-4"/>{batteryLevel !== null ? `${batteryLevel}%` : ""}</span> : null}
@@ -509,8 +519,8 @@ export function Player({
             <button type="button" aria-label="Lock controls" onClick={() => setLocked(v => { const next = !v; if (next) { setAudioOpen(false); setSpeedOpen(false); setSubOpen(false); setPictureOpen(false); } return next; })} className="grid size-11 place-items-center rounded-full bg-black/60">{locked ? <Lock className="size-5 text-amber-400"/> : <Lock className="size-5"/>}</button>
             <button type="button" aria-label="Mute" onClick={() => { const v=videoRef.current; if(v) v.muted=!v.muted; }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60">{muted ? <VolumeX className="size-5"/> : <Volume2 className="size-5"/>}</button>
             <button type="button" aria-label="Rotate screen" onClick={() => void rotateScreen()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
-            <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "fit" ? "FIT" : fit === "full" ? "CROP" : "FILL"}</button>
-            <button type="button" aria-label="Picture settings" onClick={() => { setPictureOpen(v => !v); setAudioOpen(false); setSpeedOpen(false); setSubOpen(false); }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">PIC</button>
+            <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "stretch" ? "FILL" : fit === "full" ? "CROP" : "FIT"}</button>
+            <button type="button" aria-label="Picture settings" onClick={() => { setPictureOpen(v => !v); setAudioOpen(false); setSpeedOpen(false); setSubOpen(false); }} data-player-menu-trigger="true" disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">PIC</button>
             <button type="button" aria-label="Playback speed" onClick={() => setSpeed(v => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length])} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-40">{speed}x</button>
             <button type="button" aria-label="Audio only" onClick={() => setAudioOnly(v => !v)} disabled={locked} className={`grid size-11 place-items-center rounded-full bg-black/60 ${audioOnly ? "text-amber-400" : ""}`}><Headphones className="size-5"/></button>
             <button type="button" aria-label="Unavailable player feature" disabled className="grid size-11 place-items-center rounded-full bg-black/30 opacity-30"><ListVideo className="size-5"/></button>
@@ -572,7 +582,7 @@ export function Player({
             </div>
           ) : null}
           {pictureOpen ? (
-            <div className="rounded-md border border-border bg-background p-1">
+            <div data-player-menu-panel="true" className="rounded-md border border-border bg-background p-1">
               {(Object.keys(PICTURE) as PictureMode[]).map((m) => (
                 <button
                   key={m}
@@ -586,7 +596,7 @@ export function Player({
             </div>
           ) : null}
           {subOpen ? (
-            <div className="max-h-64 overflow-y-auto rounded-md border border-border bg-background p-1">
+            <div data-player-menu-panel="true" className="max-h-64 overflow-y-auto rounded-md border border-border bg-background p-1">
               <button
                 type="button"
                 onClick={() => chooseSubtitle("off")}
