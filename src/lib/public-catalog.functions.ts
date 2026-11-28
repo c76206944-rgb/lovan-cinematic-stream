@@ -323,6 +323,7 @@ export const getTitlePageData = createServerFn({ method: "GET" })
       streamStatus: mapCatalogStreamFields(item).streamStatus,
       tmdbId: item.tmdb_id ?? null,
       imdbId: item.imdb_id ?? null,
+      translatedForUganda: Boolean(item.translated_for_uganda),
       addedAt: item.created_at,
       bytes: item.video_bytes ?? null,
     });
