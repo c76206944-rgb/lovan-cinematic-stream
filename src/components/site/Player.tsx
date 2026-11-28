@@ -10,7 +10,7 @@ import { trackAnalyticsEvent } from "@/lib/analytics";
 type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type FullscreenBox = HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> };
 
-export type SubtitleTrack = { label: string; lang: string; url: string };
+export type SubtitleTrack = { label: string; lang: string; content: string };
 export type OnlineSubtitleMatch = { fileId: number; release: string; downloads: number; hearingImpaired: boolean };
 const NO_TRACKS: SubtitleTrack[] = [];
 
@@ -261,27 +261,16 @@ export function Player({
   // which is inconsistent in mobile landscape and CSS-rotated fullscreen.
   const [cueTracks, setCueTracks] = useState<Record<string, SubtitleCue[]>>({});
   useEffect(() => {
-    let alive = true;
-    void Promise.all(tracks.map(async (track) => {
-      try {
-        const response = await fetch(track.url);
-        if (!response.ok) throw new Error("Subtitle file unavailable");
-        const source = await response.text();
-        return [track.lang, parseSubtitleCues(source)] as const;
-      } catch {
-        return [track.lang, []] as const;
-      }
-    })).then((entries) => {
-      if (!alive) return;
-      setCueTracks(Object.fromEntries(entries));
-      const saved = localStorage.getItem("lovan-subtitle");
-      if (saved === "off") return;
-      const selected = tracks.find((track) => track.lang.toLowerCase() === saved?.toLowerCase())
-        ?? tracks.find((track) => track.lang.slice(0, 2).toLowerCase() === "en")
-        ?? tracks[0];
-      if (selected) setSubtitle(selected.lang);
-    });
-    return () => { alive = false; };
+    // Subtitle text is delivered by the server from private storage. Parsing it
+    // here avoids cross-origin fetch/CORS failures on mobile browsers.
+    const entries = tracks.map((track) => [track.lang, parseSubtitleCues(track.content)] as const);
+    setCueTracks(Object.fromEntries(entries));
+    const saved = localStorage.getItem("lovan-subtitle");
+    if (saved === "off") return;
+    const selected = tracks.find((track) => track.lang.toLowerCase() === saved?.toLowerCase())
+      ?? tracks.find((track) => track.lang.slice(0, 2).toLowerCase() === "en")
+      ?? tracks[0];
+    if (selected) setSubtitle(selected.lang);
   }, [tracks]);
 
   const chooseSubtitle = (lang: string) => {
