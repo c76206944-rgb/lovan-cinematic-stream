@@ -47,9 +47,9 @@ jobs:
           cp public/icon-512.png assets/icon.png
           npx --yes @capacitor/assets generate --android
 
-      - name: Configure Capacitor for lovan.site
+      - name: Configure Capacitor for feature preview
         env:
-          CAPACITOR_SERVER_URL: https://lovan.site
+          CAPACITOR_SERVER_URL: https://lovan-cinematic-stream-kzgv6rv03-c76206944-rgbs-projects.vercel.app
         run: |
           mkdir -p android/app/src/main/assets
           npx cap sync android
@@ -63,7 +63,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: lovan-android-preview-debug-apk
+          name: lovan-android-feature-preview-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
