@@ -342,7 +342,12 @@ export function Player({
 
   useEffect(() => {
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (boxRef.current && !boxRef.current.contains(event.target as Node)) closeMenus();
+      if (boxRef.current && !boxRef.current.contains(event.target as Node)) {
+        setPictureOpen(false);
+        setSubOpen(false);
+        setAudioOpen(false);
+        setSpeedOpen(false);
+      }
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
