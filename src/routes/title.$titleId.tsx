@@ -243,8 +243,7 @@ function TitleDetails() {
   const downloadOnline = useServerFn(downloadViewerSubtitle);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showEmbed, setShowEmbed] = useState(false);
-  const [tracks, setTracks] = useState<{ lang: string; label: string; url: string }[]>([]);
-  const onlineBlobUrls = useRef<string[]>([]);
+  const [tracks, setTracks] = useState<{ lang: string; label: string; content: string }[]>([]);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
   const [startAt, setStartAt] = useState(0);
   const lastRefresh = useRef(0);
@@ -257,8 +256,6 @@ function TitleDetails() {
     setShowEmbed(false);
     setPlayMsg(null);
     setTracks([]);
-    onlineBlobUrls.current.forEach((url) => URL.revokeObjectURL(url));
-    onlineBlobUrls.current = [];
   }, [title.id]);
 
   // The route loader already supplies episodes grouped by this exact series.
@@ -283,15 +280,11 @@ function TitleDetails() {
     const { text } = await downloadOnline({ data: { titleId: title.id, fileId } });
     const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
     const converted = clean.replace(/(\d{1,2}:)?\d{2}:\d{2},(\d{3})/g, (stamp) => stamp.replace(",", "."));
-    const vtt = clean.startsWith("WEBVTT") ? clean : `WEBVTT\n\n${converted}`;
-    if (!vtt.includes("-->")) throw new Error("This subtitle file has no readable captions.");
-    const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt;charset=utf-8" }));
-    onlineBlobUrls.current.push(url);
-    // Use a valid BCP-47 language tag. The old "en-online-123" value was not
-    // a valid language tag, so browsers could expose an empty track.language
-    // and the player's language comparison never enabled the captions.
+    const content = clean.startsWith("WEBVTT") ? clean : `WEBVTT\n\n${converted}`;
+    if (!content.includes("-->")) throw new Error("This subtitle file has no readable captions.");
+    // Keep downloaded captions as text; the player no longer needs a blob URL.
     const lang = "en";
-    const track = { lang, label: "English · OpenSubtitles", url };
+    const track = { lang, label: "English · OpenSubtitles", content };
     localStorage.setItem("lovan-subtitle", lang);
     setTracks((current) => [...current.filter((item) => item.lang.toLowerCase().slice(0, 2) !== "en"), track]);
     return track;
