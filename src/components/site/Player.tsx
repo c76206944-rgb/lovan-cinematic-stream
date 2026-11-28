@@ -365,7 +365,7 @@ export function Player({
         </filter>
       </svg>
       <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full ? "flex items-center justify-center" : "md:mx-auto md:aspect-video md:h-auto md:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
-        <style>{`@media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); background-color: rgba(0,0,0,.72); color: #fff; text-shadow: 0 1px 2px #000; } }`}</style>
+        <style>{`@media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); background-color: rgba(0,0,0,.72); color: #fff; text-shadow: 0 1px 2px #000; } } @media (orientation: landscape) and (max-width: 900px) { .lovan-subtitle-overlay { bottom: max(8%, calc(env(safe-area-inset-bottom) + 3rem)); z-index: 100; } .lovan-subtitle-text { font-size: clamp(14px, 3vh, 24px); } }`}</style>
         <video
           ref={videoRef}
           src={src}
@@ -463,8 +463,8 @@ export function Player({
 
         </video>
         {activeCue && !audioOnly ? (
-          <div aria-live="off" className="pointer-events-none absolute bottom-[16%] left-1/2 z-10 w-[90%] max-w-4xl -translate-x-1/2 text-center">
-            <span className="inline-block rounded-md bg-black/75 px-3 py-1.5 text-white shadow-lg whitespace-pre-line text-[clamp(13px,2.8vh,22px)] leading-snug font-medium">
+          <div aria-live="off" className="lovan-subtitle-overlay pointer-events-none absolute bottom-[16%] left-1/2 z-[100] w-[90%] max-w-4xl -translate-x-1/2 text-center">
+            <span className="lovan-subtitle-text inline-block rounded-md bg-black/75 px-3 py-1.5 text-white shadow-lg whitespace-pre-line text-[clamp(13px,2.8vh,22px)] leading-snug font-medium">
               {activeCue}
             </span>
           </div>
