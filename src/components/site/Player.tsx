@@ -466,7 +466,7 @@ export function Player({
           className={`h-full w-full bg-black ${audioOnly ? "opacity-0" : ""} ${fit === "full" ? "object-cover" : fit === "stretch" ? "object-fill" : "object-contain"}`}
         >
           {tracks.filter((t) => local[t.lang]).map((t) => (
-            <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} />
+            <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} default={t.lang === subtitle} />
           ))}
         </video>
         {buffering ? (
@@ -614,6 +614,9 @@ export function Player({
                     {onlineLoading ? "Searching…" : "Search online subtitles"}
                   </button>
                   {onlineError ? <p className="max-w-48 px-2 py-1 text-xs text-destructive">{onlineError}</p> : null}
+                  {!onlineLoading && onlineMatches.length === 0 && !onlineError ? (
+                    <p className="max-w-48 px-2 py-2 text-xs text-muted-foreground">No matching English subtitles found. Try again later.</p>
+                  ) : null}
                   {onlineMatches.map((match) => (
                     <button key={match.fileId} type="button" disabled={onlineLoading} onClick={async () => {
                       setOnlineLoading(true); setOnlineError(null);
