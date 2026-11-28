@@ -366,3 +366,62 @@ export const fetchOnlineSubtitle = createServerFn({ method: "POST" })
     const { decodeSubtitleBytes } = await import("@/lib/subtitle-file");
     return { text: decodeSubtitleBytes(new Uint8Array(await file.arrayBuffer())) };
   });
+
+
+const ViewerSubtitleInput = z.object({ titleId: z.string().uuid() });
+
+async function getPublishedSubtitleTitle(titleId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row, error } = await supabaseAdmin.from("catalog_titles")
+    .select("id, name, kind, year, series_name, season, episode, published, archived")
+    .eq("id", titleId).maybeSingle();
+  if (error || !row || !row.published || row.archived) throw new Error("This title is not available for subtitle search.");
+  return row;
+}
+
+/** Viewer search is limited to the exact published title being watched. */
+export const searchViewerSubtitles = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => ViewerSubtitleInput.parse(input))
+  .handler(async ({ data }): Promise<SubtitleMatch[]> => {
+    const row = await getPublishedSubtitleTitle(data.titleId);
+    const query = row.kind === "series" ? (row.series_name || row.name) : row.name;
+    const params = new URLSearchParams({ query, languages: "en", order_by: "download_count" });
+    if (row.year) params.set("year", String(row.year));
+    if (row.kind === "series" && row.season != null) params.set("season_number", String(row.season));
+    if (row.kind === "series" && row.episode != null) params.set("episode_number", String(row.episode));
+    const res = await fetch(`${OS_BASE}/subtitles?${params}`, { headers: osHeaders(), signal: AbortSignal.timeout(12000) });
+    if (!res.ok) throw new Error(`Subtitle search failed (${res.status}).`);
+    const body = await res.json() as { data?: { attributes?: { release?: string; download_count?: number; hearing_impaired?: boolean; files?: { file_id: number; file_name?: string }[] } }[] };
+    return (body.data ?? []).map((d) => {
+      const a = d.attributes ?? {}, file = a.files?.[0];
+      return file ? { fileId: file.file_id, release: a.release || file.file_name || "Subtitle release", downloads: a.download_count ?? 0, hearingImpaired: Boolean(a.hearing_impaired) } : null;
+    }).filter((m): m is SubtitleMatch => Boolean(m)).slice(0, 10);
+  });
+
+/** Download only a file that appears in a fresh search for this published title. */
+export const downloadViewerSubtitle = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ titleId: z.string().uuid(), fileId: z.number().int().positive() }).parse(input))
+  .handler(async ({ data }): Promise<{ text: string }> => {
+    const row = await getPublishedSubtitleTitle(data.titleId);
+    const query = row.kind === "series" ? (row.series_name || row.name) : row.name;
+    const params = new URLSearchParams({ query, languages: "en" });
+    if (row.year) params.set("year", String(row.year));
+    if (row.kind === "series" && row.season != null) params.set("season_number", String(row.season));
+    if (row.kind === "series" && row.episode != null) params.set("episode_number", String(row.episode));
+    const check = await fetch(`${OS_BASE}/subtitles?${params}`, { headers: osHeaders(), signal: AbortSignal.timeout(12000) });
+    if (!check.ok) throw new Error("Could not verify that subtitle. Search again.");
+    const found = await check.json() as { data?: { attributes?: { files?: { file_id: number }[] } }[] };
+    if (!(found.data ?? []).some((item) => item.attributes?.files?.some((file) => file.file_id === data.fileId))) {
+      throw new Error("That subtitle does not match this title. Search again.");
+    }
+    const res = await fetch(`${OS_BASE}/download`, { method: "POST", headers: osHeaders(), body: JSON.stringify({ file_id: data.fileId, sub_format: "srt" }), signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(res.status === 406 ? "OpenSubtitles' download limit has been reached. Try later." : `Subtitle download failed (${res.status}).`);
+    const { link } = await res.json() as { link?: string };
+    if (!link) throw new Error("No subtitle download link was returned.");
+    const file = await fetch(link, { signal: AbortSignal.timeout(15000) });
+    if (!file.ok) throw new Error("The subtitle file could not be downloaded.");
+    const { decodeSubtitleBytes } = await import("@/lib/subtitle-file");
+    const text = decodeSubtitleBytes(new Uint8Array(await file.arrayBuffer()));
+    if (!text.trim() || text.length > 2_000_000) throw new Error("This subtitle file is empty or too large.");
+    return { text };
+  });

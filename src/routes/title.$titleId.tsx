@@ -10,7 +10,7 @@ import { AdSlot } from "@/components/site/AdSlot";
 import { Player } from "@/components/site/Player";
 import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { getOfflineVideoUrl } from "@/lib/offline.functions";
-import { getSubtitleTracks } from "@/lib/subtitles.functions";
+import { getSubtitleTracks, searchViewerSubtitles, downloadViewerSubtitle, type SubtitleMatch } from "@/lib/subtitles.functions";
 import { getPlaybackUrl, getTitlePageData } from "@/lib/public-catalog.functions";
 
 import { getOffline } from "@/lib/offline-store";
@@ -239,9 +239,12 @@ function TitleDetails() {
   const { titles } = useCatalog();
   const play = useServerFn(getPlaybackUrl);
   const loadTracks = useServerFn(getSubtitleTracks);
+  const searchOnline = useServerFn(searchViewerSubtitles);
+  const downloadOnline = useServerFn(downloadViewerSubtitle);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showEmbed, setShowEmbed] = useState(false);
   const [tracks, setTracks] = useState<{ lang: string; label: string; url: string }[]>([]);
+  const onlineBlobUrls = useRef<string[]>([]);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
   const [startAt, setStartAt] = useState(0);
   const lastRefresh = useRef(0);
@@ -254,6 +257,8 @@ function TitleDetails() {
     setShowEmbed(false);
     setPlayMsg(null);
     setTracks([]);
+    onlineBlobUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    onlineBlobUrls.current = [];
   }, [title.id]);
 
   // The route loader already supplies episodes grouped by this exact series.
@@ -269,6 +274,29 @@ function TitleDetails() {
     .filter((t) => t.id !== title.id && t.seriesName !== title.seriesName && t.genres.some((g) => title.genres.includes(g)))
     .slice(0, 8);
 
+  const findOnlineSubtitles = async (): Promise<SubtitleMatch[]> => {
+    const result = await searchOnline({ data: { titleId: title.id } });
+    return result;
+  };
+
+  const addOnlineSubtitle = async (fileId: number) => {
+    const { text } = await downloadOnline({ data: { titleId: title.id, fileId } });
+    const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+    const converted = clean.replace(/(\d{1,2}:)?\d{2}:\d{2},(\d{3})/g, (stamp) => stamp.replace(",", "."));
+    const vtt = clean.startsWith("WEBVTT") ? clean : `WEBVTT\n\n${converted}`;
+    if (!vtt.includes("-->")) throw new Error("This subtitle file has no readable captions.");
+    const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt;charset=utf-8" }));
+    onlineBlobUrls.current.push(url);
+    // Use a valid BCP-47 language tag. The old "en-online-123" value was not
+    // a valid language tag, so browsers could expose an empty track.language
+    // and the player's language comparison never enabled the captions.
+    const lang = "en";
+    const track = { lang, label: "English · OpenSubtitles", url };
+    localStorage.setItem("lovan-subtitle", lang);
+    setTracks((current) => [...current.filter((item) => item.lang.toLowerCase().slice(0, 2) !== "en"), track]);
+    return track;
+  };
+
   const startPlay = async () => {
     setPlayMsg(null);
     try {
@@ -276,7 +304,10 @@ function TitleDetails() {
       setStartAt(account.userId ? await loadProgress(title.id).catch(() => 0) : 0);
       setVideoUrl(url);
       window.scrollTo({ top: 0, behavior: "smooth" });
-      void loadTracks({ data: { id: title.id } }).then(setTracks).catch(() => setTracks([]));
+      void loadTracks({ data: { id: title.id } }).then((loaded) => {
+        // Preserve an online subtitle if the stored-track request finishes later.
+        setTracks((current) => [...loaded, ...current.filter((track) => !loaded.some((item) => item.lang === track.lang))]);
+      }).catch(() => setTracks((current) => current));
     } catch (e) {
       setPlayMsg(e instanceof Error ? e.message : "Could not start playback.");
     }
@@ -342,7 +373,7 @@ function TitleDetails() {
         </section>
       ) : videoUrl ? (
         <section className="bg-background">
-          <Player title={title.seriesName || title.name} titleId={title.id} contentType={title.kind === "series" ? "episode" : "movie"} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
+          <Player title={title.seriesName || title.name} titleId={title.id} contentType={title.kind === "series" ? "episode" : "movie"} episodeLabel={title.kind === "series" ? `Season ${title.season ?? 1} · Episode ${title.episode ?? 1}` : undefined} src={videoUrl} tracks={tracks} onSearchOnline={findOnlineSubtitles} onDownloadOnline={addOnlineSubtitle} onExit={() => setVideoUrl(null)} onLinkExpired={(pos) => {
             if (Date.now() - lastRefresh.current < 15000) return;
             lastRefresh.current = Date.now();
             void play({ data: { id: title.id } }).then(({ url }) => { setStartAt(pos); setVideoUrl(url); }).catch(() => null);

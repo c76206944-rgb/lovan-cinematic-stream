@@ -11,6 +11,7 @@ type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
 type FullscreenBox = HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> };
 
 export type SubtitleTrack = { label: string; lang: string; url: string };
+export type OnlineSubtitleMatch = { fileId: number; release: string; downloads: number; hearingImpaired: boolean };
 const NO_TRACKS: SubtitleTrack[] = [];
 
 const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
@@ -43,6 +44,8 @@ export function Player({
   episodeLabel,
   titleId,
   contentType,
+  onSearchOnline,
+  onDownloadOnline,
 }: {
   src: string;
   title?: string | undefined;
@@ -50,6 +53,8 @@ export function Player({
   titleId?: string | undefined;
   contentType?: "movie" | "episode" | undefined;
   tracks?: SubtitleTrack[];
+  onSearchOnline?: () => Promise<OnlineSubtitleMatch[]>;
+  onDownloadOnline?: (fileId: number) => Promise<SubtitleTrack>;
   onExit?: () => void;
   /** Called when the short-lived link stops working, with the current position. */
   onLinkExpired?: (position: number) => void;
@@ -86,6 +91,9 @@ export function Player({
   };
   const [speedOpen, setSpeedOpen] = useState(false);
   const [subOpen, setSubOpen] = useState(false);
+  const [onlineMatches, setOnlineMatches] = useState<OnlineSubtitleMatch[]>([]);
+  const [onlineLoading, setOnlineLoading] = useState(false);
+  const [onlineError, setOnlineError] = useState<string | null>(null);
   const [subtitle, setSubtitle] = useState<string>("off");
   // Fit shows the whole picture; Full fills the screen while keeping the subtitle zone visible; Stretch fills without cropping.
   const [fit, setFit] = useState<"fit" | "full" | "stretch">("fit");
@@ -458,7 +466,7 @@ export function Player({
           className={`h-full w-full bg-black ${audioOnly ? "opacity-0" : ""} ${fit === "full" ? "object-cover" : fit === "stretch" ? "object-fill" : "object-contain"}`}
         >
           {tracks.filter((t) => local[t.lang]).map((t) => (
-            <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} />
+            <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} default={t.lang === subtitle} />
           ))}
         </video>
         {buffering ? (
@@ -480,7 +488,7 @@ export function Player({
         <div className="pointer-events-auto flex items-center gap-3 text-white">
           <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
-          {tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
+          {titleId ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
           <button type="button" onClick={() => full ? void leaveFullscreen() : void goFullscreen()} disabled={locked} aria-label={full ? "Exit full screen" : "Full screen"} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40">{full ? <Minimize2 className="size-5"/> : <Maximize2 className="size-5"/>}</button>
           <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} disabled={locked} aria-label="More player options" className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><MoreVertical className="size-5"/></button>
           {full ? <span className="hidden items-center gap-1 text-xs sm:inline-flex">{clock}<BatteryFull className="size-4"/>{batteryLevel !== null ? `${batteryLevel}%` : ""}</span> : null}
@@ -595,6 +603,34 @@ export function Player({
                   {t.label}
                 </button>
               ))}
+              {onSearchOnline ? (
+                <div className="mt-1 border-t border-border pt-1">
+                  <button type="button" disabled={onlineLoading} onClick={async () => {
+                    setOnlineLoading(true); setOnlineError(null); setOnlineMatches([]);
+                    try { setOnlineMatches(await onSearchOnline()); }
+                    catch (error) { setOnlineError(error instanceof Error ? error.message : "Subtitle search failed."); }
+                    finally { setOnlineLoading(false); }
+                  }} className="block w-48 rounded px-2 py-2 text-left text-xs font-semibold text-primary disabled:opacity-50">
+                    {onlineLoading ? "Searching…" : "Search online subtitles"}
+                  </button>
+                  {onlineError ? <p className="max-w-48 px-2 py-1 text-xs text-destructive">{onlineError}</p> : null}
+                  {!onlineLoading && onlineMatches.length === 0 && !onlineError ? (
+                    <p className="max-w-48 px-2 py-2 text-xs text-muted-foreground">No matching English subtitles found. Try again later.</p>
+                  ) : null}
+                  {onlineMatches.map((match) => (
+                    <button key={match.fileId} type="button" disabled={onlineLoading} onClick={async () => {
+                      setOnlineLoading(true); setOnlineError(null);
+                      try { const track = await onDownloadOnline?.(match.fileId); if (track) chooseSubtitle(track.lang); }
+                      catch (error) { setOnlineError(error instanceof Error ? error.message : "Subtitle download failed."); }
+                      finally { setOnlineLoading(false); }
+                    }} className="block w-52 rounded px-2 py-1.5 text-left text-xs text-foreground hover:bg-surface disabled:opacity-50">
+                      <span className="block line-clamp-2">{match.release}</span>
+                      <span className="text-[10px] text-muted-foreground">{match.downloads.toLocaleString()} downloads{match.hearingImpaired ? " · SDH" : ""}</span>
+                    </button>
+                  ))}
+                  {!onlineLoading && onlineMatches.length === 0 && !onlineError ? null : null}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
