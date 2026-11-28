@@ -243,14 +243,9 @@ export function Player({
       tracks.map(async (t) => {
         try {
           const raw = await (await fetch(t.url)).text();
-          // Keep captions well above the lower playback controls on phones and fullscreen.
-          // Override any source-file line setting so externally supplied subtitles cannot
-          // place cues underneath the control overlay.
-          const text = raw.replace(/^(\s*[\d:.]+\s+-->\s+[\d:.]+)([^\n]*)$/gm, (_match, time: string, rest: string) => {
-            const settings = rest.replace(/\s+line:[^\s]+/g, "");
-            return `${time}${settings} line:-5`;
-          });
-          const url = URL.createObjectURL(new Blob([text], { type: "text/vtt" }));
+          // Preserve original cue timing and placement; fixed line offsets can
+          // push captions outside the visible area in landscape.
+          const url = URL.createObjectURL(new Blob([raw], { type: "text/vtt" }));
           made.push(url);
           return [t.lang, url] as const;
         } catch {
@@ -278,7 +273,7 @@ export function Player({
     const list = video.textTracks;
     for (let i = 0; i < list.length; i += 1) {
       const track = list[i];
-      if (track) track.mode = track.language === subtitle ? "showing" : "disabled";
+      if (track) track.mode = subtitle !== "off" && track.language.toLowerCase() === subtitle.toLowerCase() ? "showing" : "disabled";
     }
   }, [subtitle, local]);
 
@@ -371,6 +366,7 @@ export function Player({
         </filter>
       </svg>
       <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full ? "flex items-center justify-center" : "md:mx-auto md:aspect-video md:h-auto md:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
+        <style>{`@media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); background-color: rgba(0,0,0,.72); color: #fff; text-shadow: 0 1px 2px #000; } }`}</style>
         <video
           ref={videoRef}
           src={src}
@@ -463,10 +459,10 @@ export function Player({
           }}
 
           style={{ filter: PICTURE[picture].filter }}
-          className={`h-full w-full bg-black ${audioOnly ? "opacity-0" : ""} ${fit === "stretch" ? "object-fill" : fit === "full" ? "object-cover" : "object-cover md:object-contain"}`}
+          className={`lovan-video h-full w-full bg-black ${audioOnly ? "opacity-0" : ""} ${fit === "stretch" ? "object-fill" : fit === "full" ? "object-cover" : "object-contain"}`}
         >
           {tracks.filter((t) => local[t.lang]).map((t) => (
-            <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} default={t.lang === subtitle} />
+            <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} default={t.lang === subtitle} onLoad={(e) => { e.currentTarget.track.mode = subtitle !== "off" && t.lang.toLowerCase() === subtitle.toLowerCase() ? "showing" : "disabled"; }} />
           ))}
         </video>
         {buffering ? (
