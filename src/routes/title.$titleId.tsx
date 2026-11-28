@@ -280,14 +280,18 @@ function TitleDetails() {
   const addOnlineSubtitle = async (fileId: number) => {
     const { text } = await downloadOnline({ data: { titleId: title.id, fileId } });
     const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
-    const vtt = clean.startsWith("WEBVTT") ? clean : `WEBVTT\n\n${clean.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`;
+    const converted = clean.replace(/(\d{1,2}:)?\d{2}:\d{2},(\d{3})/g, (stamp) => stamp.replace(",", "."));
+    const vtt = clean.startsWith("WEBVTT") ? clean : `WEBVTT\n\n${converted}`;
     if (!vtt.includes("-->")) throw new Error("This subtitle file has no readable captions.");
-    const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
+    const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt;charset=utf-8" }));
     onlineBlobUrls.current.push(url);
-    const lang = `en-online-${fileId}`;
+    // Use a valid BCP-47 language tag. The old "en-online-123" value was not
+    // a valid language tag, so browsers could expose an empty track.language
+    // and the player's language comparison never enabled the captions.
+    const lang = "en";
     const track = { lang, label: "English · OpenSubtitles", url };
     localStorage.setItem("lovan-subtitle", lang);
-    setTracks((current) => [...current.filter((item) => item.lang !== lang), track]);
+    setTracks((current) => [...current.filter((item) => item.lang.toLowerCase().slice(0, 2) !== "en"), track]);
     return track;
   };
 
