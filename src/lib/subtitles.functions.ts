@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type StoredTrack = { lang: string; label: string; path: string };
-export type PlayableTrack = { lang: string; label: string; url: string };
+export type PlayableTrack = { lang: string; label: string; content: string };
 
 const trackList = z.array(z.object({ lang: z.string(), label: z.string(), path: z.string() }));
 
@@ -27,13 +27,17 @@ export const getSubtitleTracks = createServerFn({ method: "POST" })
     if (!row || !row.published || row.archived) return [];
     const tracks = readTracks(row.subtitles);
     if (!tracks.length) return [];
-    const { data: urls } = await supabaseAdmin.storage
-      .from("media")
-      .createSignedUrls(tracks.map((t) => t.path), 60 * 60 * 3);
-    const signed = new Map((urls ?? []).map((u) => [u.path ?? "", u.signedUrl]));
-    return tracks
-      .map((t) => ({ lang: t.lang, label: t.label, url: signed.get(t.path) ?? "" }))
-      .filter((t) => Boolean(t.url));
+    // Read private subtitle objects on the server and return their text.
+    // Browser fetches of signed storage URLs can be blocked by CORS on mobile,
+    // even though the video itself plays normally.
+    const loaded = await Promise.all(tracks.map(async (track) => {
+      const { data: file, error } = await supabaseAdmin.storage.from("media").download(track.path);
+      if (error || !file) return null;
+      const content = await file.text();
+      if (!content.trim()) return null;
+      return { lang: track.lang, label: track.label, content };
+    }));
+    return loaded.filter((track): track is PlayableTrack => track !== null);
   });
 
 /** Only plain public web addresses: no local, private or raw internal hosts. */
