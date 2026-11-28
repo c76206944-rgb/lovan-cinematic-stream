@@ -47,21 +47,14 @@ export function Footer() {
             Join us on Telegram
           </a>
         </div>
-        <section className="mt-8 rounded-lg border border-border bg-card/50 p-4 sm:p-5" aria-label="LOVAN Android app">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-base font-semibold text-foreground">Get the LOVAN Android app</h2>
-              <p className="mt-1 max-w-xl text-sm text-muted-foreground">Prefer an app? Download LOVAN for Android, install it, and keep enjoying the same live LOVAN library. The browser version will remain available too.</p>
-            </div>
-            <a
-              href="https://github.com/c76206944-rgb/lovan-cinematic-stream/releases/latest/download/app-debug.apk"
-              className="inline-flex shrink-0 items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-              download
-            >
-              Download Android app
-            </a>
-          </div>
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">To install: open the downloaded APK, allow your browser to install apps if Android asks, then tap Install. If an advert opens another page, use your browser’s Back button or close the advert tab to return to LOVAN. You can then continue browsing or watching.</p>
+        <section className="mt-8 rounded-lg border border-border bg-card/50 p-4 sm:p-5" aria-label="Install LOVAN">
+          <h2 className="font-display text-base font-semibold text-foreground">Use LOVAN like an app</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Want LOVAN on your phone’s home screen? On Android, open LOVAN in Chrome, tap the three-dot menu (⋮), choose <strong className="text-foreground">Install app</strong> or <strong className="text-foreground">Add to Home screen</strong>, then tap <strong className="text-foreground">Install</strong> when prompted. You do not need to download an APK.
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            If you do not see an install option, keep using LOVAN in your browser. The website remains available as usual.
+          </p>
         </section>
         <p className="mt-4 max-w-3xl text-xs text-muted-foreground">
           LOVAN is a 100% free streaming platform with zero subscriptions, low-data mobile streaming, and offline downloads for phones and computers.
