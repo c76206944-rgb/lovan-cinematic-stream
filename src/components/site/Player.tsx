@@ -235,10 +235,13 @@ export function Player({
       tracks.map(async (t) => {
         try {
           const raw = await (await fetch(t.url)).text();
-          // Lift cues one line off the bottom so phone control bars never cover them.
-          const text = raw.replace(/^(\s*[\d:.]+\s+-->\s+[\d:.]+)([^\n]*)$/gm, (m, time: string, rest: string) =>
-            /\bline:/.test(rest) ? m : `${time}${rest} line:-2`,
-          );
+          // Keep captions well above the lower playback controls on phones and fullscreen.
+          // Override any source-file line setting so externally supplied subtitles cannot
+          // place cues underneath the control overlay.
+          const text = raw.replace(/^(\s*[\d:.]+\s+-->\s+[\d:.]+)([^\n]*)$/gm, (_match, time: string, rest: string) => {
+            const settings = rest.replace(/\s+line:[^\s]+/g, "");
+            return `${time}${settings} line:-5`;
+          });
           const url = URL.createObjectURL(new Blob([text], { type: "text/vtt" }));
           made.push(url);
           return [t.lang, url] as const;
