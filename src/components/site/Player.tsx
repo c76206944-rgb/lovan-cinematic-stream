@@ -358,7 +358,7 @@ export function Player({
       onPointerUp={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
-      className={`relative isolate z-40 bg-black fixed inset-0 z-[9998] h-dvh w-full md:relative md:inset-auto md:z-40 md:h-auto md:w-auto ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
+      className={`relative isolate z-40 bg-black fixed inset-0 z-[9998] h-[100dvh] w-screen md:relative md:inset-auto md:z-40 md:h-auto md:w-auto ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
       style={cssRotated ? { position: "fixed", left: "100vw", top: 0, width: "100dvh", height: "100vw", transform: "rotate(90deg)", transformOrigin: "top left", zIndex: 9999 } : undefined}
     >
       {/* Sharpening filters that make low resolution films look crisper on the viewer's phone. */}
@@ -463,7 +463,7 @@ export function Player({
           }}
 
           style={{ filter: PICTURE[picture].filter }}
-          className={`h-full w-full bg-black ${audioOnly ? "opacity-0" : ""} ${fit === "full" ? "object-cover" : fit === "stretch" ? "object-fill" : "object-contain"}`}
+          className={`h-full w-full bg-black ${audioOnly ? "opacity-0" : ""} ${fit === "stretch" ? "object-fill" : fit === "full" ? "object-cover" : "object-cover md:object-contain"}`}
         >
           {tracks.filter((t) => local[t.lang]).map((t) => (
             <track key={t.lang} kind="subtitles" src={local[t.lang]} srcLang={t.lang} label={t.label} default={t.lang === subtitle} />
