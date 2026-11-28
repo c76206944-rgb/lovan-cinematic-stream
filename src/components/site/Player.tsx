@@ -50,7 +50,9 @@ export function Player({
   episodeLabel?: string | undefined;
   titleId?: string | undefined;
   contentType?: "movie" | "episode" | undefined;
-  tracks?: SubtitleTrack[];\n  onSearchOnline?: () => Promise<OnlineSubtitleMatch[]>;\n  onDownloadOnline?: (fileId: number) => Promise<SubtitleTrack>;
+  tracks?: SubtitleTrack[];
+  onSearchOnline?: () => Promise<OnlineSubtitleMatch[]>;
+  onDownloadOnline?: (fileId: number) => Promise<SubtitleTrack>;
   onExit?: () => void;
   /** Called when the short-lived link stops working, with the current position. */
   onLinkExpired?: (position: number) => void;
