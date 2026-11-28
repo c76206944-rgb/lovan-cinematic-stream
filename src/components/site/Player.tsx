@@ -90,7 +90,10 @@ export function Player({
     }, 12000);
   };
   const [speedOpen, setSpeedOpen] = useState(false);
-  const [subOpen, setSubOpen] = useState(false);\n  const [onlineMatches, setOnlineMatches] = useState<OnlineSubtitleMatch[]>([]);\n  const [onlineLoading, setOnlineLoading] = useState(false);\n  const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [subOpen, setSubOpen] = useState(false);
+  const [onlineMatches, setOnlineMatches] = useState<OnlineSubtitleMatch[]>([]);
+  const [onlineLoading, setOnlineLoading] = useState(false);
+  const [onlineError, setOnlineError] = useState<string | null>(null);
   const [subtitle, setSubtitle] = useState<string>("off");
   // Fit shows the whole picture; Full fills the screen while keeping the subtitle zone visible; Stretch fills without cropping.
   const [fit, setFit] = useState<"fit" | "full" | "stretch">("fit");
