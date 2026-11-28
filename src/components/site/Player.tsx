@@ -44,6 +44,8 @@ export function Player({
   episodeLabel,
   titleId,
   contentType,
+  onSearchOnline,
+  onDownloadOnline,
 }: {
   src: string;
   title?: string | undefined;
