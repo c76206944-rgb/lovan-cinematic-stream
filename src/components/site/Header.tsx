@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Compass, Home, List, Search, User } from "lucide-react";
+import { Compass, Home, Languages, List, Search, User } from "lucide-react";
 import { useAccount } from "@/lib/use-account";
 import { KidsModeButton } from "@/components/site/KidsModeButton";
 import { InstallButton } from "@/components/site/InstallButton";
@@ -126,6 +126,18 @@ export function MobileNav() {
             </Link>
           </li>
         ))}
+        {account.countryCode === "UG" ? (
+          <li>
+            <Link
+              to="/translated"
+              className="flex w-14 flex-col sm:w-16 items-center gap-1 py-1 text-[11px] text-muted-foreground"
+              activeProps={{ className: "text-primary" }}
+            >
+              <Languages className="size-5" strokeWidth={1.5} />
+              Translated
+            </Link>
+          </li>
+        ) : null}
       </ul>
     </nav>
   );
