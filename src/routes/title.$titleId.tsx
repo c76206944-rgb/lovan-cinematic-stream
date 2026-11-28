@@ -361,6 +361,7 @@ function TitleDetails() {
       <div className={`mx-auto ${videoUrl || showEmbed ? "mt-8" : "-mt-28"} max-w-[1600px] px-4 sm:px-6`}>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div>
+            {title.translatedForUganda ? <span className="mb-3 inline-flex rounded-sm border border-amber-300/70 bg-amber-500 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-black shadow-md">Translated</span> : null}
             {title.streamStatus === "coming_soon" ? <span className="inline-flex rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">Arriving Soon on LOVAN</span> : null}
             <h1 className="mt-3 break-words text-3xl font-semibold text-foreground sm:text-5xl">{title.name}</h1>
             {title.kind === "series" ? (
