@@ -373,7 +373,7 @@ export function Player({
         </filter>
       </svg>
       <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full || isFs || cssRotated ? "flex items-center justify-center" : "lg:mx-auto lg:aspect-video lg:h-auto lg:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
-        <style>{`@media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); background-color: rgba(0,0,0,.72); color: #fff; text-shadow: 0 1px 2px #000; } } @media (orientation: landscape) and (max-width: 900px) { .lovan-subtitle-overlay { bottom: max(8%, calc(env(safe-area-inset-bottom) + 3rem)); z-index: 100; } .lovan-subtitle-text { font-size: clamp(14px, 3vh, 24px); } }`}</style>
+        <style>{`.lovan-subtitle-text { color: #fff; text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 8px rgba(0,0,0,.7); } .lovan-video::cue { background-color: transparent; color: #fff; text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 8px rgba(0,0,0,.7); } @media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); } } @media (orientation: landscape) and (max-width: 900px) { .lovan-subtitle-overlay { bottom: max(8%, calc(env(safe-area-inset-bottom) + 3rem)); z-index: 100; } .lovan-subtitle-text { font-size: clamp(14px, 3vh, 24px); } }`}</style>
         <video
           ref={videoRef}
           src={src}
@@ -483,7 +483,7 @@ export function Player({
               transform: "translate(-50%, -50%) rotate(-90deg)",
             } : undefined}
             className="lovan-subtitle-overlay pointer-events-none absolute bottom-[9%] left-1/2 z-[100] w-[90%] max-w-4xl -translate-x-1/2 text-center">
-            <span className="lovan-subtitle-text inline-block rounded-md bg-black/75 px-3 py-1.5 text-white shadow-lg whitespace-pre-line text-[clamp(13px,2.8vh,22px)] leading-snug font-medium">
+            <span className="lovan-subtitle-text inline-block text-white whitespace-pre-line text-[clamp(13px,2.8vh,22px)] leading-snug font-medium">
               {activeCue}
             </span>
           </div>
