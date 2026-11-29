@@ -18,18 +18,20 @@ type SubtitleCue = { start: number; end: number; text: string };
 function parseSubtitleCues(source: string): SubtitleCue[] {
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
   const toSeconds = (stamp: string) => {
-    const parts = stamp.replace(",", ".").split(":").map(Number);
-    if (parts.some((part) => !Number.isFinite(part))) return NaN;
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-    if (parts.length === 2) return parts[0] * 60 + parts[1];
-    return NaN;
+    const match = stamp.trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,](\d{1,3})$/);
+    if (!match) return NaN;
+    const hours = Number(match[1] ?? 0);
+    const minutes = Number(match[2]);
+    const seconds = Number(match[3]);
+    const milliseconds = Number(match[4].padEnd(3, "0"));
+    return hours * 3600 + minutes * 60 + seconds + milliseconds / 1000;
   };
   const cues: SubtitleCue[] = [];
   for (const block of text.split(/\n\s*\n/)) {
     const lines = block.split("\n").map((line) => line.trim()).filter(Boolean);
     const timingIndex = lines.findIndex((line) => line.includes("-->"));
     if (timingIndex < 0) continue;
-    const timing = lines[timingIndex]!.match(/((?:\d{1,2}:)?\d{2}:\d{2}[.,]\\d{1,3})\s*-->\s*((?:\d{1,2}:)?\d{2}:\d{2}[.,]\\d{1,3})/);
+    const timing = lines[timingIndex]!.match(/((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})/);
     if (!timing) continue;
     const start = toSeconds(timing[1]!);
     const end = toSeconds(timing[2]!);
@@ -463,7 +465,18 @@ export function Player({
 
         </video>
         {activeCue && !audioOnly ? (
-          <div aria-live="off" className="lovan-subtitle-overlay pointer-events-none absolute bottom-[16%] left-1/2 z-[100] w-[90%] max-w-4xl -translate-x-1/2 text-center">
+          <div
+            aria-live="off"
+            style={cssRotated ? {
+              // Counter-rotate the caption so it stays horizontal at the bottom of the landscape screen.
+              left: "90%",
+              top: "50%",
+              bottom: "auto",
+              width: "90vw",
+              maxWidth: "none",
+              transform: "translate(-50%, -50%) rotate(-90deg)",
+            } : undefined}
+            className="lovan-subtitle-overlay pointer-events-none absolute bottom-[9%] left-1/2 z-[100] w-[90%] max-w-4xl -translate-x-1/2 text-center">
             <span className="lovan-subtitle-text inline-block rounded-md bg-black/75 px-3 py-1.5 text-white shadow-lg whitespace-pre-line text-[clamp(13px,2.8vh,22px)] leading-snug font-medium">
               {activeCue}
             </span>
