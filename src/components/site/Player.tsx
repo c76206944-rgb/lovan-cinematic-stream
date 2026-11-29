@@ -16,20 +16,22 @@ const NO_TRACKS: SubtitleTrack[] = [];
 
 type SubtitleCue = { start: number; end: number; text: string };
 function parseSubtitleCues(source: string): SubtitleCue[] {
-  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
   const toSeconds = (stamp: string) => {
-    const parts = stamp.replace(",", ".").split(":").map(Number);
-    if (parts.some((part) => !Number.isFinite(part))) return NaN;
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-    if (parts.length === 2) return parts[0] * 60 + parts[1];
-    return NaN;
+    const match = stamp.trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,](\d{1,3})$/);
+    if (!match) return NaN;
+    const hours = Number(match[1] ?? 0);
+    const minutes = Number(match[2]);
+    const seconds = Number(match[3]);
+    const milliseconds = Number(match[4].padEnd(3, "0"));
+    return hours * 3600 + minutes * 60 + seconds + milliseconds / 1000;
   };
   const cues: SubtitleCue[] = [];
   for (const block of text.split(/\n\s*\n/)) {
     const lines = block.split("\n").map((line) => line.trim()).filter(Boolean);
     const timingIndex = lines.findIndex((line) => line.includes("-->"));
     if (timingIndex < 0) continue;
-    const timing = lines[timingIndex]!.match(/((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3})\s*-->\s*((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3})/);
+    const timing = lines[timingIndex]!.match(/((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})/);
     if (!timing) continue;
     const start = toSeconds(timing[1]!);
     const end = toSeconds(timing[2]!);
@@ -97,6 +99,12 @@ export function Player({
   const startedRef = useRef(false);
   const progressMarksRef = useRef(new Set<number>());
   const [full, setFull] = useState(false);
+  const [isFs, setIsFs] = useState(false);
+  useEffect(() => {
+    const sync = () => setIsFs(document.fullscreenElement === boxRef.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
   const [speed, setSpeed] = useState(1);
   const [buffering, setBuffering] = useState(false);
   const stallTimer = useRef<number | null>(null);
@@ -352,7 +360,7 @@ export function Player({
       onPointerUp={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
-      className={`relative isolate z-40 bg-black fixed inset-0 z-[9998] h-[100dvh] w-screen md:relative md:inset-auto md:z-40 md:h-auto md:w-auto ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
+      className={`relative isolate z-40 bg-black fixed inset-0 z-[9998] h-[100dvh] w-screen lg:relative lg:inset-auto lg:z-40 lg:h-auto lg:w-auto ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
       style={cssRotated ? { position: "fixed", left: "100vw", top: 0, width: "100dvh", height: "100vw", transform: "rotate(90deg)", transformOrigin: "top left", zIndex: 9999 } : undefined}
     >
       {/* Sharpening filters that make low resolution films look crisper on the viewer's phone. */}
@@ -364,7 +372,7 @@ export function Player({
           <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0" />
         </filter>
       </svg>
-      <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full ? "flex items-center justify-center" : "md:mx-auto md:aspect-video md:h-auto md:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
+      <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full || isFs || cssRotated ? "flex items-center justify-center" : "lg:mx-auto lg:aspect-video lg:h-auto lg:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
         <style>{`@media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); background-color: rgba(0,0,0,.72); color: #fff; text-shadow: 0 1px 2px #000; } } @media (orientation: landscape) and (max-width: 900px) { .lovan-subtitle-overlay { bottom: max(8%, calc(env(safe-area-inset-bottom) + 3rem)); z-index: 100; } .lovan-subtitle-text { font-size: clamp(14px, 3vh, 24px); } }`}</style>
         <video
           ref={videoRef}
@@ -463,7 +471,18 @@ export function Player({
 
         </video>
         {activeCue && !audioOnly ? (
-          <div aria-live="off" className="lovan-subtitle-overlay pointer-events-none absolute bottom-[16%] left-1/2 z-[100] w-[90%] max-w-4xl -translate-x-1/2 text-center">
+          <div
+            aria-live="off"
+            style={cssRotated ? {
+              // Counter-rotate the caption so it stays horizontal at the bottom of the landscape screen.
+              left: "90%",
+              top: "50%",
+              bottom: "auto",
+              width: "90%",
+              maxWidth: "none",
+              transform: "translate(-50%, -50%) rotate(-90deg)",
+            } : undefined}
+            className="lovan-subtitle-overlay pointer-events-none absolute bottom-[9%] left-1/2 z-[100] w-[90%] max-w-4xl -translate-x-1/2 text-center">
             <span className="lovan-subtitle-text inline-block rounded-md bg-black/75 px-3 py-1.5 text-white shadow-lg whitespace-pre-line text-[clamp(13px,2.8vh,22px)] leading-snug font-medium">
               {activeCue}
             </span>
