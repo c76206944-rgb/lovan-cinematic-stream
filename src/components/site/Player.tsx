@@ -373,7 +373,7 @@ export function Player({
         </filter>
       </svg>
       <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full || isFs || cssRotated ? "flex items-center justify-center" : "lg:mx-auto lg:aspect-video lg:h-auto lg:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
-        <style>{`.lovan-subtitle-text { color: #fff; text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 8px rgba(0,0,0,.7); } .lovan-video::cue { background-color: transparent; color: #fff; text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 8px rgba(0,0,0,.7); } @media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); } } @media (orientation: landscape) and (max-width: 900px) { .lovan-subtitle-overlay { bottom: max(8%, calc(env(safe-area-inset-bottom) + 3rem)); z-index: 100; } .lovan-subtitle-text { font-size: clamp(14px, 3vh, 24px); } }`}</style>
+        <style>{`.lovan-subtitle-text { color: #fff; font-family: Verdana, Roboto, "Segoe UI", "DejaVu Sans", Arial, sans-serif; font-weight: 500; letter-spacing: 0.02em; text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 0 4px rgba(0,0,0,.6); } .lovan-video::cue { background-color: transparent; color: #fff; text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 0 4px rgba(0,0,0,.6); } @media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); } } @media (orientation: landscape) and (max-width: 900px) { .lovan-subtitle-overlay { bottom: 6%; z-index: 100; } .lovan-subtitle-text { font-size: clamp(16px, 5vh, 28px); } }`}</style>
         <video
           ref={videoRef}
           src={src}
