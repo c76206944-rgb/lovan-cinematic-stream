@@ -472,7 +472,7 @@ export function Player({
               left: "90%",
               top: "50%",
               bottom: "auto",
-              width: "90vw",
+              width: "90%",
               maxWidth: "none",
               transform: "translate(-50%, -50%) rotate(-90deg)",
             } : undefined}
