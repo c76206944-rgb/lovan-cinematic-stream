@@ -99,6 +99,12 @@ export function Player({
   const startedRef = useRef(false);
   const progressMarksRef = useRef(new Set<number>());
   const [full, setFull] = useState(false);
+  const [isFs, setIsFs] = useState(false);
+  useEffect(() => {
+    const sync = () => setIsFs(document.fullscreenElement === boxRef.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
   const [speed, setSpeed] = useState(1);
   const [buffering, setBuffering] = useState(false);
   const stallTimer = useRef<number | null>(null);
@@ -354,7 +360,7 @@ export function Player({
       onPointerUp={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
-      className={`relative isolate z-40 bg-black fixed inset-0 z-[9998] h-[100dvh] w-screen md:relative md:inset-auto md:z-40 md:h-auto md:w-auto ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
+      className={`relative isolate z-40 bg-black fixed inset-0 z-[9998] h-[100dvh] w-screen lg:relative lg:inset-auto lg:z-40 lg:h-auto lg:w-auto ${cssRotated ? "fixed left-[100vw] top-0 z-[9999] h-[100vw] w-[100dvh] origin-top-left rotate-90" : ""}`}
       style={cssRotated ? { position: "fixed", left: "100vw", top: 0, width: "100dvh", height: "100vw", transform: "rotate(90deg)", transformOrigin: "top left", zIndex: 9999 } : undefined}
     >
       {/* Sharpening filters that make low resolution films look crisper on the viewer's phone. */}
@@ -366,7 +372,7 @@ export function Player({
           <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0" />
         </filter>
       </svg>
-      <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full ? "flex items-center justify-center" : "md:mx-auto md:aspect-video md:h-auto md:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
+      <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full || isFs || cssRotated ? "flex items-center justify-center" : "lg:mx-auto lg:aspect-video lg:h-auto lg:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
         <style>{`@media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); background-color: rgba(0,0,0,.72); color: #fff; text-shadow: 0 1px 2px #000; } } @media (orientation: landscape) and (max-width: 900px) { .lovan-subtitle-overlay { bottom: max(8%, calc(env(safe-area-inset-bottom) + 3rem)); z-index: 100; } .lovan-subtitle-text { font-size: clamp(14px, 3vh, 24px); } }`}</style>
         <video
           ref={videoRef}
