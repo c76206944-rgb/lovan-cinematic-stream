@@ -27,7 +27,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const { data: isStaff } = await supabase.rpc("is_staff", { _user_id: user.id });
         staff = Boolean(isStaff);
         const { data: profile } = await supabase.from("profiles").select("country_code").eq("user_id", user.id).maybeSingle();
-        countryCode = profile?.country_code ?? String(user.user_metadata?.country_code ?? "ZZ").toUpperCase();
+        countryCode = profile?.country_code ?? String(user.user_metadata?.["country_code"] ?? "ZZ").toUpperCase();
       }
       if (active) setState({ ready: true, email: user?.email ?? null, userId: user?.id ?? null, staff, countryCode });
     };

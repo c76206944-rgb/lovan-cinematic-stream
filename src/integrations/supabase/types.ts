@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      catalog_badge_positions: {
+        Row: {
+          size_scale: number
+          title_id: string
+          updated_at: string
+          x_percent: number
+          y_percent: number
+        }
+        ComputedFields: never
+        Insert: {
+          size_scale?: number
+          title_id: string
+          updated_at?: string
+          x_percent?: number
+          y_percent?: number
+        }
+        Update: {
+          size_scale?: number
+          title_id?: string
+          updated_at?: string
+          x_percent?: number
+          y_percent?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_badge_positions_title_id_fkey"
+            columns: ["title_id"]
+            isOneToOne: true
+            referencedRelation: "catalog_titles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       catalog_titles: {
         Row: {
           ad_cues: string
@@ -49,6 +82,7 @@ export type Database = {
           synopsis: string
           tmdb_id: number | null
           trailer_url: string | null
+          translated_for_uganda: boolean
           updated_at: string
           upload_key: string | null
           video_bytes: number | null
@@ -90,6 +124,7 @@ export type Database = {
           synopsis?: string
           tmdb_id?: number | null
           trailer_url?: string | null
+          translated_for_uganda?: boolean
           updated_at?: string
           upload_key?: string | null
           video_bytes?: number | null
@@ -130,6 +165,7 @@ export type Database = {
           synopsis?: string
           tmdb_id?: number | null
           trailer_url?: string | null
+          translated_for_uganda?: boolean
           updated_at?: string
           upload_key?: string | null
           video_bytes?: number | null
@@ -172,17 +208,20 @@ export type Database = {
       profiles: {
         Row: {
           ai_language: string
+          country_code: string | null
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           ai_language?: string
+          country_code?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           ai_language?: string
+          country_code?: string | null
           updated_at?: string
           user_id?: string
         }

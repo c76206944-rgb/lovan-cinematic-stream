@@ -152,8 +152,8 @@ export function EmbedPlayer({
 
       {/* Clean, edge-to-edge frame */}
       <iframe
-        key={`stream-${currentSource.name}-${primaryId}-${season}-${episode}`}
-        src={currentSource.url}
+        key={`stream-${currentSource?.name}-${primaryId}-${season}-${episode}`}
+        src={currentSource?.url}
         title={displayName}
         className="w-full h-full border-0"
         allow="autoplay; fullscreen; picture-in-picture; encrypted-media"

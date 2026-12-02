@@ -92,6 +92,13 @@
       "when": 1793564780057,
       "tag": "0012_claim_owner_requires_confirmed_email",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796223943188,
+      "tag": "0013_apply_github_catalog_country_badges",
+      "breakpoints": true
     }
   ]
 }

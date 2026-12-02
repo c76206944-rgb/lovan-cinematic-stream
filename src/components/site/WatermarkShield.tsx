@@ -35,8 +35,7 @@ export function WatermarkShield({
     void supabase.rpc("has_role", { _user_id: account.userId, _role: "super_admin" })
       .then(({ data, error }) => {
         if (alive) setCanEdit(!error && Boolean(data));
-      })
-      .catch(() => { if (alive) setCanEdit(false); });
+      }, () => { if (alive) setCanEdit(false); });
     return () => { alive = false; };
   }, [account.userId]);
 

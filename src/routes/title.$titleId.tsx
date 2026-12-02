@@ -578,9 +578,9 @@ function TitleDetails() {
           </section>
         ) : null}
 
-        <AdSlot placement="between_sections" className="my-10" />
+        <div className="my-10"><AdSlot placement="banner" /></div>
 
-        <Comments titleId={title.id} titleName={title.name} />
+        <Comments titleId={title.id} />
 
         {related.length ? (
           <section className="mt-14" aria-label="You might also like">

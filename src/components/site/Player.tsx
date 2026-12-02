@@ -23,7 +23,7 @@ function parseSubtitleCues(source: string): SubtitleCue[] {
     const hours = Number(match[1] ?? 0);
     const minutes = Number(match[2]);
     const seconds = Number(match[3]);
-    const milliseconds = Number(match[4].padEnd(3, "0"));
+    const milliseconds = Number((match[4] ?? "0").padEnd(3, "0"));
     return hours * 3600 + minutes * 60 + seconds + milliseconds / 1000;
   };
   const cues: SubtitleCue[] = [];
@@ -530,7 +530,7 @@ export function Player({
             <button type="button" aria-label="Rotate screen" onClick={() => void rotateScreen()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60"><RotateCw className="size-5"/></button>
             <button type="button" aria-label="Aspect ratio" onClick={cycleAspect} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">{fit === "fit" ? "FIT" : fit === "full" ? "CROP" : "FILL"}</button>
             <button type="button" aria-label="Picture settings" onClick={() => { setPictureOpen(v => !v); setAudioOpen(false); setSpeedOpen(false); setSubOpen(false); }} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-[10px] font-bold">PIC</button>
-            <button type="button" aria-label="Playback speed" onClick={() => setSpeed(v => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length])} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-40">{speed}x</button>
+            <button type="button" aria-label="Playback speed" onClick={() => setSpeed(v => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length] ?? 1)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-40">{speed}x</button>
             <button type="button" aria-label="Audio only" onClick={() => setAudioOnly(v => !v)} disabled={locked} className={`grid size-11 place-items-center rounded-full bg-black/60 ${audioOnly ? "text-amber-400" : ""}`}><Headphones className="size-5"/></button>
             <button type="button" aria-label="Unavailable player feature" disabled className="grid size-11 place-items-center rounded-full bg-black/30 opacity-30"><ListVideo className="size-5"/></button>
           </div>
