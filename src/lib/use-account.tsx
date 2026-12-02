@@ -19,17 +19,41 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     let refreshTimer: number | undefined;
 
     const load = async () => {
-      const { data } = await supabase.auth.getSession();
-      const user = data.session?.user ?? null;
+      let user = null;
       let staff = false;
       let countryCode = "ZZ";
-      if (user) {
-        const { data: isStaff } = await supabase.rpc("is_staff", { _user_id: user.id });
-        staff = Boolean(isStaff);
-        const { data: profile } = await supabase.from("profiles").select("country_code").eq("user_id", user.id).maybeSingle();
-        countryCode = profile?.country_code ?? String(user.user_metadata?.["country_code"] ?? "ZZ").toUpperCase();
+
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        user = data.session?.user ?? null;
+
+        if (user) {
+          const { data: isStaff, error: staffError } = await supabase.rpc("is_staff", { _user_id: user.id });
+          // Fail closed for signed-in accounts if the staff check itself fails.
+          if (staffError) throw staffError;
+          staff = Boolean(isStaff);
+
+          const { data: profile } = await supabase.from("profiles").select("country_code").eq("user_id", user.id).maybeSingle();
+          countryCode = profile?.country_code ?? String(user.user_metadata?.["country_code"] ?? "ZZ").toUpperCase();
+        }
+
+        if (active) setState({ ready: true, email: user?.email ?? null, userId: user?.id ?? null, staff, countryCode });
+      } catch (error) {
+        // Never leave account.ready false forever: the app's public pages and
+        // visitor analytics must still initialize if account lookup fails.
+        console.warn("LOVAN account lookup failed; continuing as a public visitor.", error);
+        if (active) {
+          setState({
+            ready: true,
+            email: user?.email ?? null,
+            userId: user?.id ?? null,
+            // If a signed-in user's staff check failed, keep analytics disabled.
+            staff: Boolean(user),
+            countryCode,
+          });
+        }
       }
-      if (active) setState({ ready: true, email: user?.email ?? null, userId: user?.id ?? null, staff, countryCode });
     };
 
     void load();
