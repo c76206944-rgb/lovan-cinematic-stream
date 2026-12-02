@@ -29,8 +29,8 @@ function AuthPage() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (mode === "up" && !countryCode) {
-      setError("Please choose your country before creating your account.");
+    if (!countryCode) {
+      setError("Please choose your country to continue.");
       return;
     }
     setBusy(true);
@@ -47,6 +47,21 @@ function AuthPage() {
       setError(result.error.message);
       setBusy(false);
       return;
+    }
+    if (mode === "in") {
+      const { data: signedIn } = await supabase.auth.getUser();
+      const userId = signedIn.user?.id;
+      if (userId) {
+        const [{ error: profileError }, { error: metadataError }] = await Promise.all([
+          supabase.from("profiles").update({ country_code: countryCode, updated_at: new Date().toISOString() }).eq("user_id", userId),
+          supabase.auth.updateUser({ data: { country_code: countryCode } }),
+        ]);
+        if (profileError || metadataError) {
+          setError(profileError?.message ?? metadataError?.message ?? "Could not save your country.");
+          setBusy(false);
+          return;
+        }
+      }
     }
     await supabase.rpc("claim_owner_admin");
     const { data: userData } = await supabase.auth.getUser();
@@ -79,16 +94,14 @@ function AuthPage() {
             className="mt-2 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
           />
         </div>
-        {mode === "up" ? (
-          <div>
+        <div>
             <label htmlFor="country" className="text-sm text-muted-foreground">Your country</label>
             <select id="country" required value={countryCode} onChange={(event) => setCountryCode(event.target.value)} className="mt-2 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary">
               <option value="" disabled>Choose your country</option>
               {COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
             </select>
-            <p className="mt-1 text-xs text-muted-foreground">Choose the country where you are registered. LOVAN uses this choice for your regional catalogue and keeps it when you sign in again.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Choose your country. LOVAN uses it for your regional catalogue and saves your choice to your account.</p>
           </div>
-        ) : null}
         <div>
           <label htmlFor="password" className="text-sm text-muted-foreground">
             Password
