@@ -99,6 +99,13 @@
       "when": 1796223943188,
       "tag": "0013_apply_github_catalog_country_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796224015200,
+      "tag": "0014_restrict_badge_positions_to_published",
+      "breakpoints": true
     }
   ]
 }

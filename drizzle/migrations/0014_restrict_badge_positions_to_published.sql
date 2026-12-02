@@ -1,0 +1,3 @@
+drop policy if exists "Badge positions are publicly readable" on public.catalog_badge_positions;
+create policy "Badge positions readable for published titles" on public.catalog_badge_positions for select to anon, authenticated
+using (exists (select 1 from public.catalog_titles c where c.id = catalog_badge_positions.title_id and c.published = true and c.archived = false) or public.is_staff((select auth.uid())));
