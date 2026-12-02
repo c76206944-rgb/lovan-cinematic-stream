@@ -6,6 +6,22 @@ export type Account = { ready: boolean; email: string | null; userId: string | n
 const initialAccount: Account = { ready: false, email: null, userId: null, staff: false, countryCode: "ZZ" };
 const AccountContext = createContext<Account>(initialAccount);
 
+function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error(`${label} timed out`)), 5000);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timeout);
+        resolve(value);
+      },
+      (error) => {
+        window.clearTimeout(timeout);
+        reject(error);
+      },
+    );
+  });
+}
+
 /**
  * Resolve the signed-in account once for the whole app. Keeping this at the
  * shell prevents every header, page and viewer control from making its own
@@ -24,17 +40,23 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       let countryCode = "ZZ";
 
       try {
-        const { data, error } = await supabase.auth.getSession();
+        const { data, error } = await withTimeout(supabase.auth.getSession(), "Session lookup");
         if (error) throw error;
         user = data.session?.user ?? null;
 
         if (user) {
-          const { data: isStaff, error: staffError } = await supabase.rpc("is_staff", { _user_id: user.id });
+          const { data: isStaff, error: staffError } = await withTimeout(
+            supabase.rpc("is_staff", { _user_id: user.id }),
+            "Staff check",
+          );
           // Fail closed for signed-in accounts if the staff check itself fails.
           if (staffError) throw staffError;
           staff = Boolean(isStaff);
 
-          const { data: profile } = await supabase.from("profiles").select("country_code").eq("user_id", user.id).maybeSingle();
+          const { data: profile } = await withTimeout(
+            supabase.from("profiles").select("country_code").eq("user_id", user.id).maybeSingle(),
+            "Profile lookup",
+          );
           countryCode = profile?.country_code ?? String(user.user_metadata?.["country_code"] ?? "ZZ").toUpperCase();
         }
 
