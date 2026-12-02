@@ -30,9 +30,12 @@ import { Route as RemovalRequestRouteImport } from './routes/removal-request'
 import { Route as RequestsRouteImport } from './routes/requests'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SeriesRouteImport } from './routes/series'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TranslatedRouteImport } from './routes/translated'
 import { Route as TrendingRouteImport } from './routes/trending'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as ApiNativeUploadRouteImport } from './routes/api.native-upload'
 import { Route as TitleTitleIdRouteImport } from './routes/title.$titleId'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin_.analytics'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin_.announcements'
@@ -40,7 +43,9 @@ import { Route as AuthenticatedAdminBulkRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAdminCatalogRouteImport } from './routes/_authenticated/admin_.catalog'
 import { Route as AuthenticatedAdminDiagnosticsRouteImport } from './routes/_authenticated/admin_.diagnostics'
 import { Route as AuthenticatedAdminListsRouteImport } from './routes/_authenticated/admin_.lists'
+import { Route as AuthenticatedAdminNativeUploadRouteImport } from './routes/_authenticated/admin_.native-upload'
 import { Route as AuthenticatedAdminRequestsRouteImport } from './routes/_authenticated/admin_.requests'
+import { Route as ApiSharePosterTitleIdRouteImport } from './routes/api.share-poster.$titleId'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -147,9 +152,19 @@ const SeriesRoute = SeriesRouteImport.update({
   path: '/series',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TranslatedRoute = TranslatedRouteImport.update({
+  id: '/translated',
+  path: '/translated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TrendingRoute = TrendingRouteImport.update({
@@ -161,6 +176,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiNativeUploadRoute = ApiNativeUploadRouteImport.update({
+  id: '/api/native-upload',
+  path: '/api/native-upload',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const TitleTitleIdRoute = TitleTitleIdRouteImport.update({
   id: '/title/$titleId',
@@ -201,12 +221,23 @@ const AuthenticatedAdminListsRoute = AuthenticatedAdminListsRouteImport.update({
   path: '/admin/lists',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminNativeUploadRoute =
+  AuthenticatedAdminNativeUploadRouteImport.update({
+    id: '/admin_/native-upload',
+    path: '/admin/native-upload',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminRequestsRoute =
   AuthenticatedAdminRequestsRouteImport.update({
     id: '/admin_/requests',
     path: '/admin/requests',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiSharePosterTitleIdRoute = ApiSharePosterTitleIdRouteImport.update({
+  id: '/api/share-poster/$titleId',
+  path: '/api/share-poster/$titleId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTelegramWebhookRoute =
   ApiPublicTelegramWebhookRouteImport.update({
     id: '/api/public/telegram/webhook',
@@ -235,9 +266,12 @@ export interface FileRoutesByFullPath {
   '/requests': typeof RequestsRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/translated': typeof TranslatedRoute
   '/trending': typeof TrendingRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/api/native-upload': typeof ApiNativeUploadRoute
   '/title/$titleId': typeof TitleTitleIdRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
@@ -245,7 +279,9 @@ export interface FileRoutesByFullPath {
   '/admin/catalog': typeof AuthenticatedAdminCatalogRoute
   '/admin/diagnostics': typeof AuthenticatedAdminDiagnosticsRoute
   '/admin/lists': typeof AuthenticatedAdminListsRoute
+  '/admin/native-upload': typeof AuthenticatedAdminNativeUploadRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
+  '/api/share-poster/$titleId': typeof ApiSharePosterTitleIdRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRoutesByTo {
@@ -269,9 +305,12 @@ export interface FileRoutesByTo {
   '/requests': typeof RequestsRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/translated': typeof TranslatedRoute
   '/trending': typeof TrendingRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/api/native-upload': typeof ApiNativeUploadRoute
   '/title/$titleId': typeof TitleTitleIdRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
@@ -279,7 +318,9 @@ export interface FileRoutesByTo {
   '/admin/catalog': typeof AuthenticatedAdminCatalogRoute
   '/admin/diagnostics': typeof AuthenticatedAdminDiagnosticsRoute
   '/admin/lists': typeof AuthenticatedAdminListsRoute
+  '/admin/native-upload': typeof AuthenticatedAdminNativeUploadRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
+  '/api/share-poster/$titleId': typeof ApiSharePosterTitleIdRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRoutesById {
@@ -305,9 +346,12 @@ export interface FileRoutesById {
   '/requests': typeof RequestsRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/translated': typeof TranslatedRoute
   '/trending': typeof TrendingRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/api/native-upload': typeof ApiNativeUploadRoute
   '/title/$titleId': typeof TitleTitleIdRoute
   '/_authenticated/admin_/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin_/announcements': typeof AuthenticatedAdminAnnouncementsRoute
@@ -315,7 +359,9 @@ export interface FileRoutesById {
   '/_authenticated/admin_/catalog': typeof AuthenticatedAdminCatalogRoute
   '/_authenticated/admin_/diagnostics': typeof AuthenticatedAdminDiagnosticsRoute
   '/_authenticated/admin_/lists': typeof AuthenticatedAdminListsRoute
+  '/_authenticated/admin_/native-upload': typeof AuthenticatedAdminNativeUploadRoute
   '/_authenticated/admin_/requests': typeof AuthenticatedAdminRequestsRoute
+  '/api/share-poster/$titleId': typeof ApiSharePosterTitleIdRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRouteTypes {
@@ -341,9 +387,12 @@ export interface FileRouteTypes {
     | '/requests'
     | '/search'
     | '/series'
+    | '/sitemap.xml'
     | '/terms'
+    | '/translated'
     | '/trending'
     | '/admin'
+    | '/api/native-upload'
     | '/title/$titleId'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -351,7 +400,9 @@ export interface FileRouteTypes {
     | '/admin/catalog'
     | '/admin/diagnostics'
     | '/admin/lists'
+    | '/admin/native-upload'
     | '/admin/requests'
+    | '/api/share-poster/$titleId'
     | '/api/public/telegram/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -375,9 +426,12 @@ export interface FileRouteTypes {
     | '/requests'
     | '/search'
     | '/series'
+    | '/sitemap.xml'
     | '/terms'
+    | '/translated'
     | '/trending'
     | '/admin'
+    | '/api/native-upload'
     | '/title/$titleId'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -385,7 +439,9 @@ export interface FileRouteTypes {
     | '/admin/catalog'
     | '/admin/diagnostics'
     | '/admin/lists'
+    | '/admin/native-upload'
     | '/admin/requests'
+    | '/api/share-poster/$titleId'
     | '/api/public/telegram/webhook'
   id:
     | '__root__'
@@ -410,9 +466,12 @@ export interface FileRouteTypes {
     | '/requests'
     | '/search'
     | '/series'
+    | '/sitemap.xml'
     | '/terms'
+    | '/translated'
     | '/trending'
     | '/_authenticated/admin'
+    | '/api/native-upload'
     | '/title/$titleId'
     | '/_authenticated/admin_/analytics'
     | '/_authenticated/admin_/announcements'
@@ -420,7 +479,9 @@ export interface FileRouteTypes {
     | '/_authenticated/admin_/catalog'
     | '/_authenticated/admin_/diagnostics'
     | '/_authenticated/admin_/lists'
+    | '/_authenticated/admin_/native-upload'
     | '/_authenticated/admin_/requests'
+    | '/api/share-poster/$titleId'
     | '/api/public/telegram/webhook'
   fileRoutesById: FileRoutesById
 }
@@ -446,9 +507,13 @@ export interface RootRouteChildren {
   RequestsRoute: typeof RequestsRoute
   SearchRoute: typeof SearchRoute
   SeriesRoute: typeof SeriesRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  TranslatedRoute: typeof TranslatedRoute
   TrendingRoute: typeof TrendingRoute
+  ApiNativeUploadRoute: typeof ApiNativeUploadRoute
   TitleTitleIdRoute: typeof TitleTitleIdRoute
+  ApiSharePosterTitleIdRoute: typeof ApiSharePosterTitleIdRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
 }
 
@@ -601,11 +666,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SeriesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/translated': {
+      id: '/translated'
+      path: '/translated'
+      fullPath: '/translated'
+      preLoaderRoute: typeof TranslatedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/trending': {
@@ -621,6 +700,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/native-upload': {
+      id: '/api/native-upload'
+      path: '/api/native-upload'
+      fullPath: '/api/native-upload'
+      preLoaderRoute: typeof ApiNativeUploadRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/title/$titleId': {
       id: '/title/$titleId'
@@ -671,12 +757,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminListsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin_/native-upload': {
+      id: '/_authenticated/admin_/native-upload'
+      path: '/admin/native-upload'
+      fullPath: '/admin/native-upload'
+      preLoaderRoute: typeof AuthenticatedAdminNativeUploadRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin_/requests': {
       id: '/_authenticated/admin_/requests'
       path: '/admin/requests'
       fullPath: '/admin/requests'
       preLoaderRoute: typeof AuthenticatedAdminRequestsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/share-poster/$titleId': {
+      id: '/api/share-poster/$titleId'
+      path: '/api/share-poster/$titleId'
+      fullPath: '/api/share-poster/$titleId'
+      preLoaderRoute: typeof ApiSharePosterTitleIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/telegram/webhook': {
       id: '/api/public/telegram/webhook'
@@ -696,6 +796,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminCatalogRoute: typeof AuthenticatedAdminCatalogRoute
   AuthenticatedAdminDiagnosticsRoute: typeof AuthenticatedAdminDiagnosticsRoute
   AuthenticatedAdminListsRoute: typeof AuthenticatedAdminListsRoute
+  AuthenticatedAdminNativeUploadRoute: typeof AuthenticatedAdminNativeUploadRoute
   AuthenticatedAdminRequestsRoute: typeof AuthenticatedAdminRequestsRoute
 }
 
@@ -707,6 +808,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminCatalogRoute: AuthenticatedAdminCatalogRoute,
   AuthenticatedAdminDiagnosticsRoute: AuthenticatedAdminDiagnosticsRoute,
   AuthenticatedAdminListsRoute: AuthenticatedAdminListsRoute,
+  AuthenticatedAdminNativeUploadRoute: AuthenticatedAdminNativeUploadRoute,
   AuthenticatedAdminRequestsRoute: AuthenticatedAdminRequestsRoute,
 }
 
@@ -735,9 +837,13 @@ const rootRouteChildren: RootRouteChildren = {
   RequestsRoute: RequestsRoute,
   SearchRoute: SearchRoute,
   SeriesRoute: SeriesRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  TranslatedRoute: TranslatedRoute,
   TrendingRoute: TrendingRoute,
+  ApiNativeUploadRoute: ApiNativeUploadRoute,
   TitleTitleIdRoute: TitleTitleIdRoute,
+  ApiSharePosterTitleIdRoute: ApiSharePosterTitleIdRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
 }
 export const routeTree = rootRouteImport

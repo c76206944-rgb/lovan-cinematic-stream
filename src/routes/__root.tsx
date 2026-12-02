@@ -16,7 +16,7 @@ import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { Toaster } from "@/components/ui/sonner";
-import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth, getConsent } from "@/lib/ads";
+import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth } from "@/lib/ads";
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
@@ -204,10 +204,10 @@ function AppFrame() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
-    // Analytics is loaded only after the visitor grants measurement consent.
+    // Every ordinary visitor is measured automatically; no consent prompt.
     // Staff sessions never send analytics events.
     const syncAnalytics = () => {
-      if (!account.ready || account.staff || getConsent()?.analytics !== true || !initializeAnalytics()) {
+      if (!account.ready || account.staff || !initializeAnalytics()) {
         disableAnalytics();
         return;
       }

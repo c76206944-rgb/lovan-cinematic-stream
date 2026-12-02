@@ -1,5 +1,3 @@
-import { getConsent } from "./ads";
-
 type AnalyticsParams = Record<string, string | number | boolean | undefined>;
 type Gtag = (...args: unknown[]) => void;
 
@@ -22,7 +20,6 @@ let gtagBootstrapped = false;
  */
 export function initializeAnalytics(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
-  if (getConsent()?.analytics !== true) return false;
 
   window[`ga-disable-${MEASUREMENT_ID}`] = false;
   window.dataLayer = window.dataLayer || [];
@@ -75,6 +72,6 @@ export function disableAnalytics(): void {
 
 /** Send a named event only after analytics has been initialized. */
 export function trackAnalyticsEvent(name: string, params: AnalyticsParams = {}): void {
-  if (!initialized || getConsent()?.analytics !== true || typeof window === "undefined" || typeof window.gtag !== "function") return;
+  if (!initialized || typeof window === "undefined" || typeof window.gtag !== "function") return;
   window.gtag("event", name, params);
 }
