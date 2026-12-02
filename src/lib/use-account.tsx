@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 export type Account = { ready: boolean; email: string | null; userId: string | null; staff: boolean; countryCode: string };
@@ -35,7 +36,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     let refreshTimer: number | undefined;
 
     const load = async () => {
-      let user = null;
+      let user: User | null = null;
       let staff = false;
       let countryCode = "ZZ";
 
