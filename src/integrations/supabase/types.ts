@@ -30,6 +30,7 @@ export type Database = {
           episode_title: string
           genres: string[]
           id: string
+          imdb_id: string | null
           kind: string
           language: string
           maturity: string
@@ -43,18 +44,18 @@ export type Database = {
           runtime: string
           season: number | null
           series_name: string
-          subtitles: Json
+          stream_status: string
+          subtitles: NonNullable<Json>
           synopsis: string
+          tmdb_id: number | null
+          trailer_url: string | null
           updated_at: string
           upload_key: string | null
           video_bytes: number | null
           video_path: string | null
           year: number
-          stream_status: "self_hosted" | "stream_only" | "coming_soon" | null
-          tmdb_id: number | null
-          imdb_id: string | null
-          trailer_url: string | null
         }
+        ComputedFields: never
         Insert: {
           ad_cues?: string
           ad_enabled?: boolean
@@ -70,6 +71,7 @@ export type Database = {
           episode_title?: string
           genres?: string[]
           id?: string
+          imdb_id?: string | null
           kind?: string
           language?: string
           maturity?: string
@@ -83,17 +85,16 @@ export type Database = {
           runtime?: string
           season?: number | null
           series_name?: string
-          subtitles?: Json
+          stream_status?: string
+          subtitles?: NonNullable<Json>
           synopsis?: string
+          tmdb_id?: number | null
+          trailer_url?: string | null
           updated_at?: string
           upload_key?: string | null
           video_bytes?: number | null
           video_path?: string | null
           year?: number
-          stream_status?: "self_hosted" | "stream_only" | "coming_soon" | null
-          tmdb_id?: number | null
-          imdb_id?: string | null
-          trailer_url?: string | null
         }
         Update: {
           ad_cues?: string
@@ -110,6 +111,7 @@ export type Database = {
           episode_title?: string
           genres?: string[]
           id?: string
+          imdb_id?: string | null
           kind?: string
           language?: string
           maturity?: string
@@ -123,17 +125,16 @@ export type Database = {
           runtime?: string
           season?: number | null
           series_name?: string
-          subtitles?: Json
+          stream_status?: string
+          subtitles?: NonNullable<Json>
           synopsis?: string
+          tmdb_id?: number | null
+          trailer_url?: string | null
           updated_at?: string
           upload_key?: string | null
           video_bytes?: number | null
           video_path?: string | null
           year?: number
-          stream_status?: "self_hosted" | "stream_only" | "coming_soon" | null
-          tmdb_id?: number | null
-          imdb_id?: string | null
-          trailer_url?: string | null
         }
         Relationships: []
       }
@@ -147,6 +148,7 @@ export type Database = {
           published: boolean
           title_ids: string[]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -173,6 +175,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_language?: string
           updated_at?: string
@@ -202,6 +205,7 @@ export type Database = {
           title_name: string
           title_url: string
         }
+        ComputedFields: never
         Insert: {
           accurate: boolean
           created_at?: string
@@ -243,6 +247,7 @@ export type Database = {
           created_by: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -266,6 +271,7 @@ export type Database = {
           title_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           author_name?: string
           body: string
@@ -291,6 +297,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           score: number
           title_id: string
@@ -324,6 +331,7 @@ export type Database = {
           user_id: string
           year: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -353,6 +361,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -375,6 +384,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           duration_seconds?: number
           position_seconds?: number
@@ -405,6 +415,7 @@ export type Database = {
           title_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           title_id: string
@@ -431,14 +442,14 @@ export type Database = {
     }
     Functions: {
       admin_storage_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           bytes: number
           files: number
           folder: string
         }[]
       }
-      claim_owner_admin: { Args: never; Returns: boolean }
+      claim_owner_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -448,7 +459,7 @@ export type Database = {
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       rating_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           average: number
           title_id: string
