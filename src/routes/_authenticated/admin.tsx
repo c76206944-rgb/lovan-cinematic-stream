@@ -4,7 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { describeTitle, type Suggestion, type FieldKey } from "@/lib/metadata.functions";
 import { lookupTitleMetadata, downloadMetadataPoster } from "@/lib/metadata-lookup.functions";
-import { saveTitle } from "@/lib/catalog.functions";
+import { saveTitle, getVideoStorage, startR2Upload, signR2Parts, completeR2Upload, abortR2Upload, verifyUploadedSize } from "@/lib/catalog.functions";
+import { getValidSessionToken } from "@/lib/upload-queue";
 import { AdminTabs } from "@/components/site/AdminTabs";
 import { Button } from "@/components/ui/button";
 
@@ -74,6 +75,12 @@ function AdminPage() {
   const lookupMetadata = useServerFn(lookupTitleMetadata);
   const fetchMetadataPoster = useServerFn(downloadMetadataPoster);
   const persist = useServerFn(saveTitle);
+  const getStorage = useServerFn(getVideoStorage);
+  const startMultipart = useServerFn(startR2Upload);
+  const signParts = useServerFn(signR2Parts);
+  const finishMultipart = useServerFn(completeR2Upload);
+  const cancelMultipart = useServerFn(abortR2Upload);
+  const verifyVideo = useServerFn(verifyUploadedSize);
 
   const [checking, setChecking] = useState(true);
   const [staff, setStaff] = useState(false);
@@ -320,9 +327,71 @@ function AdminPage() {
   };
 
   const uploadFile = async (file: File, folder: string, stage: "video" | "poster") => {
-    const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "video";
+    const storage = folder === "videos" ? await getStorage() : { r2: false, prefix: "b2" as const };
+    if (folder === "videos" && storage.r2) {
+      const path = `${storage.prefix}/videos/${uploadKey.current}-${safe}`;
+      const partSize = 8 * 1024 * 1024;
+      const parallel = 2;
+      const count = Math.max(1, Math.ceil(file.size / partSize));
+      let uploadId: string | null = null;
+      updateStage(stage, { state: "active", progress: 0, detail: "Preparing Backblaze upload..." });
+      try {
+        await getValidSessionToken();
+        const started = await startMultipart({ data: { path, contentType: file.type || "video/mp4" } });
+        uploadId = started.uploadId;
+        const parts: { partNumber: number; etag: string }[] = [];
+        const sent = new Array<number>(count + 1).fill(0);
+        const report = () => {
+          const bytes = sent.reduce((sum, value) => sum + value, 0);
+          const progress = Math.min(99, Math.floor((bytes / file.size) * 100));
+          updateStage(stage, { state: "active", progress, detail: `Backblaze upload ${progress}% · ${parts.length}/${count} parts` });
+        };
+        for (let first = 1; first <= count; first += 20) {
+          const numbers = Array.from({ length: Math.min(20, count - first + 1) }, (_, i) => first + i);
+          const signed = await signParts({ data: { path, uploadId, partNumbers: numbers } });
+          let cursor = 0;
+          const workers = Array.from({ length: Math.min(parallel, signed.urls.length) }, async () => {
+            while (cursor < signed.urls.length) {
+              const item = signed.urls[cursor++];
+              const blob = file.slice((item.partNumber - 1) * partSize, Math.min(item.partNumber * partSize, file.size));
+              const etag = await new Promise<string>((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open("PUT", item.url);
+                xhr.timeout = 180000;
+                xhr.upload.onprogress = (event) => {
+                  if (event.lengthComputable) { sent[item.partNumber] = event.loaded; report(); }
+                };
+                xhr.ontimeout = () => reject(new Error("Upload part timed out. Check your connection and retry."));
+                xhr.onerror = () => reject(new Error("Network error while uploading to Backblaze."));
+                xhr.onload = () => {
+                  const tag = xhr.getResponseHeader("ETag");
+                  if (xhr.status >= 200 && xhr.status < 300 && tag) resolve(tag);
+                  else if (xhr.status >= 200 && xhr.status < 300) reject(new Error("Backblaze CORS must expose the ETag response header."));
+                  else reject(new Error(`Backblaze upload failed (${xhr.status}).`));
+                };
+                xhr.send(blob);
+              });
+              sent[item.partNumber] = blob.size;
+              parts.push({ partNumber: item.partNumber, etag });
+              report();
+            }
+          });
+          await Promise.all(workers);
+        }
+        await finishMultipart({ data: { path, uploadId, parts } });
+        await verifyVideo({ data: { path, expectedBytes: file.size } });
+        updateStage(stage, { state: "complete", progress: 100, detail: "Uploaded and verified in Backblaze" });
+        return path;
+      } catch (error) {
+        if (uploadId) await cancelMultipart({ data: { path, uploadId } }).catch(() => undefined);
+        updateStage(stage, { state: "failed", detail: error instanceof Error ? error.message : "Backblaze upload failed." });
+        throw Object.assign(error instanceof Error ? error : new Error("Backblaze upload failed."), { uploadStage: stage });
+      }
+    }
+
     const path = `${folder}/${Date.now()}-${safe}`;
-    updateStage(stage, { state: "active", progress: 20, detail: "Uploading..." });
+    updateStage(stage, { state: "active", progress: 0, detail: "Uploading..." });
     const { error: uploadError } = await supabase.storage.from("media").upload(path, file, {
       cacheControl: "3600",
       upsert: true,
