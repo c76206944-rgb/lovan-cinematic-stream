@@ -278,10 +278,10 @@ export function loadMultitag(): void {
   if (!adsAllowed()) return;
   multitagLoaded = true;
 
-  // Do not load the MultiTag format: it includes popunders that can hijack
-  // taps and send viewers away from LOVAN. Keep the less intrusive in-page
-  // placement, and retain the player popup shield above as a second safeguard.
-  injectOnce(INPAGE_TAG_SRC, INPAGE_ZONE);
+  // Restore Monetag MultiTag so Monetag can serve its configured formats
+  // (popunder, vignette and in-page push). The push-notification zone remains
+  // configured in /sw.js. Keep the player shield as a playback safeguard.
+  injectOnce(AD_TAG_SRC, MULTITAG_ZONE);
   countAd();
 }
 
