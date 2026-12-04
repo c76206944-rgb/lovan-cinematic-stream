@@ -15,15 +15,13 @@ let initialized = false;
 let gtagBootstrapped = false;
 
 /**
- * Initialize GA4 once analytics consent has been granted. Page views are sent
- * by the router integration, so automatic page views stay disabled to avoid doubles.
+ * Load GA4 only after the visitor has explicitly granted analytics consent.
+ * Router page views are sent separately to avoid duplicate automatic views.
  */
 export function initializeAnalytics(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
 
-  window[`ga-disable-${MEASUREMENT_ID}`] = false;
   window.dataLayer = window.dataLayer || [];
-
   if (typeof window.gtag !== "function") {
     window.gtag = function () {
       // eslint-disable-next-line prefer-rest-params
@@ -31,17 +29,19 @@ export function initializeAnalytics(): boolean {
     };
   }
 
-  // Bootstrap gtag even if the script tag was already added by another render.
   if (!gtagBootstrapped) {
     window.gtag("js", new Date());
-    window.gtag("consent", "update", { analytics_storage: "granted" });
+    window.gtag("consent", "default", { analytics_storage: "denied" });
     window.gtag("config", MEASUREMENT_ID, {
       send_page_view: false,
       page_location: window.location.href,
     });
+    // This function is called only after the stored consent is affirmative.
+    window.gtag("consent", "update", { analytics_storage: "granted" });
     gtagBootstrapped = true;
-    initialized = true;
   }
+
+  window[`ga-disable-${MEASUREMENT_ID}`] = false;
 
   if (!document.getElementById(SCRIPT_ID)) {
     const script = document.createElement("script");
@@ -49,7 +49,6 @@ export function initializeAnalytics(): boolean {
     script.async = true;
     script.src = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`;
     script.onerror = () => {
-      // Allow a later route change to retry if the request was temporarily blocked.
       initialized = false;
       gtagBootstrapped = false;
       script.remove();
@@ -57,10 +56,11 @@ export function initializeAnalytics(): boolean {
     document.head.appendChild(script);
   }
 
-  return initialized;
+  initialized = true;
+  return true;
 }
 
-/** Stop further measurement when the visitor withdraws analytics consent. */
+/** Stop measurement immediately when consent is absent or withdrawn. */
 export function disableAnalytics(): void {
   if (typeof window === "undefined") return;
   window[`ga-disable-${MEASUREMENT_ID}`] = true;
