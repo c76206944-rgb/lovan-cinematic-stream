@@ -25,8 +25,9 @@ export function initializeAnalytics(): boolean {
   window.dataLayer = window.dataLayer || [];
 
   if (typeof window.gtag !== "function") {
-    window.gtag = function (...args: unknown[]) {
-      window.dataLayer!.push(args as unknown as IArguments);
+    window.gtag = function () {
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer!.push(arguments);
     };
   }
 
