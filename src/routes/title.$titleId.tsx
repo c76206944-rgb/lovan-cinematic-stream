@@ -441,15 +441,45 @@ function TitleDetails() {
                 {saved ? "In My List" : "Add to My List"}
               </button>
               <DownloadButton title={title} />
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(`Watching ${title.name}${title.kind === "series" ? ` Ep ${title.episode ?? 1}` : ""} on LOVAN. Stream free, no subscription: https://lovan.site/title/${title.id}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={async () => {
+                  const shareUrl = `https://lovan.site/title/${title.id}`;
+                  const caption = `Watching ${title.name}${title.kind === "series" ? ` Ep ${title.episode ?? 1}` : ""} on LOVAN. Stream free, no subscription: ${shareUrl}`;
+                  const fallbackToWhatsApp = () => {
+                    window.open(`https://wa.me/?text=${encodeURIComponent(caption)}`, "_blank", "noopener,noreferrer");
+                  };
+
+                  // WhatsApp link previews are not guaranteed to show Open Graph images.
+                  // Share the poster as an actual image file when the device supports it.
+                  try {
+                    if (typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+                      const response = await fetch(`/api/share-poster/${encodeURIComponent(title.id)}`, {
+                        cache: "force-cache",
+                      });
+                      if (!response.ok) throw new Error("Poster unavailable");
+                      const blob = await response.blob();
+                      if (!blob.type.startsWith("image/")) throw new Error("Invalid poster image");
+                      const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
+                      const safeName = title.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "lovan-poster";
+                      const poster = new File([blob], `${safeName}-poster.${extension}`, { type: blob.type });
+                      if (navigator.canShare({ files: [poster] })) {
+                        await navigator.share({ files: [poster], title: title.name, text: caption });
+                        return;
+                      }
+                    }
+                  } catch (error) {
+                    // A user cancellation is intentional; don't open a second share flow.
+                    if (error instanceof DOMException && error.name === "AbortError") return;
+                  }
+
+                  fallbackToWhatsApp();
+                }}
                 className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface"
               >
                 <Share2 className="size-4" strokeWidth={1.5} />
                 Share on WhatsApp
-              </a>
+              </button>
               <button
                 type="button"
                 onClick={async () => {
