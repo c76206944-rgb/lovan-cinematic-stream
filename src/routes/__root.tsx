@@ -21,6 +21,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
 import { initializeAnalytics, disableAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
+import { getConsent } from "@/lib/ads";
 
 
 function NotFoundComponent() {
@@ -207,7 +208,7 @@ function AppFrame() {
     // Every ordinary visitor is measured automatically; no consent prompt.
     // Staff sessions never send analytics events.
     const syncAnalytics = () => {
-      if (!account.ready || account.staff || !initializeAnalytics()) {
+      if (!account.ready || account.staff || !getConsent()?.analytics || !initializeAnalytics()) {
         disableAnalytics();
         return;
       }
