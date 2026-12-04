@@ -250,6 +250,26 @@ function TitleDetails() {
   const account = useAccount();
   const list = useWatchlist();
   const saved = list.ids.includes(title.id);
+  const [sharePoster, setSharePoster] = useState<File | null>(null);
+
+  // Fetch the poster before the viewer taps Share. Android requires navigator.share()
+  // to be called directly inside the click gesture; awaiting fetch first can lose it.
+  useEffect(() => {
+    let active = true;
+    setSharePoster(null);
+    void fetch(`/api/share-poster/${encodeURIComponent(title.id)}`, { cache: "force-cache" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Poster unavailable");
+        const blob = await response.blob();
+        if (!blob.type.startsWith("image/")) throw new Error("Invalid poster image");
+        const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
+        const safeName = title.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "lovan-poster";
+        return new File([blob], `${safeName}-poster.${extension}`, { type: blob.type });
+      })
+      .then((file) => { if (active) setSharePoster(file); })
+      .catch(() => { if (active) setSharePoster(null); });
+    return () => { active = false; };
+  }, [title.id, title.name]);
 
   useEffect(() => {
     setVideoUrl(null);
@@ -443,37 +463,27 @@ function TitleDetails() {
               <DownloadButton title={title} />
               <button
                 type="button"
-                onClick={async () => {
+                onClick={() => {
                   const shareUrl = `https://lovan.site/title/${title.id}`;
                   const caption = `Watching ${title.name}${title.kind === "series" ? ` Ep ${title.episode ?? 1}` : ""} on LOVAN. Stream free, no subscription: ${shareUrl}`;
-                  const fallbackToWhatsApp = () => {
-                    window.open(`https://wa.me/?text=${encodeURIComponent(caption)}`, "_blank", "noopener,noreferrer");
-                  };
 
-                  // WhatsApp link previews are not guaranteed to show Open Graph images.
-                  // Share the poster as an actual image file when the device supports it.
-                  try {
-                    if (typeof navigator.share === "function" && typeof navigator.canShare === "function") {
-                      const response = await fetch(`/api/share-poster/${encodeURIComponent(title.id)}`, {
-                        cache: "force-cache",
-                      });
-                      if (!response.ok) throw new Error("Poster unavailable");
-                      const blob = await response.blob();
-                      if (!blob.type.startsWith("image/")) throw new Error("Invalid poster image");
-                      const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
-                      const safeName = title.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "lovan-poster";
-                      const poster = new File([blob], `${safeName}-poster.${extension}`, { type: blob.type });
-                      if (navigator.canShare({ files: [poster] })) {
-                        await navigator.share({ files: [poster], title: title.name, text: caption });
-                        return;
-                      }
-                    }
-                  } catch (error) {
-                    // A user cancellation is intentional; don't open a second share flow.
-                    if (error instanceof DOMException && error.name === "AbortError") return;
+                  // The File is preloaded above so the native share sheet opens synchronously
+                  // during this tap. Do not await a network request before navigator.share().
+                  if (sharePoster && typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [sharePoster] })) {
+                    void navigator.share({ files: [sharePoster], title: title.name, text: caption }).catch((error: unknown) => {
+                      if (error instanceof DOMException && error.name === "AbortError") return;
+                      setPlayMsg("Could not share the poster. Please try again.");
+                    });
+                    return;
                   }
 
-                  fallbackToWhatsApp();
+                  if (!sharePoster && typeof navigator.share === "function") {
+                    setPlayMsg("The poster is still preparing. Please try sharing again in a moment.");
+                    return;
+                  }
+
+                  // Browsers without image-file sharing can still share the title link.
+                  window.location.href = `https://wa.me/?text=${encodeURIComponent(caption)}`;
                 }}
                 className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface"
               >
