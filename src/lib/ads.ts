@@ -202,11 +202,17 @@ export function clearAdsForKids(): void {
   listeners.forEach((fn) => fn());
 }
 
-/** True when adverts may run right now: not staff, not kids mode, not signing in, under the daily cap. */
+/** True when adverts may run right now: eligible visitor, allowed by saved consent, and not on a restricted page. */
 export function adsAllowed(): boolean {
   if (isStaffMode()) return false;
   if (isKidsMode()) return false;
   if (onAuthPage()) return false;
+
+  // Preserve the existing first-visit behavior when no choice has been saved,
+  // but always honor an explicit refusal or withdrawal of advertising consent.
+  const consent = getConsent();
+  if (consent && !consent.ads) return false;
+
   return true;
 }
 
