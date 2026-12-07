@@ -36,7 +36,7 @@ async function getViewerAccess(accessToken?: string): Promise<{ countryCode: str
     supabaseAdmin.rpc("is_staff", { _user_id: userId }),
   ]);
   return {
-    countryCode: String(profile?.country_code ?? "ZZ").toUpperCase(),
+    countryCode: String(profile?.country_code ?? authData.user.user_metadata?.["country_code"] ?? "ZZ").toUpperCase(),
     staff: !staffError && Boolean(staff),
   };
 }
