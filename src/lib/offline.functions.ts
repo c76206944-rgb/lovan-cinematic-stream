@@ -26,15 +26,25 @@ export const getPublicCatalogTitle = createServerFn({ method: "GET" })
 export const getOfflineVideoUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => Id.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("catalog_titles")
-      .select("video_path, published, archived")
+      .select("video_path, published, archived, translated_for_uganda")
       .eq("id", data.id)
       .maybeSingle();
     if (!row || !offlineEligible(row) || !row.video_path) {
       throw new Error("This title is not available offline.");
+    }
+    if (row.translated_for_uganda) {
+      const [{ data: profile }, { data: isStaff, error: staffError }] = await Promise.all([
+        supabaseAdmin.from("profiles").select("country_code").eq("user_id", context.userId).maybeSingle(),
+        supabaseAdmin.rpc("is_staff", { _user_id: context.userId }),
+      ]);
+      const countryCode = String(profile?.country_code ?? "ZZ").toUpperCase();
+      if (staffError || (!isStaff && countryCode !== "UG")) {
+        throw new Error("This translated title is available only to viewers with Uganda selected as their country.");
+      }
     }
     if (/^https:\/\//.test(row.video_path)) return { url: row.video_path };
     const r2 = await import("./r2.server");

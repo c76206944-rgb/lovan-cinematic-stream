@@ -23,6 +23,7 @@ import { TitleRating } from "@/components/site/TitleRating";
 import { isKidsTitle, useKidsMode } from "@/lib/kids-mode";
 import { Button } from "@/components/ui/button";
 import { trackAnalyticsEvent } from "@/lib/analytics";
+import { supabase } from "@/integrations/supabase/client";
 
 function formatSize(bytes: number): string {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
@@ -313,7 +314,8 @@ function TitleDetails() {
   const startPlay = async () => {
     setPlayMsg(null);
     try {
-      const { url } = await play({ data: { id: title.id } });
+      const { data: sessionData } = await supabase.auth.getSession();
+      const { url } = await play({ data: { id: title.id, accessToken: sessionData.session?.access_token } });
       setStartAt(account.userId ? await loadProgress(title.id).catch(() => 0) : 0);
       setVideoUrl(url);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -348,7 +350,7 @@ function TitleDetails() {
     return <div className="mx-auto max-w-xl px-4 py-24 text-center text-sm text-muted-foreground">Checking your registered country…</div>;
   }
 
-  if (title.translatedForUganda && account.countryCode !== "UG") {
+  if (title.translatedForUganda && !account.staff && account.countryCode !== "UG") {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <h1 className="text-2xl font-semibold text-foreground">This translated title is not available in your region</h1>

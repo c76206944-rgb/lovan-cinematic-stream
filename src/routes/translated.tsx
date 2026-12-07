@@ -19,7 +19,7 @@ function TranslatedPage() {
   const account = useAccount();
   const { titles, loading } = useTranslatedCatalog();
   if (!account.ready) return <div className="mx-auto max-w-[1600px] px-4 py-12">Loading your regional catalogue…</div>;
-  if (account.countryCode !== "UG") {
+  if (!account.staff && account.countryCode !== "UG") {
     return <div className="mx-auto max-w-[1600px] px-4 py-12"><PageHeading title="Regional catalogue unavailable" description="This collection is available to accounts with Uganda selected as their country." /></div>;
   }
   const items = collapseSeries(titles);
