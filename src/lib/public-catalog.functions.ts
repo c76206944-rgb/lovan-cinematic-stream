@@ -25,7 +25,26 @@ export function mapCatalogStreamFields(r: {
 }
 
 /** Every published title, with short lived poster links. Storage paths are never returned. */
-export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Promise<Title[]> => {
+async function getViewerAccess(accessToken?: string): Promise<{ countryCode: string; staff: boolean }> {
+  if (!accessToken) return { countryCode: "ZZ", staff: false };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
+  const userId = authData.user?.id;
+  if (authError || !userId) return { countryCode: "ZZ", staff: false };
+  const [{ data: profile }, { data: staff, error: staffError }] = await Promise.all([
+    supabaseAdmin.from("profiles").select("country_code").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.rpc("is_staff", { _user_id: userId }),
+  ]);
+  return {
+    countryCode: String(profile?.country_code ?? "ZZ").toUpperCase(),
+    staff: !staffError && Boolean(staff),
+  };
+}
+
+/** Published titles. Uganda translations are returned only to verified UG accounts and staff. */
+export const getCatalog = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ accessToken: z.string().min(1).max(8192).optional() }).parse(input))
+  .handler(async ({ data }): Promise<Title[]> => {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // The database returns at most 1000 rows per request, so read the catalogue in pages.
@@ -56,6 +75,12 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
     if (!reachedEnd) {
       throw new Error("Catalogue exceeded the safe pagination limit; refusing to return an incomplete list.");
     }
+    const viewer = await getViewerAccess(data.accessToken);
+    // Enforce the regional restriction before any translated metadata or poster URL is returned.
+    if (!viewer.staff && viewer.countryCode !== "UG") {
+      rows.splice(0, rows.length, ...rows.filter((r) => !r.translated_for_uganda));
+    }
+
     // Episodes without their own poster use the poster of another episode in the same series.
     const seriesPoster = new Map<string, { path: string; rank: number }>();
     for (const r of rows) {
@@ -210,16 +235,22 @@ export const resolveExternalStreamIds = createServerFn({ method: "POST" })
 
 /** Short lived link to watch a published title. */
 export const getPlaybackUrl = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), accessToken: z.string().min(1).max(8192).optional() }).parse(input))
   .handler(async ({ data }) => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: row } = await supabaseAdmin
         .from("catalog_titles")
-        .select("video_path, published, archived, genres, maturity")
+        .select("video_path, published, archived, genres, maturity, translated_for_uganda")
         .eq("id", data.id)
         .maybeSingle();
       if (!row || !row.published || row.archived || !row.video_path) throw new Error("This title cannot be played yet.");
+      if (row.translated_for_uganda) {
+        const viewer = await getViewerAccess(data.accessToken);
+        if (!viewer.staff && viewer.countryCode !== "UG") {
+          throw new Error("This translated title is available only to viewers with Uganda selected as their country.");
+        }
+      }
       // Kids Mode is enforced here, not only in the browser.
       const { readKidsLock } = await import("./kids-lock.server");
       if (await readKidsLock()) {
