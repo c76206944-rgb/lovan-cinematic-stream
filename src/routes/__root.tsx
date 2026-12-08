@@ -235,6 +235,8 @@ function AppFrame() {
       clearAdsForAuth();
       return;
     }
+    // Search is intentionally ad-free. Do not inject the page-level Monetag tag there.
+    if (pathname === "/search" || pathname.startsWith("/search/")) return;
     const inFrame = window.self !== window.top;
     if (inFrame) return;
     if (!account.ready) return;
