@@ -280,16 +280,10 @@ function injectOnce(src: string, zone: string): void {
  * must never be injected a second time inside the page.
  */
 export function loadMultitag(): void {
-  if (multitagLoaded) return;
-  if (typeof document === "undefined") return;
-  if (!adsAllowed()) return;
-  multitagLoaded = true;
-
-  // Restore Monetag MultiTag so Monetag can serve its configured formats
-  // (popunder, vignette and in-page push). The push-notification zone remains
-  // configured in /sw.js. Keep the player shield as a playback safeguard.
-  injectOnce(AD_TAG_SRC, MULTITAG_ZONE);
-  countAd();
+  // Intentionally disabled: this MultiTag zone serves popunders and can
+  // navigate the current tab. Use a separately configured, standard banner
+  // placement when one is available; never load redirect-capable formats.
+  return;
 }
 
 /** Which of the configured zones have a tag present on the page right now. */
