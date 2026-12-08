@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import type { Title } from "@/data/titles";
 import { PosterImage } from "./PosterImage";
@@ -13,11 +12,11 @@ export function TitleCard({ title, progress, className }: Props) {
   return (
     <div className={`block rounded-md ${className ?? ""}`}>
       <div className="relative overflow-hidden rounded-lg border border-border bg-surface">
-        <Link
-          to="/title/$titleId"
-          params={{ titleId: title.id }}
+        <a
+          href={`/title/${encodeURIComponent(title.id)}`}
           aria-label={`Open ${title.name}`}
-          className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          tabIndex={0}
+          className="group block cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-primary focus-visible:ring-inset"
         >
           <div className="relative">
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/25 group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -42,14 +41,19 @@ export function TitleCard({ title, progress, className }: Props) {
               </div>
             ) : null}
           </div>
-        </Link>
+        </a>
       </div>
-      <Link to="/title/$titleId" params={{ titleId: title.id }} className="block">
+      <a
+        href={`/title/${encodeURIComponent(title.id)}`}
+        tabIndex={0}
+        className="block rounded-sm focus:outline-none focus-visible:ring-4 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+      >
         <p className="mt-2 truncate text-sm font-medium text-foreground transition-colors hover:text-primary">{title.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           {[title.kind === "series" ? "Series" : "Film", title.year, title.language].filter(Boolean).join(" · ")}
         </p>
-      </Link>
+        <span className="mt-1 inline-block text-xs font-semibold text-primary">Open title</span>
+      </a>
     </div>
   );
 }
