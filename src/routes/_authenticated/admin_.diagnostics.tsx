@@ -7,7 +7,7 @@ import {
   DAILY_AD_LIMIT,
   ZONES,
   adEvents,
-  adsSeenToday,
+  adsSeenThisVisit,
   adsAllowed,
   fillAdCount,
   getConsent,
@@ -25,10 +25,10 @@ export const Route = createFileRoute("/_authenticated/admin_/diagnostics")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Ad diagnostics | LOVAN Studio" },
-      { property: "og:description", content: "Studio view of advert zones, daily cap use and delivery errors." },
+      { property: "og:description", content: "Studio view of advert zones, per-visit cap use and delivery errors." },
       { title: "Ad diagnostics | LOVAN Studio" },
       { name: "robots", content: "noindex" },
-      { name: "description", content: "Studio view of advert zones, daily cap use and delivery errors." },
+      { name: "description", content: "Studio view of advert zones, per-visit cap use and delivery errors." },
     ],
   }),
   component: Diagnostics,
@@ -104,11 +104,11 @@ function Diagnostics() {
         </p>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <Card title="Daily cap">
+          <Card title="Per-visit cap">
             <Row label="Limit per person" value={String(DAILY_AD_LIMIT)} />
-            <Row label="Seen today on this device" value={String(state?.seen ?? 0)} />
+            <Row label="Seen this visit on this device" value={String(state?.seen ?? 0)} />
             <Row label="Adverts allowed right now" value={state?.allowed ? "Yes" : "No"} />
-            <Row label="Resets" value="Midnight UTC" />
+            <Row label="Resets" value="When the app session ends" />
           </Card>
 
           <Card title="This account">
