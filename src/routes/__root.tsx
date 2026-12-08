@@ -16,7 +16,7 @@ import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { Toaster } from "@/components/ui/sonner";
-import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth } from "@/lib/ads";
+import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth, countAd } from "@/lib/ads";
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
@@ -235,16 +235,14 @@ function AppFrame() {
       clearAdsForAuth();
       return;
     }
-    // Search is intentionally ad-free. Do not inject the page-level Monetag tag there.
+    // Search is intentionally ad-free. Count one eligible ad opportunity
+    // per page view and stop first-party sponsor placements after 15/day.
     if (pathname === "/search" || pathname.startsWith("/search/")) return;
-    const inFrame = window.self !== window.top;
-    if (inFrame) return;
+    if (window.self !== window.top) return;
     if (!account.ready) return;
-    const tick = () => {
-      window.setTimeout(() => loadMultitag(), 1200);
-    };
-    tick();
-    return onAdStateChange(tick);
+    countAd();
+    // Third-party redirect-capable tags are disabled in ads.ts.
+    loadMultitag();
   }, [account.ready, pathname]);
 
   return (
