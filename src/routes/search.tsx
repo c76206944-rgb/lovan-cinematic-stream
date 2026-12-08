@@ -26,7 +26,7 @@ function SearchPage() {
   const items = q ? collapseSeries(all.filter((t) => matchesSearch(t, q))) : titles;
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6">
+    <div data-no-ads="true" className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6">
       <PageHeading
         title="Search"
         description="Search by title, genre, country, language, director or cast."
