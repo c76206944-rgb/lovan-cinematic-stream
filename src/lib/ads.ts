@@ -1,5 +1,5 @@
 /**
- * Ad configuration, viewer consent, the per person daily cap and diagnostics.
+ * Ad configuration, viewer consent, the per-app-visit cap and diagnostics.
  *
  * Rules enforced here:
  * - Advertising loads automatically for eligible visitors.
@@ -134,50 +134,45 @@ export function isStaffMode(): boolean {
 }
 
 /* ------------------------------------------------------------------ */
-/* Daily cap                                                           */
+/* Per-visit cap                                                       */
 /* ------------------------------------------------------------------ */
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-type Counter = { day: string; count: number };
+type Counter = { count: number };
 
 function read(): Counter {
-  if (typeof localStorage === "undefined") return { day: today(), count: 0 };
+  if (typeof sessionStorage === "undefined") return { count: 0 };
   try {
-    const raw = localStorage.getItem(COUNT_KEY);
-    if (!raw) return { day: today(), count: 0 };
+    const raw = sessionStorage.getItem(COUNT_KEY);
+    if (!raw) return { count: 0 };
     const parsed = JSON.parse(raw) as Counter;
-    if (parsed.day !== today()) return { day: today(), count: 0 };
-    return { day: parsed.day, count: Number(parsed.count) || 0 };
+    return { count: Math.max(0, Number(parsed.count) || 0) };
   } catch {
-    return { day: today(), count: 0 };
+    return { count: 0 };
   }
 }
 
 function write(c: Counter) {
   try {
-    localStorage.setItem(COUNT_KEY, JSON.stringify(c));
+    sessionStorage.setItem(COUNT_KEY, JSON.stringify(c));
   } catch {
     /* storage unavailable */
   }
 }
 
-/** How many adverts this viewer has already seen today. */
+/** How many advert opportunities this viewer has used in this app visit. */
 export function adsSeenToday(): number {
   return read().count;
 }
 
-/** Reset this device's daily count. Used by the studio diagnostics panel. */
+/** Reset this visit's count. Used by the studio diagnostics panel. */
 export function resetAdCount(): void {
-  write({ day: today(), count: 0 });
+  write({ count: 0 });
   listeners.forEach((fn) => fn());
 }
 
 /** Force this device to the daily cap, for testing from the studio. */
 export function fillAdCount(): void {
-  write({ day: today(), count: DAILY_AD_LIMIT });
+  write({ count: DAILY_AD_LIMIT });
   listeners.forEach((fn) => fn());
 }
 
@@ -202,7 +197,7 @@ export function clearAdsForKids(): void {
   listeners.forEach((fn) => fn());
 }
 
-/** True when adverts may run right now: eligible visitor, allowed by saved consent, and not on a restricted page. */
+/** True when adverts may run right now: eligible visitor, under this visit's cap, allowed by consent, and not on a restricted page. */
 /** Search is an ad-free activity, including when the global tag was loaded earlier. */
 export function onSearchPage(): boolean {
   return typeof location !== "undefined" &&
@@ -224,11 +219,11 @@ export function adsAllowed(): boolean {
   return true;
 }
 
-/** Count one shown advert. Returns false when the viewer is already at the cap. */
+/** Count one eligible advert opportunity. Returns false when the viewer is already at this visit's cap. */
 export function countAd(): boolean {
   const c = read();
   if (c.count >= DAILY_AD_LIMIT) return false;
-  write({ day: c.day, count: c.count + 1 });
+  write({ count: c.count + 1 });
   listeners.forEach((fn) => fn());
   return true;
 }
