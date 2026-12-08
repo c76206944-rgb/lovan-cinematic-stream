@@ -212,6 +212,7 @@ export function onSearchPage(): boolean {
 /** True while playback or search is active; no ad formats should be triggered. */
 export function adsAllowed(): boolean {
   if (isStaffMode()) return false;
+  if (read().count >= DAILY_AD_LIMIT) return false;
   if (isKidsMode()) return false;
   if (onAuthPage() || onSearchPage() || playbackActive()) return false;
 
@@ -275,21 +276,12 @@ function injectOnce(src: string, zone: string): void {
 }
 
 /**
- * Load the site wide Monetag tags once per page load, and only when adverts
- * are allowed. These tags handle the page level formats themselves, so they
- * must never be injected a second time inside the page.
+ * Disable redirect-capable MultiTag delivery. The configured zone includes
+ * popunders and cannot be safely treated as a banner-only placement.
  */
 export function loadMultitag(): void {
-  if (multitagLoaded) return;
-  if (typeof document === "undefined") return;
-  if (!adsAllowed()) return;
-  multitagLoaded = true;
-
-  // Restore Monetag MultiTag so Monetag can serve its configured formats
-  // (popunder, vignette and in-page push). The push-notification zone remains
-  // configured in /sw.js. Keep the player shield as a playback safeguard.
-  injectOnce(AD_TAG_SRC, MULTITAG_ZONE);
-  countAd();
+  removeAdScripts();
+  multitagLoaded = false;
 }
 
 /** Which of the configured zones have a tag present on the page right now. */
