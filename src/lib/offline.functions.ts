@@ -37,12 +37,14 @@ export const getOfflineVideoUrl = createServerFn({ method: "POST" })
       throw new Error("This title is not available offline.");
     }
     if (row.translated_for_uganda) {
-      const [{ data: profile }, { data: isStaff, error: staffError }] = await Promise.all([
+      const [{ data: profile }, { data: staffRole, error: staffError }] = await Promise.all([
         supabaseAdmin.from("profiles").select("country_code").eq("user_id", context.userId).maybeSingle(),
-        supabaseAdmin.rpc("is_staff", { _user_id: context.userId }),
+        // is_staff() uses auth.uid(), which is not populated for service-role RPC calls.
+        // requireSupabaseAuth has already verified context.userId, so check its role row directly.
+        supabaseAdmin.from("user_roles").select("user_id").eq("user_id", context.userId).limit(1).maybeSingle(),
       ]);
       const countryCode = String(profile?.country_code ?? "ZZ").toUpperCase();
-      if (staffError || (!isStaff && countryCode !== "UG")) {
+      if (staffError || (!staffRole && countryCode !== "UG")) {
         throw new Error("This translated title is available only to viewers with Uganda selected as their country.");
       }
     }
