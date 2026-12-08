@@ -92,12 +92,12 @@ function viewerCatalogQuery(account: Account) {
   });
 }
 
-/** Published titles. In kids mode only family and animation titles are returned. */
+/** Published titles. Uganda viewers and staff see translated titles alongside the regular catalogue. */
 export function useCatalog(): { titles: Title[]; loading: boolean } {
   const account = useAccount();
   const q = useQuery(viewerCatalogQuery(account));
   const kids = useKidsMode();
-  const all = (q.data ?? []).filter((title) => account.staff || !title.translatedForUganda);
+  const all = (q.data ?? []).filter((title) => account.staff || account.countryCode === "UG" || !title.translatedForUganda);
   return { titles: kids ? all.filter(isKidsTitle) : all, loading: q.isLoading };
 }
 
