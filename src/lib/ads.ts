@@ -160,7 +160,7 @@ function write(c: Counter) {
 }
 
 /** How many advert opportunities this viewer has used in this app visit. */
-export function adsSeenToday(): number {
+export function adsSeenThisVisit(): number {
   return read().count;
 }
 
@@ -170,7 +170,7 @@ export function resetAdCount(): void {
   listeners.forEach((fn) => fn());
 }
 
-/** Force this device to the daily cap, for testing from the studio. */
+/** Force this visit to the cap, for testing from the studio. */
 export function fillAdCount(): void {
   write({ count: DAILY_AD_LIMIT });
   listeners.forEach((fn) => fn());
