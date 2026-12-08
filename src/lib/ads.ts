@@ -203,10 +203,17 @@ export function clearAdsForKids(): void {
 }
 
 /** True when adverts may run right now: eligible visitor, allowed by saved consent, and not on a restricted page. */
+/** Search is an ad-free activity, including when the global tag was loaded earlier. */
+export function onSearchPage(): boolean {
+  return typeof location !== "undefined" &&
+    (location.pathname === "/search" || location.pathname.startsWith("/search/"));
+}
+
+/** True while playback or search is active; no ad formats should be triggered. */
 export function adsAllowed(): boolean {
   if (isStaffMode()) return false;
   if (isKidsMode()) return false;
-  if (onAuthPage()) return false;
+  if (onAuthPage() || onSearchPage() || playbackActive()) return false;
 
   // Preserve the existing first-visit behavior when no choice has been saved,
   // but always honor an explicit refusal or withdrawal of advertising consent.
@@ -306,17 +313,19 @@ export function playbackActive(): boolean {
 /** Call when a player mounts; returns the cleanup to call on unmount. */
 export function enterPlayback(): () => void {
   playersOpen += 1;
+  listeners.forEach((fn) => fn());
   let done = false;
   return () => {
     if (done) return;
     done = true;
     playersOpen = Math.max(0, playersOpen - 1);
+    listeners.forEach((fn) => fn());
   };
 }
 
 /** Decide whether a popup may open given the current time and player state. */
 export function popupBlocked(now: number): boolean {
-  return playbackActive() || now - lastShieldedTap < 1500;
+  return onSearchPage() || playbackActive() || now - lastShieldedTap < 1500;
 }
 
 /**
