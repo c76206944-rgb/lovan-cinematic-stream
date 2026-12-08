@@ -21,9 +21,6 @@ export function NotificationBell() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [open, setOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [permission, setPermission] = useState<string>(() =>
-    typeof Notification === "undefined" ? "unsupported" : Notification.permission,
-  );
 
   const load = useCallback(async () => {
     if (!account.userId) return;
@@ -54,9 +51,6 @@ export function NotificationBell() {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_notifications", filter: `user_id=eq.${account.userId}` }, (payload) => {
         const n = payload.new as Note;
         setNotes((p) => [n, ...p]);
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          new Notification(n.title, { body: n.body, icon: "/icon-192.png" });
-        }
       })
       .subscribe((status) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -75,9 +69,6 @@ export function NotificationBell() {
   const toggle = async () => {
     const next = !open;
     setOpen(next);
-    if (next && typeof Notification !== "undefined" && Notification.permission === "default") {
-      void Notification.requestPermission().then(setPermission);
-    }
     if (next && unread) {
       await table().update({ is_read: true }).eq("is_read", false);
       const local = localUploadNotes().map((n) => ({ ...n, is_read: true }));
@@ -95,12 +86,6 @@ export function NotificationBell() {
       </button>
       {open ? (
         <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-md border border-border bg-background p-2 shadow-lg">
-          {permission !== "granted" && permission !== "unsupported" ? (
-            <button type="button" onClick={() => void Notification.requestPermission().then(setPermission)} className="m-2 block w-[calc(100%-1rem)] rounded-md border border-border px-3 py-2 text-left text-xs text-primary">
-              Enable device notifications
-            </button>
-          ) : null}
-          {permission === "denied" ? <p className="px-3 pb-2 text-xs text-muted-foreground">Notifications are blocked in your browser or Android app settings.</p> : null}
           {loadError ? <p className="px-3 py-2 text-xs text-destructive">{loadError}</p> : null}
           {notes.length === 0 && !loadError ? <p className="p-3 text-sm text-muted-foreground">No notifications yet.</p> : notes.map((n) => (
             <a key={n.id} href={n.link_url ?? "#"} className="block rounded p-3 hover:bg-surface">
