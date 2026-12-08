@@ -1,18 +1,25 @@
-import { refuseOfflineWorker } from "./offline-policy";
-
-/** The only app-shell worker registrar. Never cache editor previews. */
+/** Register no third-party ad worker. The former /sw.js worker was Monetag's
+ * redirect/push worker, not an offline playback worker. Unregister old copies
+ * so they cannot continue serving push or redirect behavior on returning visits.
+ */
 export async function registerOfflineApp(): Promise<void> {
-  // Keep offline playback in a normal split chunk, not a second Start entry.
   if (document.getElementById("offline-root")) {
     const { mountOfflineApp } = await import("../offline-entry");
     mountOfflineApp();
     return;
   }
   if (!("serviceWorker" in navigator)) return;
-  if (refuseOfflineWorker(window.location.hostname, import.meta.env.PROD, window.self !== window.top, window.location.search)) {
-    const registrations = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(registrations.filter((r) => [r.active, r.waiting, r.installing].some((w) => w && new URL(w.scriptURL).pathname === "/sw.js")).map((r) => r.unregister()));
-    return;
-  }
-  await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(
+    registrations
+      .filter((registration) =>
+        [registration.active, registration.waiting, registration.installing].some((worker) => {
+          if (!worker) return false;
+          const path = new URL(worker.scriptURL).pathname;
+          return path === "/sw.js" || path === "/monetag-sw.js";
+        }),
+      )
+      .map((registration) => registration.unregister()),
+  );
 }
