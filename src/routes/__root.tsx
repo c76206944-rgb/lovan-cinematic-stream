@@ -16,7 +16,7 @@ import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { Toaster } from "@/components/ui/sonner";
-import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth, countAd } from "@/lib/ads";
+import { loadMultitag, setStaffMode, onAdStateChange, clearAdsForAuth, countAd, adsAllowed } from "@/lib/ads";
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
@@ -240,6 +240,7 @@ function AppFrame() {
     if (pathname === "/search" || pathname.startsWith("/search/")) return;
     if (window.self !== window.top) return;
     if (!account.ready) return;
+    if (!adsAllowed()) return;
     countAd();
     // Third-party redirect-capable tags are disabled in ads.ts.
     loadMultitag();
