@@ -31,13 +31,16 @@ async function getViewerAccess(accessToken?: string): Promise<{ countryCode: str
   const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
   const userId = authData.user?.id;
   if (authError || !userId) return { countryCode: "ZZ", staff: false };
-  const [{ data: profile }, { data: staff, error: staffError }] = await Promise.all([
+  const [{ data: profile }, { data: staffRole, error: staffError }] = await Promise.all([
     supabaseAdmin.from("profiles").select("country_code").eq("user_id", userId).maybeSingle(),
-    supabaseAdmin.rpc("is_staff", { _user_id: userId }),
+    // is_staff() depends on auth.uid(), which is empty in a service-role RPC.
+    // The access token above has already been verified, so check the role row
+    // directly using that verified user ID.
+    supabaseAdmin.from("user_roles").select("user_id").eq("user_id", userId).limit(1).maybeSingle(),
   ]);
   return {
     countryCode: String(profile?.country_code ?? authData.user.user_metadata?.["country_code"] ?? "ZZ").toUpperCase(),
-    staff: !staffError && Boolean(staff),
+    staff: !staffError && Boolean(staffRole),
   };
 }
 
