@@ -104,11 +104,11 @@ function Diagnostics() {
         </p>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <Card title="Daily cap">
+          <Card title="Per-visit cap">
             <Row label="Limit per person" value={String(DAILY_AD_LIMIT)} />
-            <Row label="Seen today on this device" value={String(state?.seen ?? 0)} />
+            <Row label="Seen this visit on this device" value={String(state?.seen ?? 0)} />
             <Row label="Adverts allowed right now" value={state?.allowed ? "Yes" : "No"} />
-            <Row label="Resets" value="Midnight UTC" />
+            <Row label="Resets" value="When the app session ends" />
           </Card>
 
           <Card title="This account">
