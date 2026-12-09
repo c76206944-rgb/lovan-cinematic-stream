@@ -298,14 +298,38 @@ export const getTitlePageData = createServerFn({ method: "GET" })
 
     let rows: any[] = [row];
     if (row.kind === "series") {
-      const seriesKey = row.series_name || row.name;
+      const targetSeriesKey = normalizeTitleKey(row.series_name || row.name);
+
+      // Match the punctuation-insensitive grouping used by the public catalogue.
+      // This prevents titles such as "Balaraw Blood Island" and
+      // "Balaraw: Blood Island" from splitting into separate episode lists.
+      const PAGE = 1000;
+      const candidates: { id: string; series_name: string | null; name: string }[] = [];
+      for (let from = 0; from < 20000; from += PAGE) {
+        const { data: page, error: pageError } = await supabaseAdmin
+          .from("catalog_titles")
+          .select("id, series_name, name")
+          .eq("published", true)
+          .eq("archived", false)
+          .eq("kind", "series")
+          .order("created_at", { ascending: false })
+          .range(from, from + PAGE - 1);
+        if (pageError) throw new Error("Could not load this series' episodes.");
+        candidates.push(...(page ?? []));
+        if (!page || page.length < PAGE) break;
+      }
+
+      const matchingIds = candidates
+        .filter((item) => normalizeTitleKey(item.series_name || item.name) === targetSeriesKey)
+        .map((item) => item.id);
+      if (!matchingIds.includes(row.id)) matchingIds.push(row.id);
+
       const { data: episodeRows, error: episodeError } = await supabaseAdmin
         .from("catalog_titles")
         .select(fields)
+        .in("id", matchingIds)
         .eq("published", true)
         .eq("archived", false)
-        .eq("kind", "series")
-        .eq("series_name", seriesKey)
         .order("season", { ascending: true })
         .order("episode", { ascending: true });
       if (episodeError) throw new Error("Could not load this series' episodes.");
