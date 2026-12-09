@@ -159,6 +159,17 @@ function write(c: Counter) {
   }
 }
 
+// Leaving the site ends this visit. A return visit starts with a fresh 15-ad allowance.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    try {
+      sessionStorage.removeItem(COUNT_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  });
+}
+
 /** How many advert opportunities this viewer has used in this app visit. */
 export function adsSeenThisVisit(): number {
   return read().count;
