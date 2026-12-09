@@ -275,6 +275,16 @@ function injectOnce(src: string, zone: string): void {
  * popunders and cannot be safely treated as a banner-only placement.
  */
 export function loadMultitag(): void {
+  if (!adsAllowed() || typeof document === "undefined") {
+    disableMultitag();
+    return;
+  }
+  injectOnce(AD_TAG_SRC, MULTITAG_ZONE);
+  multitagLoaded = Boolean(document.querySelector(`script[data-lovan-zone="${MULTITAG_ZONE}"]`));
+}
+
+/** Remove Monetag tags when the viewer reaches the visit cap or opts out. */
+export function disableMultitag(): void {
   removeAdScripts();
   multitagLoaded = false;
 }
