@@ -313,8 +313,34 @@ export const getTitlePageData = createServerFn({ method: "GET" })
       if (!rows.some((episode) => episode.id === row.id)) rows.unshift(row);
     }
 
+    // Match the catalogue card behavior: if an episode has no poster, reuse
+    // the earliest available poster from the same series.
+    if (row.kind === "series") {
+      const seriesKey = normalizeTitleKey(row.series_name || row.name);
+      const { data: posterRows, error: posterRowsError } = await supabaseAdmin
+        .from("catalog_titles")
+        .select("series_name, name, poster_url, season, episode")
+        .eq("published", true)
+        .eq("archived", false)
+        .eq("kind", "series")
+        .not("poster_url", "is", null)
+        .order("season", { ascending: true })
+        .order("episode", { ascending: true });
+      if (posterRowsError) {
+        console.warn("[getTitlePageData] Series poster fallback lookup warning:", posterRowsError.message);
+      } else {
+        const fallback = (posterRows ?? []).find((item) =>
+          Boolean(item.poster_url) && normalizeTitleKey(item.series_name || item.name) === seriesKey
+        );
+        if (fallback?.poster_url) {
+          for (const item of rows) if (!item.poster_url) item.poster_url = fallback.poster_url;
+        }
+      }
+    }
+
     const posterPaths = Array.from(new Set(rows.map((item) => item.poster_url).filter((p): p is string => Boolean(p))));
     const posterUrls = new Map<string, string>();
+    const { b2Configured, presign, r2Head } = await import("./r2.server");
     for (const path of posterPaths) {
       if (/^https:\/\//i.test(path)) {
         posterUrls.set(path, path);
@@ -322,12 +348,23 @@ export const getTitlePageData = createServerFn({ method: "GET" })
       }
       try {
         if (/^(r2|b2)\//.test(path)) {
-          const { presign } = await import("./r2.server");
           posterUrls.set(path, await presign("GET", path, 60 * 60));
-        } else {
-          const { data: signed } = await supabaseAdmin.storage.from("media").createSignedUrl(path, 60 * 60);
-          if (signed?.signedUrl) posterUrls.set(path, signed.signedUrl);
+          continue;
         }
+
+        // Legacy poster paths are unprefixed (for example posters/file.jpg).
+        // Newer catalogue pages resolve these from B2 first, then Supabase.
+        if (b2Configured()) {
+          const exists = await r2Head(`b2/${path}`);
+          if (exists) {
+            posterUrls.set(path, await presign("GET", `b2/${path}`, 60 * 60));
+            continue;
+          }
+        }
+
+        const { data: signed, error: signingError } = await supabaseAdmin.storage.from("media").createSignedUrl(path, 60 * 60);
+        if (signingError) console.warn("[getTitlePageData] Supabase poster fallback warning:", signingError.message);
+        if (signed?.signedUrl) posterUrls.set(path, signed.signedUrl);
       } catch (posterError) {
         console.warn("[getTitlePageData] Poster signing warning:", posterError);
       }
