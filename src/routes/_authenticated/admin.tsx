@@ -329,49 +329,100 @@ function AdminPage() {
   const uploadFile = async (file: File, folder: string, stage: "video" | "poster") => {
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "video";
     const storage = folder === "videos" ? await getStorage() : { r2: false, prefix: "b2" as const };
+
+    // Large video files go directly to the configured B2/R2 bucket using S3 multipart.
+    // Only small artwork continues to use Supabase Storage.
     if (folder === "videos" && storage.r2) {
       const path = `${storage.prefix}/videos/${uploadKey.current}-${safe}`;
-      const partSize = 8 * 1024 * 1024;
+      const MiB = 1024 * 1024;
+      // B2/R2 allows at most 10,000 parts. Keep parts >= 8 MiB for normal films,
+      // increasing the part size automatically for unusually large source files.
+      const partSize = Math.max(8 * MiB, Math.ceil(file.size / 10000 / MiB) * MiB);
+      if (partSize > 5 * 1024 * MiB) {
+        throw Object.assign(new Error("This file exceeds the supported 10 TB multipart upload size."), { uploadStage: stage });
+      }
+      const count = Math.ceil(file.size / partSize);
       const parallel = 2;
-      const count = Math.max(1, Math.ceil(file.size / partSize));
       let uploadId: string | null = null;
       updateStage(stage, { state: "active", progress: 0, detail: "Preparing Backblaze upload..." });
+
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
+      const uploadPart = async (partNumber: number, initialUrl: string, blob: Blob) => {
+        let url = initialUrl;
+        for (let attempt = 0; ; attempt += 1) {
+          try {
+            return await new Promise<string>((resolve, reject) => {
+              const xhr = new XMLHttpRequest();
+              xhr.open("PUT", url);
+              xhr.timeout = 180000;
+              xhr.upload.onprogress = (event) => {
+                if (event.lengthComputable) {
+                  sent[partNumber] = event.loaded;
+                  report();
+                }
+              };
+              xhr.ontimeout = () => reject(new Error("Upload part timed out."));
+              xhr.onerror = () => reject(new Error("Network or CORS error while uploading to Backblaze."));
+              xhr.onload = () => {
+                const etag = xhr.getResponseHeader("ETag");
+                if (xhr.status >= 200 && xhr.status < 300 && etag) return resolve(etag);
+                if (xhr.status >= 200 && xhr.status < 300) {
+                  return reject(new Error("Backblaze accepted the part but Chrome could not read its ETag. Check the bucket CORS rule exposes the ETag header."));
+                }
+                reject(new Error(`Backblaze upload failed (${xhr.status}): ${xhr.responseText.slice(0, 180)}`));
+              };
+              xhr.send(blob);
+            });
+          } catch (error) {
+            sent[partNumber] = 0;
+            report();
+            const message = error instanceof Error ? error.message : String(error);
+            const statusMatch = /\((\d{3})\)/.exec(message);
+            const statusCode = statusMatch ? Number(statusMatch[1]) : 0;
+            const retryable = !statusCode || statusCode === 408 || statusCode === 429 || statusCode >= 500;
+            if (!retryable || attempt >= retryDelays.length) {
+              if (/CORS/i.test(message)) {
+                throw new Error("Chrome blocked the Backblaze upload. Check the B2 bucket CORS rule allows https://lovan.site and exposes the ETag response header.");
+              }
+              throw error;
+            }
+            await wait(retryDelays[attempt] ?? 30000);
+            await getValidSessionToken();
+            const refreshed = await signParts({ data: { path, uploadId: uploadId!, partNumbers: [partNumber] } });
+            if (!refreshed.urls[0]?.url) throw new Error("Could not refresh the Backblaze upload link.");
+            url = refreshed.urls[0].url;
+          }
+        }
+      };
+
+      const sent = new Array<number>(count + 1).fill(0);
+      const parts: { partNumber: number; etag: string }[] = [];
+      const report = () => {
+        const bytes = sent.reduce((sum, value) => sum + value, 0);
+        const progress = Math.min(99, Math.floor((bytes / file.size) * 100));
+        updateStage(stage, {
+          state: "active",
+          progress,
+          detail: `Backblaze upload ${progress}% · ${parts.length}/${count} parts`,
+        });
+      };
+
       try {
         await getValidSessionToken();
         const started = await startMultipart({ data: { path, contentType: file.type || "video/mp4" } });
         uploadId = started.uploadId;
-        const parts: { partNumber: number; etag: string }[] = [];
-        const sent = new Array<number>(count + 1).fill(0);
-        const report = () => {
-          const bytes = sent.reduce((sum, value) => sum + value, 0);
-          const progress = Math.min(99, Math.floor((bytes / file.size) * 100));
-          updateStage(stage, { state: "active", progress, detail: `Backblaze upload ${progress}% · ${parts.length}/${count} parts` });
-        };
+
         for (let first = 1; first <= count; first += 20) {
           const numbers = Array.from({ length: Math.min(20, count - first + 1) }, (_, i) => first + i);
+          await getValidSessionToken();
           const signed = await signParts({ data: { path, uploadId, partNumbers: numbers } });
           let cursor = 0;
           const workers = Array.from({ length: Math.min(parallel, signed.urls.length) }, async () => {
             while (cursor < signed.urls.length) {
               const item = signed.urls[cursor++];
               const blob = file.slice((item.partNumber - 1) * partSize, Math.min(item.partNumber * partSize, file.size));
-              const etag = await new Promise<string>((resolve, reject) => {
-                const xhr = new XMLHttpRequest();
-                xhr.open("PUT", item.url);
-                xhr.timeout = 180000;
-                xhr.upload.onprogress = (event) => {
-                  if (event.lengthComputable) { sent[item.partNumber] = event.loaded; report(); }
-                };
-                xhr.ontimeout = () => reject(new Error("Upload part timed out. Check your connection and retry."));
-                xhr.onerror = () => reject(new Error("Network error while uploading to Backblaze."));
-                xhr.onload = () => {
-                  const tag = xhr.getResponseHeader("ETag");
-                  if (xhr.status >= 200 && xhr.status < 300 && tag) resolve(tag);
-                  else if (xhr.status >= 200 && xhr.status < 300) reject(new Error("Backblaze CORS must expose the ETag response header."));
-                  else reject(new Error(`Backblaze upload failed (${xhr.status}).`));
-                };
-                xhr.send(blob);
-              });
+              const etag = await uploadPart(item.partNumber, item.url, blob);
               sent[item.partNumber] = blob.size;
               parts.push({ partNumber: item.partNumber, etag });
               report();
@@ -379,6 +430,7 @@ function AdminPage() {
           });
           await Promise.all(workers);
         }
+
         await finishMultipart({ data: { path, uploadId, parts } });
         await verifyVideo({ data: { path, expectedBytes: file.size } });
         updateStage(stage, { state: "complete", progress: 100, detail: "Uploaded and verified in Backblaze" });
