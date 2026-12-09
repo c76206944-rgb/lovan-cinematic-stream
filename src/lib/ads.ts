@@ -159,6 +159,17 @@ function write(c: Counter) {
   }
 }
 
+// Leaving the site ends this visit. A return visit starts with a fresh 15-ad allowance.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    try {
+      sessionStorage.removeItem(COUNT_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  });
+}
+
 /** How many advert opportunities this viewer has used in this app visit. */
 export function adsSeenThisVisit(): number {
   return read().count;
@@ -275,6 +286,16 @@ function injectOnce(src: string, zone: string): void {
  * popunders and cannot be safely treated as a banner-only placement.
  */
 export function loadMultitag(): void {
+  if (!adsAllowed() || typeof document === "undefined") {
+    disableMultitag();
+    return;
+  }
+  injectOnce(AD_TAG_SRC, MULTITAG_ZONE);
+  multitagLoaded = Boolean(document.querySelector(`script[data-lovan-zone="${MULTITAG_ZONE}"]`));
+}
+
+/** Remove Monetag tags when the viewer reaches the visit cap or opts out. */
+export function disableMultitag(): void {
   removeAdScripts();
   multitagLoaded = false;
 }
