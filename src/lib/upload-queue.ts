@@ -414,7 +414,7 @@ function putPart(url: string, blob: Blob, onProgress: (sent: number) => void, re
       if (xhr.status >= 200 && xhr.status < 300) return reject(new Error("Cloudflare bucket is missing its CORS setting (ETag not exposed)."));
       reject(new Error(`Upload failed (${xhr.status}): ${xhr.responseText.slice(0, 200)}`));
     };
-    xhr.onerror = () => reject(new Error("Network error during upload. Press Retry."));
+    xhr.onerror = () => reject(new Error("Storage connection blocked by the browser (often a bucket CORS rule) or interrupted by the network. If uploads fail at 0%, check that the storage bucket allows PUT from this site and exposes the ETag response header."));
     xhr.onabort = () => reject(new Error("Upload cancelled."));
     register(xhr);
     xhr.send(blob);
