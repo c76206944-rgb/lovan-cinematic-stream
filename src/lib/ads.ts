@@ -267,31 +267,15 @@ export function multitagIsLoaded(): boolean {
   return multitagLoaded;
 }
 
-function injectOnce(src: string, zone: string): void {
-  const existing = document.querySelector(`script[data-lovan-zone="${zone}"]`);
-  if (existing) return;
-  const s = document.createElement("script");
-  s.src = src;
-  s.async = true;
-  s.dataset["zone"] = zone;
-  s.dataset["lovanZone"] = zone;
-  s.setAttribute("data-cfasync", "false");
-  s.addEventListener("load", () => logAdEvent(zone, "loaded", "Tag loaded"));
-  s.addEventListener("error", () => logAdEvent(zone, "blocked", "Tag could not load, likely blocked"));
-  document.head.appendChild(s);
-}
-
 /**
- * Disable redirect-capable MultiTag delivery. The configured zone includes
- * popunders and cannot be safely treated as a banner-only placement.
+ * The configured MultiTag zone includes popunder/redirect formats. Keep this
+ * entry point as a safe no-op so future callers cannot accidentally re-enable
+ * disruptive ads. Use a separately configured display-only zone before
+ * restoring monetized placements.
  */
 export function loadMultitag(): void {
-  if (!adsAllowed() || typeof document === "undefined") {
-    disableMultitag();
-    return;
-  }
-  injectOnce(AD_TAG_SRC, MULTITAG_ZONE);
-  multitagLoaded = Boolean(document.querySelector(`script[data-lovan-zone="${MULTITAG_ZONE}"]`));
+  disableMultitag();
+  logAdEvent(MULTITAG_ZONE, "blocked", "MultiTag disabled: configured zone can open popunders or redirects.");
 }
 
 /** Remove Monetag tags when the viewer reaches the visit cap or opts out. */
