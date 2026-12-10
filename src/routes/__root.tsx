@@ -16,7 +16,7 @@ import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { Toaster } from "@/components/ui/sonner";
-import { setStaffMode, onAdStateChange, clearAdsForAuth } from "@/lib/ads";
+import { setStaffMode, onAdStateChange, clearAdsForAuth, adsAllowed, loadConfiguredAds } from "@/lib/ads";
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
@@ -280,9 +280,17 @@ function AppFrame() {
   }, []);
 
   useEffect(() => {
+    // Load configured Monetag zones for eligible viewers. The ad module checks
+    // consent, staff/kids mode, visit cap, search/auth pages and active playback.
+    const syncAds = () => {
+      if (account.ready && !account.staff && adsAllowed()) loadConfiguredAds();
+    };
+    syncAds();
+    return onAdStateChange(syncAds);
+  }, [account.ready, account.staff, pathname]);
+
+  useEffect(() => {
     // Keep sign-in pages free of any previously injected advertising scripts.
-    // The current Monetag MultiTag zone includes popunder/redirect formats, so
-    // it is deliberately not loaded anywhere in the viewer app.
     if (pathname.startsWith("/auth")) clearAdsForAuth();
   }, [pathname]);
 
