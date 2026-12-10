@@ -16,7 +16,7 @@ import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { Toaster } from "@/components/ui/sonner";
-import { loadMultitag, disableMultitag, setStaffMode, onAdStateChange, clearAdsForAuth, countAd, adsAllowed, adsSeenThisVisit, DAILY_AD_LIMIT } from "@/lib/ads";
+import { setStaffMode, onAdStateChange, clearAdsForAuth } from "@/lib/ads";
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
@@ -231,24 +231,11 @@ function AppFrame() {
   }, []);
 
   useEffect(() => {
-    if (pathname.startsWith("/auth")) {
-      clearAdsForAuth();
-      return;
-    }
-    // Search is intentionally ad-free. Count one eligible ad opportunity
-    // per page view and stop first-party sponsor placements after 15/day.
-    if (pathname === "/search" || pathname.startsWith("/search/")) return;
-    if (window.self !== window.top) return;
-    if (!account.ready) return;
-    if (!adsAllowed()) {
-      if (adsSeenThisVisit() >= DAILY_AD_LIMIT) disableMultitag();
-      return;
-    }
-    // Load the real Monetag MultiTag before counting this page-view opportunity.
-    // The player shield in ads.ts blocks popup/redirect attempts during playback.
-    loadMultitag();
-    countAd();
-  }, [account.ready, pathname]);
+    // Keep sign-in pages free of any previously injected advertising scripts.
+    // The current Monetag MultiTag zone includes popunder/redirect formats, so
+    // it is deliberately not loaded anywhere in the viewer app.
+    if (pathname.startsWith("/auth")) clearAdsForAuth();
+  }, [pathname]);
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip">
