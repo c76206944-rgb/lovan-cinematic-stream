@@ -203,6 +203,55 @@ function AppFrame() {
   const account = useAccount();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
+  // TV browsers often expose the remote as arrow-key events rather than a pointer.
+  // Provide spatial focus navigation without interfering with text fields or sliders.
+  useEffect(() => {
+    const selector = 'a[href], button:not(:disabled), [role="button"]:not([aria-disabled="true"]), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+    const isVisible = (el: HTMLElement) => {
+      const rect = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+      return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none" && el.getAttribute("aria-hidden") !== "true";
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active && (active.matches("input, textarea, select, [contenteditable='true'], input[type='range']") || active.closest("[data-tv-nav='off']"))) return;
+      const items = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(isVisible);
+      if (!items.length) return;
+      const direction = event.key;
+      const current = active && items.includes(active) ? active : null;
+      if (!current) {
+        event.preventDefault();
+        items[0]?.focus({ preventScroll: true });
+        items[0]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return;
+      }
+      const a = current.getBoundingClientRect();
+      const ax = a.left + a.width / 2;
+      const ay = a.top + a.height / 2;
+      let best: HTMLElement | null = null;
+      let bestScore = Infinity;
+      for (const candidate of items) {
+        if (candidate === current) continue;
+        const r = candidate.getBoundingClientRect();
+        const dx = r.left + r.width / 2 - ax;
+        const dy = r.top + r.height / 2 - ay;
+        const primary = direction === "ArrowRight" ? dx : direction === "ArrowLeft" ? -dx : direction === "ArrowDown" ? dy : -dy;
+        if (primary <= 2) continue;
+        const secondary = direction === "ArrowRight" || direction === "ArrowLeft" ? Math.abs(dy) : Math.abs(dx);
+        const score = primary + secondary * 2.2;
+        if (score < bestScore) { best = candidate; bestScore = score; }
+      }
+      if (best) {
+        event.preventDefault();
+        best.focus({ preventScroll: true });
+        best.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+
   useEffect(() => {
     // Every ordinary visitor is measured automatically; no consent prompt.
     // Staff sessions never send analytics events.
