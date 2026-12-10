@@ -514,7 +514,7 @@ export function Player({
         </div>
         <div className="pointer-events-auto flex items-center justify-center gap-7 text-white">
           <button type="button" aria-label="Back 10 seconds" title="Back 10 seconds" onClick={() => seekBy(-10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55 disabled:opacity-40"><SkipBack className="size-6"/></button>
-          <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} className="grid size-16 place-items-center rounded-full bg-black/65 ring-1 ring-white/30"><>{playing ? <Pause className="size-8 fill-white"/> : <Play className="size-8 fill-white"/>}</></button>
+          <button type="button" autoFocus tabIndex={0} aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} className="grid size-16 place-items-center rounded-full bg-black/65 ring-1 ring-white/30 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"><>{playing ? <Pause className="size-8 fill-white"/> : <Play className="size-8 fill-white"/>}</></button>
           <button type="button" aria-label="Forward 10 seconds" title="Forward 10 seconds" onClick={() => seekBy(10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55 disabled:opacity-40"><SkipForward className="size-6"/></button>
         </div>
         <div className="pointer-events-auto flex flex-col gap-3 text-white">
