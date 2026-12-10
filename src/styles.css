@@ -108,6 +108,23 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Make the current target unmistakable on TV remotes and keyboard navigation. */
+  :focus-visible {
+    outline: 3px solid #f5b544 !important;
+    outline-offset: 4px !important;
+    border-radius: 6px;
+  }
+
+  button,
+  a,
+  [role="button"],
+  input,
+  select,
+  textarea,
+  [tabindex]:not([tabindex="-1"]) {
+    -webkit-tap-highlight-color: rgba(245, 181, 68, 0.25);
+  }
+
   h1,
   h2,
   h3,
