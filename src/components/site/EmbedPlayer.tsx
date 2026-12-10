@@ -156,6 +156,8 @@ export function EmbedPlayer({
         src={currentSource?.url}
         title={displayName}
         className="w-full h-full border-0"
+        // Prevent third-party player ads from opening popups or navigating the top-level LOVAN page.
+        sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
         allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
         allowFullScreen
       />
