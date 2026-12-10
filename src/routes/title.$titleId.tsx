@@ -35,7 +35,7 @@ export function resolvePlaybackAction(title: {
   hasVideo?: boolean;
   streamStatus?: "self_hosted" | "stream_only" | "coming_soon" | null;
 }) {
-  const isSelfHosted = Boolean(title.hasVideo && title.streamStatus === "self_hosted");
+  const isSelfHosted = Boolean(title.hasVideo);
   return {
     isSelfHosted,
     primaryButtonText: "Play",
