@@ -267,15 +267,38 @@ export function multitagIsLoaded(): boolean {
   return multitagLoaded;
 }
 
-/**
- * The configured MultiTag zone includes popunder/redirect formats. Keep this
- * entry point as a safe no-op so future callers cannot accidentally re-enable
- * disruptive ads. Use a separately configured display-only zone before
- * restoring monetized placements.
- */
+/** Inject a Monetag tag once per page, only for eligible viewers. */
+function injectZone(zone: string, src: string): void {
+  if (typeof document === "undefined" || !adsAllowed()) return;
+  if (document.querySelector(`script[data-lovan-zone="${zone}"]`)) return;
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = src;
+  script.dataset.lovanZone = zone;
+  script.dataset.zone = zone;
+  script.onload = () => logAdEvent(zone, "loaded", "Monetag tag loaded.");
+  script.onerror = () => logAdEvent(zone, "failed", "Monetag tag failed to load.");
+  document.head.appendChild(script);
+}
+
+/** MultiTag includes popunder/vignette/in-page formats; popup shielding remains active. */
 export function loadMultitag(): void {
-  disableMultitag();
-  logAdEvent(MULTITAG_ZONE, "blocked", "MultiTag disabled: configured zone can open popunders or redirects.");
+  if (!adsAllowed()) return;
+  injectZone(MULTITAG_ZONE, AD_TAG_SRC);
+  multitagLoaded = true;
+}
+
+/** Load the separate In-Page Push zone. */
+export function loadInpage(): void {
+  if (!adsAllowed()) return;
+  injectZone(INPAGE_ZONE, INPAGE_TAG_SRC);
+}
+
+/** Load all configured Monetag formats for eligible visitors. */
+export function loadConfiguredAds(): void {
+  if (!adsAllowed()) return;
+  loadMultitag();
+  loadInpage();
 }
 
 /** Remove Monetag tags when the viewer reaches the visit cap or opts out. */
