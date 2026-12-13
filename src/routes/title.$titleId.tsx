@@ -122,8 +122,8 @@ export const Route = createFileRoute("/title/$titleId")({
 
     // Do not promise offline downloads for titles that do not support them.
     // Avoid claiming HD when the source quality is not verified in catalogue metadata.
-    const downloadText = title.canDownload ? " Stream and download" : " Stream";
-    const description = `${downloadText} ${title.name}${yearLabel} free on LOVAN. ${title.synopsis || "Discover movies and series on LOVAN."}`.trim().slice(0, 160);
+    const descriptionLead = title.canDownload ? "Stream and download" : "Stream";
+    const description = `${descriptionLead} ${title.name}${yearLabel} free on LOVAN. ${title.synopsis || "Discover movies and series on LOVAN."}`.slice(0, 160);
 
     // Google does not use the keywords meta tag for ranking, but retain it as
     // supplementary metadata for other crawlers and integrations.
