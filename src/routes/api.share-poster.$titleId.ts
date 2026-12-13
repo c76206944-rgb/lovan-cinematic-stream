@@ -81,8 +81,6 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
             }
           }
 
-          if (!candidates.length) return new Response("Poster not found", { status: 404 });
-
           const cacheHeaders = {
             "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
             "X-Content-Type-Options": "nosniff",
@@ -122,6 +120,13 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
             status: 302,
             headers: { Location: url, ...cacheHeaders },
           });
+
+          // Titles without an uploaded poster can still use their TMDB artwork.
+          if (!candidates.length) {
+            const thumbnail = await tmdbImageUrl();
+            if (thumbnail) return redirectToThumbnail(thumbnail);
+            return new Response("Poster not found", { status: 404 });
+          }
 
           const { b2Configured, r2Head, presign } = await import("@/lib/r2.server");
           let image: Blob | null = null;
