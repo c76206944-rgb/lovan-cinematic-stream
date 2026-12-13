@@ -110,7 +110,7 @@ export const Route = createFileRoute("/title/$titleId")({
     // Prefer a lightweight, durable TMDB CDN thumbnail for social crawlers when
     // the catalogue already exposes one. Otherwise use the stable server endpoint,
     // which redirects TMDB posters to w500 and protects crawlers from oversized files.
-    const tmdbPoster = title.image.match(/^https?:\\/\\/image\\.tmdb\\.org\\/t\\/p\\/(?:original|w[0-9]+)\\/(.+)$/i);
+    const tmdbPoster = title.image.match(/^https?:\/\/image\.tmdb\.org\/t\/p\/(?:original|w[0-9]+)\/(.+)$/i);
     const imageUrl = tmdbPoster
       ? `https://image.tmdb.org/t/p/w500/${tmdbPoster[1]}`
       : `https://lovan.site/api/share-poster/${encodeURIComponent(title.id)}`;
