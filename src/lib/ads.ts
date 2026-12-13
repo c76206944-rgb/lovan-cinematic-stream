@@ -345,7 +345,7 @@ export function enterPlayback(): () => void {
 
 /** Decide whether a popup may open given the current time and player state. */
 export function popupBlocked(now: number): boolean {
-  return onSearchPage() || playbackActive() || now - lastShieldedTap < 1500;
+  return onSearchPage() || playbackActive() || adsSeenThisVisit() >= DAILY_AD_LIMIT || now - lastShieldedTap < 1500;
 }
 
 /**
@@ -369,7 +369,7 @@ function installPlayerShield(): void {
   }
   document.addEventListener("click", (event) => {
     if (isProtected(event.target)) event.stopPropagation();
-    else if (playbackActive()) {
+    else if (playbackActive() || adsSeenThisVisit() >= DAILY_AD_LIMIT) {
       const target = event.target as Element | null;
       if (target?.closest("a[href], area[href]")) {
         event.preventDefault(); event.stopPropagation();
