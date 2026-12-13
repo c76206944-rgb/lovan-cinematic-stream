@@ -107,9 +107,13 @@ export const Route = createFileRoute("/title/$titleId")({
     }
     const { title } = loaderData;
     const pageUrl = `https://lovan.site/title/${encodeURIComponent(title.id)}`;
-    // Use a permanent same-origin poster URL. Catalogue poster links are short-lived
-    // signed URLs and expire, which prevents WhatsApp from fetching the image later.
-    const imageUrl = `https://lovan.site/api/share-poster/${encodeURIComponent(title.id)}`;
+    // Prefer a lightweight, durable TMDB CDN thumbnail for social crawlers when
+    // the catalogue already exposes one. Otherwise use the stable server endpoint,
+    // which redirects TMDB posters to w500 and protects crawlers from oversized files.
+    const tmdbPoster = title.image.match(/^https?:\\/\\/image\\.tmdb\\.org\\/t\\/p\\/(?:original|w[0-9]+)\\/(.+)$/i);
+    const imageUrl = tmdbPoster
+      ? `https://image.tmdb.org/t/p/w500/${tmdbPoster[1]}`
+      : `https://lovan.site/api/share-poster/${encodeURIComponent(title.id)}`;
     const details = [
       title.year ? String(title.year) : "",
       title.kind === "series" ? "TV series" : "Movie",
@@ -130,6 +134,9 @@ export const Route = createFileRoute("/title/$titleId")({
         { property: "og:url", content: pageUrl },
         { property: "og:image", content: imageUrl },
         { property: "og:image:secure_url", content: imageUrl },
+        { property: "og:image:type", content: "image/jpeg" },
+        { property: "og:image:width", content: "500" },
+        { property: "og:image:height", content: "750" },
         { property: "og:image:alt", content: `${title.name} poster` },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: `${title.name} | LOVAN` },
