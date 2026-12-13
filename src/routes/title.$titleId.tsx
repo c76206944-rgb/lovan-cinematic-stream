@@ -103,36 +103,124 @@ export const Route = createFileRoute("/title/$titleId")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
-      return { meta: [{ title: "Not found | LOVAN" }, { name: "robots", content: "noindex" }] };
+      return { meta: [{ title: "Not found | LOVAN" }, { name: "robots", content: "noindex, nofollow" }] };
     }
+
     const { title } = loaderData;
     const pageUrl = `https://lovan.site/title/${encodeURIComponent(title.id)}`;
-    // Use a permanent same-origin poster URL. Catalogue poster links are short-lived
-    // signed URLs and expire, which prevents WhatsApp from fetching the image later.
-    const imageUrl = `https://lovan.site/api/share-poster/${encodeURIComponent(title.id)}`;
-    const details = [
+    const isEpisode = title.kind === "series";
+    const seriesName = title.seriesName || title.name;
+    const seasonNumber = title.season ?? 1;
+    const episodeNumber = title.episode ?? 1;
+    const episodeCode = `S${String(seasonNumber).padStart(2, "0")}E${String(episodeNumber).padStart(2, "0")}`;
+    const yearLabel = title.year ? ` (${title.year})` : "";
+
+    // Use a concise, natural title that includes the actual movie or series name.
+    const seoTitle = isEpisode
+      ? `Watch ${seriesName} ${episodeCode} Online Free | LOVAN`
+      : `Watch ${title.name}${yearLabel} Online Free | LOVAN`;
+
+    // Do not promise offline downloads for titles that do not support them.
+    // Avoid claiming HD when the source quality is not verified in catalogue metadata.
+    const descriptionLead = title.canDownload ? "Stream and download" : "Stream";
+    const description = `${descriptionLead} ${title.name}${yearLabel} free on LOVAN. ${title.synopsis || "Discover movies and series on LOVAN."}`.slice(0, 160);
+
+    // Google does not use the keywords meta tag for ranking, but retain it as
+    // supplementary metadata for other crawlers and integrations.
+    const keywords = [
+      title.name,
+      isEpisode ? seriesName : "",
       title.year ? String(title.year) : "",
-      title.kind === "series" ? "TV series" : "Movie",
-      title.genres?.length ? title.genres.slice(0, 3).join(", ") : "",
-      title.country || "",
-      title.language || "",
-    ].filter(Boolean).join(" · ");
-    const description = [details, title.synopsis].filter(Boolean).join(" — ").slice(0, 300)
-      || "Watch on LOVAN — films and series for every screen.";
+      "watch online free",
+      "stream",
+      title.canDownload ? "download" : "",
+      "LOVAN",
+      ...(title.genres || []),
+    ].filter(Boolean).join(", ");
+
+    // Prefer a lightweight TMDB w500 poster for social crawlers when possible.
+    let imageUrl = `https://lovan.site/api/share-poster/${encodeURIComponent(title.id)}`;
+    try {
+      const posterUrl = new URL(title.image);
+      const posterParts = posterUrl.pathname.split("/");
+      if (
+        posterUrl.hostname === "image.tmdb.org" &&
+        posterParts[1] === "t" &&
+        posterParts[2] === "p" &&
+        posterParts.length >= 5
+      ) {
+        const posterPath = posterParts.slice(4).join("/");
+        if (posterPath) {
+          imageUrl = `https://image.tmdb.org/t/p/w500/${posterPath}`;
+        }
+      }
+    } catch {
+      // Keep the same-origin share-poster endpoint for non-URL poster values.
+    }
+
+    const structuredData = {
+      "@context": "https://schema.org",
+      "@type": isEpisode ? "TVEpisode" : "Movie",
+      name: isEpisode ? (title.episodeTitle || title.name) : title.name,
+      description,
+      url: pageUrl,
+      image: imageUrl,
+      isAccessibleForFree: true,
+      potentialAction: {
+        "@type": "WatchAction",
+        target: pageUrl,
+      },
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+        url: pageUrl,
+      },
+      ...(title.genres?.length ? { genre: title.genres } : {}),
+      ...(title.language ? { inLanguage: title.language } : {}),
+      ...(title.country ? { countryOfOrigin: { "@type": "Country", name: title.country } } : {}),
+      ...(title.maturity ? { contentRating: title.maturity } : {}),
+      ...(title.year ? { dateCreated: String(title.year) } : {}),
+      ...(title.director ? { director: { "@type": "Person", name: title.director } } : {}),
+      ...(title.cast?.length
+        ? { actor: title.cast.slice(0, 10).map((name) => ({ "@type": "Person", name })) }
+        : {}),
+      ...(title.imdbId ? { sameAs: `https://www.imdb.com/title/${title.imdbId}/` } : {}),
+      ...(isEpisode
+        ? {
+            partOfSeries: {
+              "@type": "TVSeries",
+              name: seriesName,
+            },
+            partOfSeason: {
+              "@type": "TVSeason",
+              seasonNumber,
+            },
+            episodeNumber,
+          }
+        : {}),
+    };
+
     return {
       meta: [
-        { title: `${title.name} | LOVAN` },
+        { title: seoTitle },
         { name: "description", content: description },
+        { name: "robots", content: "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" },
+        { name: "keywords", content: keywords },
         { property: "og:site_name", content: "LOVAN" },
-        { property: "og:title", content: `${title.name} | LOVAN` },
+        { property: "og:title", content: seoTitle },
         { property: "og:description", content: description },
-        { property: "og:type", content: "video.other" },
+        { property: "og:type", content: isEpisode ? "video.episode" : "video.movie" },
         { property: "og:url", content: pageUrl },
         { property: "og:image", content: imageUrl },
         { property: "og:image:secure_url", content: imageUrl },
+        { property: "og:image:type", content: "image/jpeg" },
+        { property: "og:image:width", content: "500" },
+        { property: "og:image:height", content: "750" },
         { property: "og:image:alt", content: `${title.name} poster` },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: `${title.name} | LOVAN` },
+        { name: "twitter:title", content: seoTitle },
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: imageUrl },
       ],
@@ -140,35 +228,7 @@ export const Route = createFileRoute("/title/$titleId")({
       scripts: [
         {
           type: "application/ld+json",
-          children: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": title.kind === "series" ? "TVEpisode" : "Movie",
-            name: title.kind === "series" ? (title.episodeTitle || title.name) : title.name,
-            description,
-            url: pageUrl,
-            image: imageUrl,
-            isAccessibleForFree: true,
-            ...(title.genres?.length ? { genre: title.genres } : {}),
-            ...(title.language ? { inLanguage: title.language } : {}),
-            ...(title.country ? { countryOfOrigin: { "@type": "Country", name: title.country } } : {}),
-            ...(title.maturity ? { contentRating: title.maturity } : {}),
-            ...(title.year ? { dateCreated: String(title.year) } : {}),
-            ...(title.director ? { director: { "@type": "Person", name: title.director } } : {}),
-            ...(title.cast?.length
-              ? { actor: title.cast.slice(0, 10).map((name) => ({ "@type": "Person", name })) }
-              : {}),
-            ...(title.imdbId ? { sameAs: `https://www.imdb.com/title/${title.imdbId}/` } : {}),
-            ...(title.kind === "series"
-              ? {
-                  partOfSeries: {
-                    "@type": "TVSeries",
-                    name: title.seriesName || title.name,
-                  },
-                  ...(title.season != null ? { seasonNumber: title.season } : {}),
-                  ...(title.episode != null ? { episodeNumber: title.episode } : {}),
-                }
-              : {}),
-          }),
+          children: JSON.stringify(structuredData),
         },
       ],
     };

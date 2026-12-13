@@ -14,7 +14,7 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: title, error: titleError } = await supabaseAdmin
             .from("catalog_titles")
-            .select("poster_url, kind, series_name, name")
+            .select("poster_url, kind, series_name, name, tmdb_id")
             .eq("id", params.titleId)
             .eq("published", true)
             .eq("archived", false)
@@ -81,7 +81,52 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
             }
           }
 
-          if (!candidates.length) return new Response("Poster not found", { status: 404 });
+          const cacheHeaders = {
+            "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+            "X-Content-Type-Options": "nosniff",
+          };
+          const tmdbImageUrl = async (): Promise<string | null> => {
+            const tmdbId = Number(title.tmdb_id);
+            const apiKey = process.env["TMDB_API_KEY"];
+            if (!Number.isFinite(tmdbId) || tmdbId <= 0 || !apiKey) return null;
+            try {
+              const mediaType = title.kind === "series" ? "tv" : "movie";
+              const detailsUrl = new URL(`https://api.themoviedb.org/3/${mediaType}/${tmdbId}`);
+              detailsUrl.searchParams.set("api_key", apiKey);
+              const response = await fetch(detailsUrl, {
+                headers: { accept: "application/json" },
+                signal: AbortSignal.timeout(8000),
+              });
+              if (!response.ok) return null;
+              const details = await response.json() as { poster_path?: string | null };
+              return details.poster_path
+                ? `https://image.tmdb.org/t/p/w500${details.poster_path}`
+                : null;
+            } catch {
+              return null;
+            }
+          };
+          const asTmdbThumbnail = (url: string): string | null => {
+            try {
+              const parsed = new URL(url);
+              if (parsed.hostname !== "image.tmdb.org") return null;
+              const match = parsed.pathname.match(/^\/t\/p\/(?:original|w[0-9]+)\/(.+)$/i);
+              return match ? `https://image.tmdb.org/t/p/w500/${match[1]}` : null;
+            } catch {
+              return null;
+            }
+          };
+          const redirectToThumbnail = (url: string) => new Response(null, {
+            status: 302,
+            headers: { Location: url, ...cacheHeaders },
+          });
+
+          // Titles without an uploaded poster can still use their TMDB artwork.
+          if (!candidates.length) {
+            const thumbnail = await tmdbImageUrl();
+            if (thumbnail) return redirectToThumbnail(thumbnail);
+            return new Response("Poster not found", { status: 404 });
+          }
 
           const { b2Configured, r2Head, presign } = await import("@/lib/r2.server");
           let image: Blob | null = null;
@@ -124,6 +169,13 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
 
           if (!image) return new Response("Poster unavailable", { status: 404 });
 
+          // WhatsApp rejects large Open Graph images. If the stored original is
+          // over 300 KB, prefer the title's lightweight TMDB w500 poster.
+          if (image.size > 300 * 1024) {
+            const thumbnail = await tmdbImageUrl();
+            if (thumbnail) return redirectToThumbnail(thumbnail);
+          }
+
           const contentType = image.type || "image/jpeg";
           if (!contentType.startsWith("image/")) {
             return new Response("Invalid poster", { status: 415 });
@@ -135,8 +187,7 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
               "Content-Type": contentType,
               "Content-Length": String(image.size),
               "Content-Disposition": "inline",
-              "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
-              "X-Content-Type-Options": "nosniff",
+              ...cacheHeaders,
             },
           });
         } catch (error) {
