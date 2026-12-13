@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveExternalStreamIds } from "@/lib/public-catalog.functions";
+import { enterPlayback } from "@/lib/ads";
 import { ArrowLeft, Film, RotateCcw } from "lucide-react";
 
 export interface EmbedPlayerProps {
@@ -31,6 +32,7 @@ export function EmbedPlayer({
   onClose,
 }: EmbedPlayerProps) {
   const resolveIds = useServerFn(resolveExternalStreamIds);
+  useEffect(() => enterPlayback(), []);
   const [resolvedIds, setResolvedIds] = useState<{ tmdbId: number | null; imdbId: string | null } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
@@ -66,7 +68,7 @@ export function EmbedPlayer({
 
   if (!primaryId) {
     return (
-      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border flex flex-col items-center justify-center p-6 text-center text-ivory">
+      <div data-no-ads="true" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border flex flex-col items-center justify-center p-6 text-center text-ivory">
         {handleClose && (
           <button
             type="button"
@@ -126,7 +128,7 @@ export function EmbedPlayer({
   const currentSource = streamSources[serverIndex % streamSources.length];
 
   return (
-    <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border text-ivory shadow-2xl group">
+    <div data-no-ads="true" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border text-ivory shadow-2xl group">
       {/* Floating back button matching LOVAN's native player */}
       {handleClose && (
         <button
