@@ -139,10 +139,24 @@ export const Route = createFileRoute("/title/$titleId")({
     ].filter(Boolean).join(", ");
 
     // Prefer a lightweight TMDB w500 poster for social crawlers when possible.
-    const tmdbPoster = title.image.match(/^https?:\\/\\/image\\.tmdb\\.org\\/t\\/p\\/(?:original|w[0-9]+)\\/(.+)$/i);
-    const imageUrl = tmdbPoster
-      ? `https://image.tmdb.org/t/p/w500/${tmdbPoster[1]}`
-      : `https://lovan.site/api/share-poster/${encodeURIComponent(title.id)}`;
+    let imageUrl = `https://lovan.site/api/share-poster/${encodeURIComponent(title.id)}`;
+    try {
+      const posterUrl = new URL(title.image);
+      const posterParts = posterUrl.pathname.split("/");
+      if (
+        posterUrl.hostname === "image.tmdb.org" &&
+        posterParts[1] === "t" &&
+        posterParts[2] === "p" &&
+        posterParts.length >= 5
+      ) {
+        const posterPath = posterParts.slice(4).join("/");
+        if (posterPath) {
+          imageUrl = `https://image.tmdb.org/t/p/w500/${posterPath}`;
+        }
+      }
+    } catch {
+      // Keep the same-origin share-poster endpoint for non-URL poster values.
+    }
 
     const structuredData = {
       "@context": "https://schema.org",
