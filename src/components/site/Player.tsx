@@ -372,7 +372,13 @@ export function Player({
           <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0" />
         </filter>
       </svg>
-      <div className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full || isFs || cssRotated ? "flex items-center justify-center" : "lg:mx-auto lg:aspect-video lg:h-auto lg:max-w-[1600px]"}`} onClick={() => { if (!locked) wake(); }}>
+      <div
+        data-no-ads="true"
+        onClick={(e) => { e.stopPropagation(); if (!locked) wake(); }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        className={`relative h-full min-h-0 w-full overflow-hidden bg-black ${full || isFs || cssRotated ? "flex items-center justify-center" : "lg:mx-auto lg:aspect-video lg:h-auto lg:max-w-[1600px]"}`}
+      >
         <style>{`.lovan-subtitle-text { color: #fff; font-family: Verdana, Roboto, "Segoe UI", "DejaVu Sans", Arial, sans-serif; font-weight: 500; letter-spacing: 0.02em; text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 0 4px rgba(0,0,0,.6); } .lovan-video::cue { background-color: transparent; color: #fff; text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 0 4px rgba(0,0,0,.6); } @media (max-width: 767px) { .lovan-video::cue { font-size: clamp(14px, 3.5vh, 22px); } } @media (orientation: landscape) and (max-width: 900px) { .lovan-subtitle-overlay { bottom: 6%; z-index: 100; } .lovan-subtitle-text { font-size: clamp(16px, 5vh, 28px); } }`}</style>
         <video
           ref={videoRef}
@@ -502,8 +508,8 @@ export function Player({
         </div>
       ) : null}
 
-      {toast ? <div className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-4 py-2 text-xs font-medium text-white">{toast}</div> : null}
-      <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 transition-opacity ${shown || !playing ? "opacity-100" : "opacity-0"}`}>
+      {toast ? <div data-no-ads="true" className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-4 py-2 text-xs font-medium text-white">{toast}</div> : null}
+      <div data-no-ads="true" className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 transition-opacity ${shown || !playing ? "opacity-100" : "opacity-0"}`}>
         <div className="pointer-events-auto flex items-center gap-3 text-white">
           <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>

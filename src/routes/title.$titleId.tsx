@@ -62,7 +62,8 @@ export function TitlePlaybackButtons({
         autoFocus
         tabIndex={0}
         data-testid="primary-playback-button"
-        onClick={() => {
+        onClick={(e) => {
+          e.stopPropagation();
           if (action.isSelfHosted) {
             onPlay?.();
           } else {

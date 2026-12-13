@@ -107,7 +107,7 @@ function staffDevice(): boolean {
 /** Remove every injected advert tag from the page. */
 function removeAdScripts(): void {
   if (typeof document === "undefined") return;
-  document.querySelectorAll("script[data-lovan-zone]").forEach((s) => s.remove());
+  document.querySelectorAll('script[data-lovan-zone], script[src*="quge5.com"], script[src*="nap5k.com"]').forEach((s) => s.remove());
 }
 
 /** Studio staff never see adverts. Called once the account is known. */
@@ -184,6 +184,7 @@ export function resetAdCount(): void {
 /** Force this visit to the cap, for testing from the studio. */
 export function fillAdCount(): void {
   write({ count: DAILY_AD_LIMIT });
+  disableMultitag();
   listeners.forEach((fn) => fn());
 }
 
@@ -218,7 +219,7 @@ export function onSearchPage(): boolean {
 /** True while playback or search is active; no ad formats should be triggered. */
 export function adsAllowed(): boolean {
   if (isStaffMode()) return false;
-  if (read().count >= DAILY_AD_LIMIT) return false;
+  if (adsSeenThisVisit() >= DAILY_AD_LIMIT) { disableMultitag(); return false; }
   if (isKidsMode()) return false;
   if (onAuthPage() || onSearchPage() || playbackActive()) return false;
 
@@ -235,6 +236,7 @@ export function countAd(): boolean {
   const c = read();
   if (c.count >= DAILY_AD_LIMIT) return false;
   write({ count: c.count + 1 });
+  if (c.count + 1 >= DAILY_AD_LIMIT) disableMultitag();
   listeners.forEach((fn) => fn());
   return true;
 }
@@ -269,7 +271,7 @@ export function multitagIsLoaded(): boolean {
 
 /** Inject a Monetag tag once per page, only for eligible viewers. */
 function injectZone(zone: string, src: string): void {
-  if (typeof document === "undefined" || !adsAllowed()) return;
+  if (typeof document === "undefined" || playbackActive() || !adsAllowed()) return;
   if (document.querySelector(`script[data-lovan-zone="${zone}"]`)) return;
   const script = document.createElement("script");
   script.async = true;
@@ -328,6 +330,8 @@ export function playbackActive(): boolean {
 /** Call when a player mounts; returns the cleanup to call on unmount. */
 export function enterPlayback(): () => void {
   playersOpen += 1;
+  // Strip already-injected Monetag tags before the player can receive its first tap.
+  disableMultitag();
   listeners.forEach((fn) => fn());
   let done = false;
   return () => {
@@ -335,12 +339,13 @@ export function enterPlayback(): () => void {
     done = true;
     playersOpen = Math.max(0, playersOpen - 1);
     listeners.forEach((fn) => fn());
+    if (playersOpen === 0 && adsAllowed()) loadConfiguredAds();
   };
 }
 
 /** Decide whether a popup may open given the current time and player state. */
 export function popupBlocked(now: number): boolean {
-  return onSearchPage() || playbackActive() || now - lastShieldedTap < 1500;
+  return onSearchPage() || playbackActive() || adsSeenThisVisit() >= DAILY_AD_LIMIT || now - lastShieldedTap < 1500;
 }
 
 /**
@@ -353,17 +358,32 @@ function installPlayerShield(): void {
   const w = window as Window & { __lovanShield?: boolean };
   if (w.__lovanShield) return;
   w.__lovanShield = true;
-  const note = (e: Event) => {
-    const t = e.target as Element | null;
-    if (t && typeof t.closest === "function" && t.closest("[data-no-ads]")) lastShieldedTap = Date.now();
+  const protectedSelector = '[data-no-ads="true"], video, .lovan-video, #player';
+  const isProtected = (target: EventTarget | null): boolean => {
+    const element = target as Element | null;
+    return Boolean(element && typeof element.closest === "function" && element.closest(protectedSelector));
   };
+  const note = (e: Event) => { if (isProtected(e.target)) lastShieldedTap = Date.now(); };
   for (const type of ["pointerdown", "mousedown", "touchstart", "click", "pointerup", "mouseup", "touchend"]) {
     window.addEventListener(type, note, { capture: true, passive: true });
   }
+  document.addEventListener("click", (event) => {
+    if (isProtected(event.target)) event.stopPropagation();
+    else if (playbackActive() || adsSeenThisVisit() >= DAILY_AD_LIMIT) {
+      const target = event.target as Element | null;
+      if (target?.closest("a[href], area[href]")) {
+        event.preventDefault(); event.stopPropagation();
+        logAdEvent(MULTITAG_ZONE, "blocked", "Top-level navigation blocked while playback is active.");
+      }
+    }
+  }, false);
+  document.addEventListener("submit", (event) => {
+    if (playbackActive()) { event.preventDefault(); event.stopPropagation(); }
+  }, false);
   const realOpen = window.open.bind(window);
   window.open = ((...args: Parameters<typeof window.open>) => {
     if (popupBlocked(Date.now())) {
-      logAdEvent(MULTITAG_ZONE, "blocked", "Popup refused during playback");
+      logAdEvent(MULTITAG_ZONE, "blocked", "Popup refused during playback or immediately after a player tap.");
       return null;
     }
     return realOpen(...args);
