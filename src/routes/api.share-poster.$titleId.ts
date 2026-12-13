@@ -112,7 +112,7 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
             try {
               const parsed = new URL(url);
               if (parsed.hostname !== "image.tmdb.org") return null;
-              const match = parsed.pathname.match(/^\\/t\\/p\\/(?:original|w[0-9]+)\\/(.+)$/i);
+              const match = parsed.pathname.match(/^\/t\/p\/(?:original|w[0-9]+)\/(.+)$/i);
               return match ? `https://image.tmdb.org/t/p/w500/${match[1]}` : null;
             } catch {
               return null;
