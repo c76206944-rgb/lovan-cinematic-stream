@@ -23,6 +23,7 @@ import { TitleRating } from "@/components/site/TitleRating";
 import { isKidsTitle, useKidsMode } from "@/lib/kids-mode";
 import { Button } from "@/components/ui/button";
 import { trackAnalyticsEvent } from "@/lib/analytics";
+import { enterPlayback } from "@/lib/ads";
 import { supabase } from "@/integrations/supabase/client";
 
 function formatSize(bytes: number): string {
@@ -62,6 +63,9 @@ export function TitlePlaybackButtons({
         autoFocus
         tabIndex={0}
         data-testid="primary-playback-button"
+        data-no-ads="true"
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
           if (action.isSelfHosted) {
@@ -307,6 +311,18 @@ function TitleDetails() {
   const downloadOnline = useServerFn(downloadViewerSubtitle);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showEmbed, setShowEmbed] = useState(false);
+  const playbackGuard = useRef<(() => void) | null>(null);
+  const protectPlayback = () => {
+    playbackGuard.current ??= enterPlayback();
+  };
+  const releasePlayback = () => {
+    playbackGuard.current?.();
+    playbackGuard.current = null;
+  };
+  useEffect(() => () => releasePlayback(), [title.id]);
+  useEffect(() => {
+    if (videoUrl || showEmbed) releasePlayback();
+  }, [videoUrl, showEmbed]);
   const [tracks, setTracks] = useState<{ lang: string; label: string; content: string }[]>([]);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
   const [startAt, setStartAt] = useState(0);
@@ -375,6 +391,7 @@ function TitleDetails() {
   };
 
   const startPlay = async () => {
+    protectPlayback();
     setPlayMsg(null);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -387,6 +404,7 @@ function TitleDetails() {
         setTracks((current) => [...loaded, ...current.filter((track) => !loaded.some((item) => item.lang === track.lang))]);
       }).catch(() => setTracks((current) => current));
     } catch (e) {
+      releasePlayback();
       setPlayMsg(e instanceof Error ? e.message : "Could not start playback.");
     }
   };
@@ -506,6 +524,7 @@ function TitleDetails() {
                   void startPlay();
                 }}
                 onStreamOnline={() => {
+                  protectPlayback();
                   trackAnalyticsEvent("external_stream_open", {
                     video_id: title.id,
                     video_title: title.name,

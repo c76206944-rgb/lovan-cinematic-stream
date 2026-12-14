@@ -107,7 +107,7 @@ function staffDevice(): boolean {
 /** Remove every injected advert tag from the page. */
 function removeAdScripts(): void {
   if (typeof document === "undefined") return;
-  document.querySelectorAll('script[data-lovan-zone], script[src*="quge5.com"], script[src*="nap5k.com"]').forEach((s) => s.remove());
+  document.querySelectorAll('iframe[data-lovan-zone], script[data-lovan-zone], script[src*="quge5.com"], script[src*="nap5k.com"]').forEach((s) => s.remove());
 }
 
 /** Studio staff never see adverts. Called once the account is known. */
@@ -138,36 +138,27 @@ export function isStaffMode(): boolean {
 /* ------------------------------------------------------------------ */
 
 type Counter = { count: number };
+let memoryCount = 0;
 
 function read(): Counter {
-  if (typeof sessionStorage === "undefined") return { count: 0 };
+  if (typeof sessionStorage === "undefined") return { count: memoryCount };
   try {
     const raw = sessionStorage.getItem(COUNT_KEY);
-    if (!raw) return { count: 0 };
+    if (!raw) return { count: memoryCount };
     const parsed = JSON.parse(raw) as Counter;
     return { count: Math.max(0, Number(parsed.count) || 0) };
   } catch {
-    return { count: 0 };
+    return { count: memoryCount };
   }
 }
 
 function write(c: Counter) {
+  memoryCount = c.count;
   try {
     sessionStorage.setItem(COUNT_KEY, JSON.stringify(c));
   } catch {
     /* storage unavailable */
   }
-}
-
-// Leaving the site ends this visit. A return visit starts with a fresh 15-ad allowance.
-if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", () => {
-    try {
-      sessionStorage.removeItem(COUNT_KEY);
-    } catch {
-      /* storage unavailable */
-    }
-  });
 }
 
 /** How many advert opportunities this viewer has used in this app visit. */
@@ -233,11 +224,10 @@ export function adsAllowed(): boolean {
 
 /** Count one eligible advert opportunity. Returns false when the viewer is already at this visit's cap. */
 export function countAd(): boolean {
+  if (!adsAllowed()) return false;
   const c = read();
   if (c.count >= DAILY_AD_LIMIT) return false;
   write({ count: c.count + 1 });
-  if (c.count + 1 >= DAILY_AD_LIMIT) disableMultitag();
-  listeners.forEach((fn) => fn());
   return true;
 }
 
@@ -272,22 +262,27 @@ export function multitagIsLoaded(): boolean {
 /** Inject a Monetag tag once per page, only for eligible viewers. */
 function injectZone(zone: string, src: string): void {
   if (typeof document === "undefined" || playbackActive() || !adsAllowed()) return;
-  if (document.querySelector(`script[data-lovan-zone="${zone}"]`)) return;
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = src;
-  script.dataset.lovanZone = zone;
-  script.dataset.zone = zone;
-  script.onload = () => logAdEvent(zone, "loaded", "Monetag tag loaded.");
-  script.onerror = () => logAdEvent(zone, "failed", "Monetag tag failed to load.");
-  document.head.appendChild(script);
+  if (document.querySelector(`iframe[data-lovan-zone="${zone}"]`)) return;
+  const host = document.querySelector('[data-lovan-ad-host="true"]');
+  if (!host || !countAd()) return;
+  const frame = document.createElement("iframe");
+  frame.title = "Advertisement";
+  // Opaque origin: no access to LOVAN, popups or top-level navigation.
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.setAttribute("referrerpolicy", "no-referrer");
+  frame.dataset["lovanZone"] = zone;
+  frame.style.cssText = "width:100%;height:140px;border:0;display:block";
+  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#151515;color:#eee}</style></head><body><script async data-zone="${zone}" src="${src}"></script></body></html>`;
+  frame.src = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+  frame.onload = () => logAdEvent(zone, "loaded", "Isolated advertisement placement loaded; impression delivery is provider-controlled.");
+  host.appendChild(frame);
 }
 
 /** MultiTag includes popunder/vignette/in-page formats; popup shielding remains active. */
 export function loadMultitag(): void {
-  if (!adsAllowed()) return;
-  injectZone(MULTITAG_ZONE, AD_TAG_SRC);
-  multitagLoaded = true;
+  // MultiTag owns global click handlers and cannot be safely paused.
+  // Never execute it in LOVAN's document, even before playback.
+  removeAdScripts();
 }
 
 /** Load the separate In-Page Push zone. */
@@ -299,7 +294,6 @@ export function loadInpage(): void {
 /** Load all configured Monetag formats for eligible visitors. */
 export function loadConfiguredAds(): void {
   if (!adsAllowed()) return;
-  loadMultitag();
   loadInpage();
 }
 
@@ -312,7 +306,7 @@ export function disableMultitag(): void {
 /** Which of the configured zones have a tag present on the page right now. */
 export function loadedZones(): string[] {
   if (typeof document === "undefined") return [];
-  return ZONES.filter((z) => document.querySelector(`script[data-lovan-zone="${z.id}"]`)).map((z) => z.id);
+  return ZONES.filter((z) => document.querySelector(`iframe[data-lovan-zone="${z.id}"]`)).map((z) => z.id);
 }
 
 /* ------------------------------------------------------------------ */
@@ -358,6 +352,12 @@ function installPlayerShield(): void {
   const w = window as Window & { __lovanShield?: boolean };
   if (w.__lovanShield) return;
   w.__lovanShield = true;
+  window.addEventListener("pagehide", () => {
+    // A return visit has a fresh allowance, including back/forward restoration.
+    memoryCount = 0;
+    removeAdScripts();
+    try { sessionStorage.removeItem(COUNT_KEY); } catch { /* storage unavailable */ }
+  });
   const protectedSelector = '[data-no-ads="true"], video, .lovan-video, #player';
   const isProtected = (target: EventTarget | null): boolean => {
     const element = target as Element | null;
@@ -367,19 +367,8 @@ function installPlayerShield(): void {
   for (const type of ["pointerdown", "mousedown", "touchstart", "click", "pointerup", "mouseup", "touchend"]) {
     window.addEventListener(type, note, { capture: true, passive: true });
   }
-  document.addEventListener("click", (event) => {
-    if (isProtected(event.target)) event.stopPropagation();
-    else if (playbackActive() || adsSeenThisVisit() >= DAILY_AD_LIMIT) {
-      const target = event.target as Element | null;
-      if (target?.closest("a[href], area[href]")) {
-        event.preventDefault(); event.stopPropagation();
-        logAdEvent(MULTITAG_ZONE, "blocked", "Top-level navigation blocked while playback is active.");
-      }
-    }
-  }, false);
-  document.addEventListener("submit", (event) => {
-    if (playbackActive()) { event.preventDefault(); event.stopPropagation(); }
-  }, false);
+  // Do not block ordinary links, forms or player events. Third-party ad
+  // execution is isolated instead of racing its capture-phase handlers.
   const realOpen = window.open.bind(window);
   window.open = ((...args: Parameters<typeof window.open>) => {
     if (popupBlocked(Date.now())) {
@@ -390,4 +379,6 @@ function installPlayerShield(): void {
   }) as typeof window.open;
 }
 
-installPlayerShield();
+export function initializeAdProtection(): void {
+  installPlayerShield();
+}

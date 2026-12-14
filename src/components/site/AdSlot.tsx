@@ -2,27 +2,29 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 
-import { adsAllowed, isStaffMode, onAdStateChange } from "@/lib/ads";
+import { adsAllowed, isStaffMode, onAdStateChange, loadConfiguredAds } from "@/lib/ads";
 import still from "@/assets/still-04.jpg";
+import { useAccount } from "@/lib/use-account";
 
 /**
- * A stable in-app sponsor banner beside the page-level advert formats.
- *
- * The Monetag tags are page level: they are loaded once by the app shell and
- * place their own formats. This banner avoids leaving an empty box while those
- * formats load. It disappears for studio staff and once the daily cap is
- * reached, and contains no third-party code that can intercept scrolling.
+ * In-app sponsor banner hosting an isolated advertisement. Third-party code
+ * never shares LOVAN's origin or event handlers. Hidden for staff and playback.
  */
 export function AdSlot({ placement }: { placement: "banner" | "sponsored_card" }) {
+  const account = useAccount();
   const [active, setActive] = useState(false);
 
   useEffect(() => {
-    const sync = () => setActive(adsAllowed() && !isStaffMode());
+    const sync = () => setActive(account.ready && !account.staff && adsAllowed() && !isStaffMode());
     sync();
     return onAdStateChange(sync);
-  }, []);
+  }, [account.ready, account.staff]);
 
-  if (!active) return null;
+  useEffect(() => {
+    if (active) loadConfiguredAds();
+  }, [active]);
+
+  if (!active || !account.ready || account.staff) return null;
 
   return (
     <aside
@@ -33,6 +35,7 @@ export function AdSlot({ placement }: { placement: "banner" | "sponsored_card" }
         placement === "banner" ? "min-h-28" : "min-h-40"
       }`}
     >
+      <div data-lovan-ad-host="true" />
       <img
         src={still}
         alt="A fishing boat crossing the sea at night"

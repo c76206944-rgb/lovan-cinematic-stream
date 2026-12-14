@@ -421,6 +421,7 @@ function AdminPage() {
           const workers = Array.from({ length: Math.min(parallel, signed.urls.length) }, async () => {
             while (cursor < signed.urls.length) {
               const item = signed.urls[cursor++];
+              if (!item) continue;
               const blob = file.slice((item.partNumber - 1) * partSize, Math.min(item.partNumber * partSize, file.size));
               const etag = await uploadPart(item.partNumber, item.url, blob);
               sent[item.partNumber] = blob.size;

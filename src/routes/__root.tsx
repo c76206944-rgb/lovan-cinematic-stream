@@ -16,7 +16,7 @@ import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { Toaster } from "@/components/ui/sonner";
-import { setStaffMode, onAdStateChange, clearAdsForAuth, adsAllowed, loadConfiguredAds } from "@/lib/ads";
+import { setStaffMode, onAdStateChange, clearAdsForAuth, adsAllowed, loadConfiguredAds, initializeAdProtection } from "@/lib/ads";
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
@@ -283,6 +283,7 @@ function AppFrame() {
     // Load configured Monetag zones for eligible viewers. The ad module checks
     // consent, staff/kids mode, visit cap, search/auth pages and active playback.
     const syncAds = () => {
+      initializeAdProtection();
       if (account.ready && !account.staff && adsAllowed()) loadConfiguredAds();
     };
     syncAds();

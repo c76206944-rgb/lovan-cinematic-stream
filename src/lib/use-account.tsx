@@ -7,7 +7,7 @@ export type Account = { ready: boolean; email: string | null; userId: string | n
 const initialAccount: Account = { ready: false, email: null, userId: null, staff: false, countryCode: "ZZ" };
 const AccountContext = createContext<Account>(initialAccount);
 
-function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+function withTimeout<T>(promise: PromiseLike<T>, label: string): Promise<T> {
   return new Promise((resolve, reject) => {
     const timeout = window.setTimeout(() => reject(new Error(`${label} timed out`)), 5000);
     promise.then(

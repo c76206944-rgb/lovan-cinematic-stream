@@ -50,7 +50,7 @@ function snapshot(): Snapshot {
   const c = getConsent();
   return {
     zones: loadedZones(),
-    seen: adsSeenToday(),
+    seen: adsSeenThisVisit(),
     allowed: adsAllowed(),
     staff: isStaffMode(),
     multitag: multitagIsLoaded(),

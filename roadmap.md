@@ -1,4 +1,5 @@
 # Offline viewing
+- [x] Protect Play preparation and remove global ad scripts; five tests pass and browser checks confirm blocked ad popups/redirects plus ad-free Play, seeking and speed controls. External Vercel deployment awaits the GitHub sync.
 - [ ] Finish the authorised full video transfer to Cloudflare R2: 325 titles (25.39 GB) copied, size/range verified, catalogue switched, and originals removed; 845 catalogue titles remain on Cloud (147.41 GB), including four external links excluded from storage copying. Transfer stopped at the bounded session limit; no background transfer is running.
 - [x] Stop restored uploads from starting automatically and add immediate queue cancellation.
 - [x] Compact the series picker, allow hiding published series names and make catalogue browsing lighter.
