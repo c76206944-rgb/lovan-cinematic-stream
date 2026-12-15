@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Header, MobileNav } from "@/components/site/Header";
+import { AdSlot } from "@/components/site/AdSlot";
 import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
@@ -299,6 +300,7 @@ function AppFrame() {
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <Header />
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AnnouncementBar />}
+      {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AdSlot placement="banner" />}
       <main className="flex-1">
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />

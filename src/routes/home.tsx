@@ -4,7 +4,6 @@ import { Dices, Play } from "lucide-react";
 import { buildRails, collapseSeries } from "@/data/titles";
 import { PosterImage } from "@/components/site/PosterImage";
 import { Rail } from "@/components/site/Rail";
-import { AdSlot } from "@/components/site/AdSlot";
 import { ComingSoon } from "@/components/site/ComingSoon";
 import { useCatalog } from "@/lib/use-catalog";
 import { useCollections, useProgress } from "@/lib/viewer";
@@ -126,7 +125,6 @@ function HomePage() {
         {rails.map((rail, i) => (
           <Fragment key={rail.id}>
             <Rail rail={rail} progress={rail.id === "continue" ? continuePercent : undefined} />
-            {i === 1 ? <AdSlot placement="banner" /> : null}
             {i === 0 ? <ComingSoon /> : null}
           </Fragment>
         ))}

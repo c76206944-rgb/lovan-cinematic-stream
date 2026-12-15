@@ -6,7 +6,6 @@ import { collapseSeries, normalizeTitleKey, type Title } from "@/data/titles";
 import { TitleCard } from "@/components/site/TitleCard";
 import { PosterImage } from "@/components/site/PosterImage";
 import { Comments } from "@/components/site/Comments";
-import { AdSlot } from "@/components/site/AdSlot";
 import { Player } from "@/components/site/Player";
 import { EmbedPlayer } from "@/components/site/EmbedPlayer";
 import { getOfflineVideoUrl } from "@/lib/offline.functions";
@@ -701,8 +700,6 @@ function TitleDetails() {
             </div>
           </section>
         ) : null}
-
-        <div className="my-10"><AdSlot placement="banner" /></div>
 
         <Comments titleId={title.id} />
 
