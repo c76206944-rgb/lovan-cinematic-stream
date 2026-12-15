@@ -1,8 +1,8 @@
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
-import { enterPlayback, popupBlocked, playbackActive, countAd, adsSeenThisVisit, resetAdCount, setStaffMode, loadConfiguredAds, loadMultitag, INPAGE_ZONE } from "./ads";
+import { enterPlayback, popupBlocked, playbackActive, countAd, adsSeenThisVisit, resetAdCount, setStaffMode, loadConfiguredAds, loadMultitag, INPAGE_ZONE, resolveAdFrameUrl } from "./ads";
 
 beforeEach(() => resetAdCount());
-afterEach(() => { vi.unstubAllGlobals(); setStaffMode(false); resetAdCount(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); setStaffMode(false); resetAdCount(); });
 
 it("refuses ad popups while a video player is open and allows them after it closes", () => {
   expect(popupBlocked(Date.now() + 10_000)).toBe(false);
@@ -38,6 +38,8 @@ it("keeps staff exempt from ad placements", () => {
 });
 
 it("isolates in-page ads and destroys their execution context on entering playback", () => {
+  vi.stubGlobal("location", { origin: "https://lovan.site", pathname: "/" });
+  vi.stubEnv("VITE_LOVAN_AD_FRAME_URL", "https://ads.example.com/ads-frame.html");
   const frames: Array<{ dataset: Record<string, string>; style: { cssText: string }; setAttribute: ReturnType<typeof vi.fn>; remove: () => void }> = [];
   const host = { appendChild: (frame: typeof frames[number]) => frames.push(frame) };
   const createElement = vi.fn(() => {
@@ -54,7 +56,7 @@ it("isolates in-page ads and destroys their execution context on entering playba
   loadConfiguredAds();
   expect(createElement).toHaveBeenCalledWith("iframe");
   expect(frames).toHaveLength(1);
-  expect(frames[0]?.setAttribute).toHaveBeenCalledWith("sandbox", "allow-scripts");
+  expect(frames[0]?.setAttribute).toHaveBeenCalledWith("sandbox", "allow-scripts allow-same-origin");
   loadConfiguredAds();
   expect(adsSeenThisVisit()).toBe(1);
   const leave = enterPlayback();
@@ -62,4 +64,22 @@ it("isolates in-page ads and destroys their execution context on entering playba
   loadConfiguredAds();
   expect(frames).toHaveLength(0);
   leave();
+});
+
+it("refuses missing, insecure, same-origin and credential-bearing ad hosting", () => {
+  const origin = "https://lovan.site";
+  for (const url of [undefined, "data:text/html,ads", "http://ads.example.com/ads-frame.html", "https://lovan.site/ads-frame.html", "https://user:password@ads.example.com/ads-frame.html", "https://ads.example.com/"]) {
+    expect(resolveAdFrameUrl(url, origin)).toBeNull();
+  }
+  expect(resolveAdFrameUrl("https://ads.example.com/ads-frame.html?unexpected=1#hash", origin)).toBe("https://ads.example.com/ads-frame.html");
+});
+
+it("does not consume placements or execute unsafe ads before separate hosting is configured", () => {
+  vi.stubGlobal("location", { origin: "https://lovan.site", pathname: "/" });
+  vi.stubEnv("VITE_LOVAN_AD_FRAME_URL", "https://lovan.site/ads-frame.html");
+  const createElement = vi.fn();
+  vi.stubGlobal("document", { createElement, querySelectorAll: () => [] });
+  loadConfiguredAds();
+  expect(createElement).not.toHaveBeenCalled();
+  expect(adsSeenThisVisit()).toBe(0);
 });

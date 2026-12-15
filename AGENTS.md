@@ -16,6 +16,6 @@
 - Download eligibility follows published, non-archived uploaded video availability rather than the legacy offline_allowed flag; retain authenticated acquisition and signed private storage links.
 - New video uploads go to Backblaze B2 (`b2/videos/...`) when its secrets exist, else Cloudflare R2 (`r2/videos/...`); `src/lib/r2.server.ts` routes both S3 providers by path prefix and issues short-lived signed links. Why: cheapest private storage with no backend bandwidth cost.
 - Keep Kids Mode cookie and signing helpers in kids-lock.server.ts, imported only inside server-function handlers; client-safe RPC modules must not expose server-only imports.
-- Never run advertising scripts in the main document; use an opaque sandbox with scripts only for in-page placements, and disable intrusive MultiTag. Why: removing script tags cannot remove their global listeners.
+- Never run advertising scripts in the main document; use a separately hosted HTTPS ad frame with sandbox="allow-scripts allow-same-origin", reject same-origin hosting, and disable intrusive MultiTag. Why: cross-origin isolation permits ad storage without granting parent access, popups or navigation.
 - Acquire the playback ad guard before asynchronous playback preparation and release on failure, unmount or mounted-player handoff. Why: Play taps must be protected before the player exists.
 - Count capped ad-placement requests, not unverified impressions; never claim provider-controlled delivery is measured. Why: Monetag tags expose no verified impression callback here.

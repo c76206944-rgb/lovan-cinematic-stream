@@ -259,22 +259,44 @@ export function multitagIsLoaded(): boolean {
   return multitagLoaded;
 }
 
+/** Storage-capable ad execution must live on a different origin from LOVAN. */
+export function resolveAdFrameUrl(raw: string | undefined, appOrigin: string): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.origin === appOrigin || url.username || url.password) return null;
+    if (url.pathname !== "/ads-frame.html") return null;
+    url.search = "";
+    url.hash = "";
+    return url.href;
+  } catch { return null; }
+}
+
 /** Inject a Monetag tag once per page, only for eligible viewers. */
-function injectZone(zone: string, src: string): void {
+function injectZone(zone: string): void {
   if (typeof document === "undefined" || playbackActive() || !adsAllowed()) return;
+  const frameUrl = resolveAdFrameUrl(import.meta.env["VITE_LOVAN_AD_FRAME_URL"], location.origin);
+  if (!frameUrl) {
+    if (!events.some(e => e.zone === zone && e.status === "failed" && e.note.startsWith("Separate"))) {
+      logAdEvent(zone, "failed", "Separate HTTPS ad-frame hosting is not configured; unsafe ad execution was refused.");
+    }
+    return;
+  }
   if (document.querySelector(`iframe[data-lovan-zone="${zone}"]`)) return;
   const host = document.querySelector('[data-lovan-ad-host="true"]');
   if (!host || !countAd()) return;
   const frame = document.createElement("iframe");
   frame.title = "Advertisement";
-  // Opaque origin: no access to LOVAN, popups or top-level navigation.
-  frame.setAttribute("sandbox", "allow-scripts");
+  // Cross-origin storage is available, but parent access, popups and navigation are not.
+  // Never grant these capabilities to a same-origin frame.
+  frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
   frame.setAttribute("referrerpolicy", "no-referrer");
   frame.dataset["lovanZone"] = zone;
   frame.style.cssText = "width:100%;height:140px;border:0;display:block";
-  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#151515;color:#eee}</style></head><body><script async data-zone="${zone}" src="${src}"></script></body></html>`;
-  frame.src = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
-  frame.onload = () => logAdEvent(zone, "loaded", "Isolated advertisement placement loaded; impression delivery is provider-controlled.");
+  const url = new URL(frameUrl);
+  url.searchParams.set("parent", location.origin);
+  frame.src = url.href;
+  frame.onerror = () => logAdEvent(zone, "failed", "Isolated advertisement document could not load.");
   host.appendChild(frame);
 }
 
@@ -288,7 +310,7 @@ export function loadMultitag(): void {
 /** Load the separate In-Page Push zone. */
 export function loadInpage(): void {
   if (!adsAllowed()) return;
-  injectZone(INPAGE_ZONE, INPAGE_TAG_SRC);
+  injectZone(INPAGE_ZONE);
 }
 
 /** Load all configured Monetag formats for eligible visitors. */
@@ -352,6 +374,19 @@ function installPlayerShield(): void {
   const w = window as Window & { __lovanShield?: boolean };
   if (w.__lovanShield) return;
   w.__lovanShield = true;
+  window.addEventListener("message", (event: MessageEvent) => {
+    const frameUrl = resolveAdFrameUrl(import.meta.env["VITE_LOVAN_AD_FRAME_URL"], location.origin);
+    if (!frameUrl || event.origin !== new URL(frameUrl).origin) return;
+    const frame = document.querySelector<HTMLIFrameElement>(`iframe[data-lovan-zone="${INPAGE_ZONE}"]`);
+    if (!frame || event.source !== frame.contentWindow) return;
+    const data: unknown = event.data;
+    if (!data || typeof data !== "object" || !("type" in data) || data.type !== "lovan:ad-frame" || !("status" in data)) return;
+    if (data.status === "tag-loaded") logAdEvent(INPAGE_ZONE, "loaded", "Ad tag downloaded; creative delivery and impressions are not verified.");
+    if (data.status === "failed") {
+      frame.remove();
+      logAdEvent(INPAGE_ZONE, "failed", "Ad frame storage or provider script was blocked; playback protection remains enabled.");
+    }
+  });
   window.addEventListener("pagehide", () => {
     // A return visit has a fresh allowance, including back/forward restoration.
     memoryCount = 0;

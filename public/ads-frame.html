@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>LOVAN advertisement</title>
+  <style>html,body{margin:0;min-height:140px;background:#151515;color:#eee;font:14px sans-serif}#status{padding:12px}</style>
+</head>
+<body>
+  <p id="status" role="status">Preparing advertisement</p>
+  <script>
+    (async () => {
+      const status = document.getElementById('status');
+      let parentOrigin;
+      try { parentOrigin = new URL(new URLSearchParams(location.search).get('parent')).origin; }
+      catch { status.textContent = 'Advertisement hosting is not configured.'; return; }
+      if (window.parent === window || parentOrigin === location.origin) {
+        status.textContent = 'Advertisements require a separate embedded address.';
+        return;
+      }
+      // Also refuse a same-origin parent if someone edits the query string.
+      try {
+        void window.parent.document;
+        status.textContent = 'Same-origin advertisements are disabled.';
+        return;
+      } catch { /* The browser enforces isolation from the parent. */ }
+      const report = (value) => window.parent.postMessage({type:'lovan:ad-frame',status:value}, parentOrigin);
+      const fail = () => { status.textContent = 'Advertisement unavailable.'; report('failed'); };
+      try {
+        const request = indexedDB.open('lovan-ad-storage-check', 1);
+        await new Promise((resolve, reject) => {
+          request.onsuccess = () => { request.result.close(); resolve(); };
+          request.onerror = () => reject(request.error);
+          request.onblocked = () => reject(new Error('Storage blocked'));
+        });
+      } catch { fail(); return; }
+      window.addEventListener('error', fail);
+      window.addEventListener('unhandledrejection', fail);
+      const tag = document.createElement('script');
+      tag.async = true;
+      tag.dataset.zone = '11885055';
+      tag.src = 'https://nap5k.com/tag.min.js';
+      tag.onload = () => { status.textContent = ''; report('tag-loaded'); };
+      tag.onerror = fail;
+      document.body.appendChild(tag);
+    })();
+  </script>
+</body>
+</html>
