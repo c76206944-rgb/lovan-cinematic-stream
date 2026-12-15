@@ -153,7 +153,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               alternateName: "LOVAN Studio",
               description: "LOVAN is a free film and series streaming platform created and run by LOVAN Studio in Uganda.",
               foundingLocation: { "@type": "Place", name: "Uganda" },
-              sameAs: ["https://t.me/lovansite"],
+              sameAs: ["https://t.me/Ireallyreallylike"],
             },
           ],
         }),

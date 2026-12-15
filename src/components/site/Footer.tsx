@@ -39,12 +39,12 @@ export function Footer() {
             Privacy choices
           </button>
           <a
-            href="https://t.me/lovansite"
+            href="https://t.me/Ireallyreallylike"
             target="_blank"
             rel="noopener noreferrer"
             className="text-sm text-primary transition-colors hover:text-foreground"
           >
-            Join us on Telegram
+            Contact us on Telegram
           </a>
         </div>
         <section className="mt-8 rounded-lg border border-border bg-card/50 p-4 sm:p-5" aria-label="Install LOVAN">

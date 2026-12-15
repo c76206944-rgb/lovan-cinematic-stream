@@ -70,7 +70,7 @@ export function Header() {
           <InstallButton />
           <KidsModeButton />
           <a
-            href="https://t.me/lovansite"
+            href="https://t.me/Ireallyreallylike"
             target="_blank"
             rel="noopener noreferrer"
             className="hidden rounded-md border border-border px-3 py-2 text-sm text-foreground transition-colors hover:border-primary sm:inline-block"
