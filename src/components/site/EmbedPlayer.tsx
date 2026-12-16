@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { resolveExternalStreamIds } from "@/lib/public-catalog.functions";
 import { enterPlayback } from "@/lib/ads";
 import { ArrowLeft, Film, RotateCcw } from "lucide-react";
+import { externalStreamSources, EXTERNAL_PLAYER_ALLOW, EXTERNAL_PLAYER_SANDBOX } from "@/lib/external-stream";
 
 export interface EmbedPlayerProps {
   tmdbId?: number | string | null | undefined;
@@ -37,17 +38,29 @@ export function EmbedPlayer({
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [serverIndex, setServerIndex] = useState(0);
+  const [retryCount, setRetryCount] = useState(0);
+  const [frameError, setFrameError] = useState(false);
 
   const handleClose = onExit || onClose;
   const displayName = titleName || title || "Online Stream";
   const isTv = kind === "series" || type === "tv";
   const effectiveTmdbId = tmdbId ?? resolvedIds?.tmdbId ?? null;
   const effectiveImdbId = imdbId ?? resolvedIds?.imdbId ?? null;
-  const primaryId = effectiveTmdbId ?? effectiveImdbId ?? null;
+  const streamSources = externalStreamSources({
+    tmdbId: effectiveTmdbId, imdbId: effectiveImdbId, isTv, season, episode,
+  });
+  const currentSource = streamSources[serverIndex % streamSources.length];
+
+  useEffect(() => {
+    setServerIndex(0);
+    setRetryCount(0);
+    setFrameError(false);
+  }, [effectiveTmdbId, effectiveImdbId, isTv, season, episode]);
 
   useEffect(() => {
     setResolvedIds(null);
     setLookupError(null);
+    setLookingUp(false);
     if (tmdbId || imdbId || !displayName || displayName === "Online Stream") return;
     let active = true;
     setLookingUp(true);
@@ -66,7 +79,7 @@ export function EmbedPlayer({
     };
   }, [tmdbId, imdbId, displayName, year, isTv, resolveIds]);
 
-  if (!primaryId) {
+  if (!currentSource) {
     return (
       <div data-no-ads="true" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border flex flex-col items-center justify-center p-6 text-center text-ivory">
         {handleClose && (
@@ -105,28 +118,6 @@ export function EmbedPlayer({
     );
   }
 
-  // Dual reliable providers: VidSrc primary (works smoothly in Chrome), VidLink backup
-  const saffron = "F2A93B";
-  const darkBg = "0D0D11";
-  const vidlinkParams = `primaryColor=${saffron}&secondaryColor=${darkBg}&iconColor=${saffron}&icons=vid&autoplay=false`;
-
-  const streamSources = [
-    {
-      name: "Server 1",
-      url: isTv
-        ? `https://vidsrc.to/embed/tv/${primaryId}/${season}/${episode}`
-        : `https://vidsrc.to/embed/movie/${primaryId}`,
-    },
-    {
-      name: "Server 2",
-      url: isTv
-        ? `https://vidlink.pro/tv/${primaryId}/${season}/${episode}?${vidlinkParams}`
-        : `https://vidlink.pro/movie/${primaryId}?${vidlinkParams}`,
-    },
-  ];
-
-  const currentSource = streamSources[serverIndex % streamSources.length];
-
   return (
     <div data-no-ads="true" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#0D0D11] border border-border text-ivory shadow-2xl group">
       {/* Floating back button matching LOVAN's native player */}
@@ -141,27 +132,39 @@ export function EmbedPlayer({
         </button>
       )}
 
-      {/* Discreet backup server switcher */}
+      {/* A recovery action, not a viewer-facing server selector. */}
       <button
         type="button"
-        onClick={() => setServerIndex((prev) => (prev + 1) % streamSources.length)}
+        onClick={() => {
+          setFrameError(false);
+          setServerIndex((prev) => (prev + 1) % streamSources.length);
+          setRetryCount((prev) => prev + 1);
+        }}
         className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md text-xs text-muted-foreground hover:text-ivory hover:bg-black/80 transition-all opacity-70 hover:opacity-100 shadow-lg"
-        title="Switch to alternate stream server if video buffers"
+        title="Retry playback"
       >
         <RotateCcw className="w-3.5 h-3.5" />
-        <span>Switch server</span>
+        <span>Retry playback</span>
       </button>
+
+      {frameError ? (
+        <div role="alert" className="absolute inset-0 z-10 flex items-center justify-center bg-background p-6 text-center">
+          <p className="max-w-md text-sm text-muted-foreground">The external player could not load. Retry playback or go back. LOVAN cannot guarantee that this provider has the video.</p>
+        </div>
+      ) : null}
 
       {/* Clean, edge-to-edge frame */}
       <iframe
-        key={`stream-${currentSource?.name}-${primaryId}-${season}-${episode}`}
-        src={currentSource?.url}
+        key={`${currentSource}-${retryCount}`}
+        src={currentSource}
         title={displayName}
         className="w-full h-full border-0"
         // Prevent third-party player ads from opening popups or navigating the top-level LOVAN page.
-        sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
-        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+        sandbox={EXTERNAL_PLAYER_SANDBOX}
+        allow={EXTERNAL_PLAYER_ALLOW}
         allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+        onError={() => setFrameError(true)}
       />
     </div>
   );

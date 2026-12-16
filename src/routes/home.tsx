@@ -9,6 +9,7 @@ import { useCatalog } from "@/lib/use-catalog";
 import { useCollections, useProgress } from "@/lib/viewer";
 import { useRatingStats } from "@/components/site/TitleRating";
 import type { Rail as RailType, Title } from "@/data/titles";
+import { selectFeaturedTitle } from "@/lib/featured-title";
 
 export const Route = createFileRoute("/home")({
   head: () => ({
@@ -47,9 +48,11 @@ function HomePage() {
   const byId = (id: string) => titles.find((t) => t.id === id);
   const pickIds = (ids: string[]) => ids.map(byId).filter((t): t is Title => Boolean(t));
   const heroList = collections.find((c) => c.placement === "hero");
-  // Give Dune: Part Three the lead feature position while it is in the published catalogue.
-  const duneFeature = titles.find((title) => title.id === "4ce83521-f5f9-4ff9-b49d-e7c3d3e4e9bf");
-  const hero = duneFeature ?? (heroList ? pickIds(heroList.title_ids)[0] : undefined) ?? collapseSeries(titles)[0];
+  // Prefer the available uploaded Dune entry, not an unverified external sequel.
+  const hero = selectFeaturedTitle(collapseSeries(titles), [
+    "8093ca62-9dcd-4602-8287-616f4682c327",
+    ...(heroList?.title_ids ?? []),
+  ]);
   const unfinishedProgress = progress.filter((p) => p.duration_seconds > 0 && p.position_seconds > 30 && p.position_seconds < p.duration_seconds - 30);
   const continueItems = pickIds(unfinishedProgress.map((p) => p.title_id));
   const continuePercent = Object.fromEntries(unfinishedProgress.map((p) => [

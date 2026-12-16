@@ -1,4 +1,5 @@
 # Offline viewing
+- [ ] Fix the home feature, external-player recovery and the re-enabled intrusive ad script; verify playback and commit for GitHub.
 - [x] Replace storage-blocking data-URL ads with validated separate-origin hosting and retain playback/visit protections.
 - [ ] Activate real ad delivery: waits on a separate HTTPS address hosting ads-frame.html and VITE_LOVAN_AD_FRAME_URL in Vercel; provider creative delivery remains unverified.
 - [x] Protect Play preparation and remove global ad scripts; five tests pass and browser checks confirm blocked ad popups/redirects plus ad-free Play, seeking and speed controls. External Vercel deployment awaits the GitHub sync.

@@ -300,28 +300,10 @@ function injectZone(zone: string): void {
   host.appendChild(frame);
 }
 
-/** MultiTag includes popunder/vignette/in-page formats; popup shielding remains active. */
+/** Intrusive formats cannot be isolated safely in the main document. */
 export function loadMultitag(): void {
-  // TEMPORARY: restore Monetag MultiTag on eligible public pages as requested.
-  // Keep the existing eligibility checks and popup shield in place.
-  if (typeof document === "undefined" || multitagLoaded || !adsAllowed()) return;
-  if (!countAd()) return;
-  if (document.querySelector('script[src*="quge5.com/88/tag.min.js"]')) {
-    multitagLoaded = true;
-    return;
-  }
-  const script = document.createElement("script");
-  script.src = AD_TAG_SRC;
-  script.async = true;
-  script.dataset.zone = MULTITAG_ZONE;
-  script.setAttribute("data-cfasync", "false");
-  script.dataset.lovanZone = MULTITAG_ZONE;
-  script.onerror = () => {
-    multitagLoaded = false;
-    logAdEvent(MULTITAG_ZONE, "failed", "Monetag MultiTag script failed to load.");
-  };
-  document.head.appendChild(script);
-  multitagLoaded = true;
+  // Keep the public entry point for diagnostics, but never install global handlers.
+  return;
 }
 
 /** Load the separate In-Page Push zone. */
