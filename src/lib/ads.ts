@@ -302,9 +302,26 @@ function injectZone(zone: string): void {
 
 /** MultiTag includes popunder/vignette/in-page formats; popup shielding remains active. */
 export function loadMultitag(): void {
-  // MultiTag owns global click handlers and cannot be safely paused.
-  // Never execute it in LOVAN's document, even before playback.
-  removeAdScripts();
+  // TEMPORARY: restore Monetag MultiTag on eligible public pages as requested.
+  // Keep the existing eligibility checks and popup shield in place.
+  if (typeof document === "undefined" || multitagLoaded || !adsAllowed()) return;
+  if (!countAd()) return;
+  if (document.querySelector('script[src*="quge5.com/88/tag.min.js"]')) {
+    multitagLoaded = true;
+    return;
+  }
+  const script = document.createElement("script");
+  script.src = AD_TAG_SRC;
+  script.async = true;
+  script.dataset.zone = MULTITAG_ZONE;
+  script.setAttribute("data-cfasync", "false");
+  script.dataset.lovanZone = MULTITAG_ZONE;
+  script.onerror = () => {
+    multitagLoaded = false;
+    logAdEvent(MULTITAG_ZONE, "failed", "Monetag MultiTag script failed to load.");
+  };
+  document.head.appendChild(script);
+  multitagLoaded = true;
 }
 
 /** Load the separate In-Page Push zone. */
@@ -316,6 +333,7 @@ export function loadInpage(): void {
 /** Load all configured Monetag formats for eligible visitors. */
 export function loadConfiguredAds(): void {
   if (!adsAllowed()) return;
+  loadMultitag();
   loadInpage();
 }
 
