@@ -18,5 +18,6 @@ it("allows media and orientation but never popups or top-page navigation", () =>
   const permissions = EXTERNAL_PLAYER_SANDBOX.split(" ");
   expect(permissions).toContain("allow-presentation");
   expect(permissions).toContain("allow-orientation-lock");
+  expect(permissions).toContain("allow-storage-access-by-user-activation");
   expect(permissions.some((permission) => /popups|top-navigation/.test(permission))).toBe(false);
 });

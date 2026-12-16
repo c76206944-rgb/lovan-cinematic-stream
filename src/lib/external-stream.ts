@@ -1,4 +1,5 @@
-export const EXTERNAL_PLAYER_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock";
+// Storage Access API is permitted after viewer interaction; ad popups and top navigation remain forbidden.
+export const EXTERNAL_PLAYER_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock allow-storage-access-by-user-activation";
 export const EXTERNAL_PLAYER_ALLOW = "autoplay; fullscreen; picture-in-picture; encrypted-media";
 
 /** Only pass identifiers supported by each provider; never substitute a title or another film. */

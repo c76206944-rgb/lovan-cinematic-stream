@@ -1,5 +1,6 @@
 # Offline viewing
-- [ ] Fix the home feature, external-player recovery and the re-enabled intrusive ad script; verify playback and commit for GitHub.
+- [x] Allow interaction-based external-player storage without enabling ad redirects; 11 tests and Chromium storage/popup/navigation checks pass.
+- [ ] Verify Dune 3 on the affected deployment; waits on its exact LOVAN page link, as the queried catalogue has no matching entry.
 - [x] Replace storage-blocking data-URL ads with validated separate-origin hosting and retain playback/visit protections.
 - [ ] Activate real ad delivery: waits on a separate HTTPS address hosting ads-frame.html and VITE_LOVAN_AD_FRAME_URL in Vercel; provider creative delivery remains unverified.
 - [x] Protect Play preparation and remove global ad scripts; five tests pass and browser checks confirm blocked ad popups/redirects plus ad-free Play, seeking and speed controls. External Vercel deployment awaits the GitHub sync.

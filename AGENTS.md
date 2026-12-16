@@ -20,4 +20,4 @@
 - Acquire the playback ad guard before asynchronous playback preparation and release on failure, unmount or mounted-player handoff. Why: Play taps must be protected before the player exists.
 - Count capped ad-placement requests, not unverified impressions; never claim provider-controlled delivery is measured. Why: Monetag tags expose no verified impression callback here.
 - Prefer uploaded-video titles for the home feature; never promote an external identifier as proof of playback availability. Why: metadata-only titles may have no stream.
-- Keep external playback sandboxed without popups or top navigation; allow media capabilities only and offer retry, not viewer server selection. Why: external players must not redirect LOVAN viewers.
+- Keep external playback sandboxed without popups or top navigation; permit media and interaction-based storage access and offer retry, not viewer server selection. Why: external players need storage but must not redirect LOVAN viewers.
