@@ -108,19 +108,33 @@ export function Player({
   const [speed, setSpeed] = useState(1);
   const [buffering, setBuffering] = useState(false);
   const stallTimer = useRef<number | null>(null);
-  const clearStall = () => { if (stallTimer.current) window.clearTimeout(stallTimer.current); stallTimer.current = null; setBuffering(false); };
+  const recoveryWasPlaying = useRef(false);
+  const recoveryAttempts = useRef(0);
+  const clearStall = () => {
+    if (stallTimer.current) window.clearTimeout(stallTimer.current);
+    stallTimer.current = null;
+    setBuffering(false);
+  };
   const onStall = (v: HTMLVideoElement) => {
     setBuffering(true);
     if (stallTimer.current) return;
-    // On weak signal, nudge the browser to re-request the stream after 12s stuck.
+    // Let the browser's native byte-range buffering recover first. Only reload
+    // the same signed source after a prolonged stall, and resume at the same
+    // playhead once metadata and media data are available again.
     stallTimer.current = window.setTimeout(() => {
       stallTimer.current = null;
       if (v.paused || v.readyState >= 3) return;
-      // Preserve the playhead across load(); seeking before metadata is
-      // available can throw on Android WebView and leave playback stuck.
+      if (recoveryAttempts.current >= 2) {
+        setBuffering(false);
+        setToast("Connection is very slow. Check your data connection and tap Play to retry.");
+        window.setTimeout(() => setToast(""), 4500);
+        return;
+      }
+      recoveryAttempts.current += 1;
+      recoveryWasPlaying.current = !v.paused;
       recoveryPosition.current = Number.isFinite(v.currentTime) ? v.currentTime : 0;
       v.load();
-    }, 12000);
+    }, 20000);
   };
   const [speedOpen, setSpeedOpen] = useState(false);
   const [subOpen, setSubOpen] = useState(false);
@@ -189,6 +203,14 @@ export function Player({
   useEffect(() => {
     startedRef.current = false;
     progressMarksRef.current.clear();
+    recoveryAttempts.current = 0;
+    recoveryWasPlaying.current = false;
+    recoveryPosition.current = null;
+    clearStall();
+    return () => {
+      if (stallTimer.current) window.clearTimeout(stallTimer.current);
+      stallTimer.current = null;
+    };
   }, [src]);
   // Original is always the starting picture; brightness is an optional per-playback choice.
   const formatTime = (seconds: number) => { if (!Number.isFinite(seconds) || seconds < 0) return "0:00"; const m = Math.floor(seconds / 60); const s = Math.floor(seconds % 60); return `${m}:${String(s).padStart(2, "0")}`; };
@@ -414,7 +436,12 @@ export function Player({
               const resumeAt = recoveryPosition.current;
               recoveryPosition.current = null;
               try { if (resumeAt > 0) v.currentTime = Math.min(resumeAt, Math.max(0, v.duration - 1)); } catch { /* source may still be seeking */ }
+              if (recoveryWasPlaying.current) {
+                recoveryWasPlaying.current = false;
+                void v.play().catch(() => setToast("Tap Play to resume when your connection is ready."));
+              }
             }
+            recoveryAttempts.current = 0;
           }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
