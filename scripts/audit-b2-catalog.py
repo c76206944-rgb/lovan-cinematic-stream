@@ -233,7 +233,7 @@ if summary_path:
     with open(summary_path, "a", encoding="utf-8") as output:
         output.write(summary)
 
-if missing_b2 or missing_r2:
+if missing_b2 or missing_r2 or diagnostic_failed:
     raise SystemExit(
         f"Storage audit failed: {len(missing_b2)} B2 and {len(missing_r2)} R2 catalogue references are missing; focused B2 diagnostic failed: {diagnostic_failed}."
     )
