@@ -35,6 +35,8 @@ jobs:
           B2_APP_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_BUCKET: ${{ secrets.B2_BUCKET_NAME }}
           B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+          B2_DIAGNOSTIC_KEY: videos/66eff72a-Dune_Part_Three_CAM__1080P_261217201116.mp4
+          B2_DIAGNOSTIC_EXPECTED_SIZE: "684404254"
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_R2_BUCKET: ${{ secrets.CLOUDFLARE_R2_BUCKET }}
           CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
