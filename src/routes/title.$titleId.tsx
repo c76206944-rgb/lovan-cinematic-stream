@@ -498,7 +498,7 @@ function TitleDetails() {
           height={1500}
           className="h-[58vh] min-h-[340px] w-full bg-surface object-contain object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
         <Link
           to="/home"
           className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-md border border-border bg-background/80 px-3 py-1.5 text-xs text-foreground"
@@ -509,7 +509,7 @@ function TitleDetails() {
       </section>
       )}
 
-      <div className={`mx-auto ${videoUrl || showEmbed ? "mt-8" : "-mt-28"} max-w-[1600px] px-4 sm:px-6`}>
+      <div className={`relative z-10 mx-auto ${videoUrl || showEmbed ? "mt-8" : "-mt-28"} max-w-[1600px] px-4 sm:px-6`}>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div>
             {title.translatedForUganda ? <span className="mb-3 inline-flex rounded-sm border border-amber-300/70 bg-amber-500 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-black shadow-md">Translated</span> : null}
