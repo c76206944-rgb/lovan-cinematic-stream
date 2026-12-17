@@ -293,7 +293,7 @@ function injectZone(zone: string): void {
   frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
   frame.setAttribute("referrerpolicy", "no-referrer");
   frame.dataset["lovanZone"] = zone;
-  frame.style.cssText = "width:100%;height:140px;border:0;display:block";
+  frame.style.cssText = "width:100%;height:270px;border:0;display:block";
   const url = new URL(frameUrl);
   url.searchParams.set("parent", location.origin);
   frame.src = url.href;
