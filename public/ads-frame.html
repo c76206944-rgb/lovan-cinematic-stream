@@ -55,6 +55,16 @@
       adsterra.onerror = () => report('adsterra-281817e0','failed');
       document.getElementById('adsterra-slot').appendChild(adsterra);
 
+      // Adsterra Social Bar zone supplied by LOVAN. It runs only in this
+      // isolated ad frame; sandbox restrictions remain in place.
+      const socialBar = document.createElement('script');
+      socialBar.dataset.cfasync = 'false';
+      socialBar.async = true;
+      socialBar.src = 'https://bancadeltempoidea.org/14/5172b69defccb5b2b3097aad1ee1e21d';
+      socialBar.onload = () => report('adsterra-social-bar','tag-loaded');
+      socialBar.onerror = () => report('adsterra-social-bar','failed');
+      document.body.appendChild(socialBar);
+
       // Keep Monetag enabled alongside Adsterra. Popups and top-level navigation
       // remain unavailable to all provider scripts to protect video playback.
       (async () => {
