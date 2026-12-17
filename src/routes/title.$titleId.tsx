@@ -75,7 +75,18 @@ export function TitlePlaybackButtons({
             onStreamOnline?.();
           }
         }}
-        className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-primary"
+        onKeyDown={(e) => {
+          // Some Smart TV browsers send the remote's OK/Enter key without
+          // synthesizing a native button click. Handle that activation directly.
+          if (e.key === "Enter" || e.key === " " || e.key === "Spacebar" || e.keyCode === 13 || e.keyCode === 32) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (busy) return;
+            if (action.isSelfHosted) onPlay?.();
+            else onStreamOnline?.();
+          }
+        }}
+        className="inline-flex min-h-12 items-center gap-2 rounded-md bg-primary px-6 py-3 text-base font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus:outline focus:outline-4 focus:outline-offset-4 focus:outline-primary"
       >
         <Play className="size-4" strokeWidth={1.5} />
         {busy ? "Starting…" : action.primaryButtonText}
