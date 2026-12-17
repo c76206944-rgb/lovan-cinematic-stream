@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>LOVAN advertisement</title>
-  <style>html,body{margin:0;min-height:140px;background:#151515;color:#eee;font:14px sans-serif}#status{padding:12px}</style>
+  <style>html,body{margin:0;min-height:270px;background:#151515;color:#eee;font:14px sans-serif}#status{padding:8px 12px}#adsterra-slot{width:300px;max-width:100%;height:250px;margin:0 auto;overflow:hidden}#adsterra-slot iframe{max-width:100%}</style>
 </head>
 <body>
   <p id="status" role="status">Preparing advertisement</p>
+  <div id="adsterra-slot" aria-label="Sponsored advertisement"></div>
   <script>
     (() => {
       const status = document.getElementById('status');
@@ -37,8 +38,25 @@
       });
       window.addEventListener('error', () => fail('286079'));
       window.addEventListener('unhandledrejection', () => fail('286079'));
-      // Run provider code only in this separate-origin sandbox. Popups and
-      // top-level navigation are deliberately not granted to protect playback.
+      // Adsterra fixed 300x250 banner, using the publisher code supplied by LOVAN.
+      // Its code runs only inside this separate-origin sandbox.
+      const adsterra = document.createElement('script');
+      adsterra.dataset.cfasync = 'false';
+      window.atOptions = {
+        key: '281817e0f2423fde4d8dab43cda7bca6',
+        format: 'iframe',
+        height: 250,
+        width: 300,
+        params: {}
+      };
+      adsterra.src = 'https://bancadeltempoidea.org/22/281817e0f2423fde4d8dab43cda7bca6';
+      adsterra.async = true;
+      adsterra.onload = () => report('adsterra-281817e0','tag-loaded');
+      adsterra.onerror = () => report('adsterra-281817e0','failed');
+      document.getElementById('adsterra-slot').appendChild(adsterra);
+
+      // Keep Monetag enabled alongside Adsterra. Popups and top-level navigation
+      // remain unavailable to all provider scripts to protect video playback.
       (async () => {
         const multi = await load('286079','https://quge5.com/88/tag.min.js');
         const inpage = await load('11885055','https://nap5k.com/tag.min.js');
