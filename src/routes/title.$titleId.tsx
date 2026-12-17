@@ -46,6 +46,7 @@ export function TitlePlaybackButtons({
   title,
   onPlay,
   onStreamOnline,
+  busy = false,
 }: {
   title: {
     hasVideo?: boolean;
@@ -53,6 +54,7 @@ export function TitlePlaybackButtons({
   };
   onPlay?: () => void;
   onStreamOnline?: () => void;
+  busy?: boolean;
 }) {
   const action = resolvePlaybackAction(title);
   return (
@@ -61,10 +63,10 @@ export function TitlePlaybackButtons({
         type="button"
         autoFocus
         tabIndex={0}
+        disabled={busy}
+        aria-busy={busy}
         data-testid="primary-playback-button"
         data-no-ads="true"
-        onPointerDown={(e) => e.stopPropagation()}
-        onTouchStart={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
           if (action.isSelfHosted) {
@@ -76,7 +78,7 @@ export function TitlePlaybackButtons({
         className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
         <Play className="size-4" strokeWidth={1.5} />
-        {action.primaryButtonText}
+        {busy ? "Starting…" : action.primaryButtonText}
       </button>
     </>
   );
@@ -324,6 +326,7 @@ function TitleDetails() {
   }, [videoUrl, showEmbed]);
   const [tracks, setTracks] = useState<{ lang: string; label: string; content: string }[]>([]);
   const [playMsg, setPlayMsg] = useState<string | null>(null);
+  const [isStarting, setIsStarting] = useState(false);
   const [startAt, setStartAt] = useState(0);
   const lastRefresh = useRef(0);
   const account = useAccount();
@@ -390,11 +393,17 @@ function TitleDetails() {
   };
 
   const startPlay = async () => {
+    if (isStarting) return;
+    setIsStarting(true);
     protectPlayback();
     setPlayMsg(null);
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const { url } = await play({ data: { id: title.id, accessToken: sessionData.session?.access_token } });
+      // Ordinary titles do not require an auth lookup to obtain a playback URL.
+      // Avoid blocking TV browsers on Supabase session hydration before playback.
+      const accessToken = title.translatedForUganda
+        ? (await supabase.auth.getSession()).data.session?.access_token
+        : undefined;
+      const { url } = await play({ data: { id: title.id, accessToken } });
       setStartAt(account.userId ? await loadProgress(title.id).catch(() => 0) : 0);
       setVideoUrl(url);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -405,6 +414,8 @@ function TitleDetails() {
     } catch (e) {
       releasePlayback();
       setPlayMsg(e instanceof Error ? e.message : "Could not start playback.");
+    } finally {
+      setIsStarting(false);
     }
   };
 
@@ -518,6 +529,7 @@ function TitleDetails() {
             <div className="mt-7 flex flex-wrap gap-3">
               <TitlePlaybackButtons
                 title={title}
+                busy={isStarting}
                 onPlay={() => {
                   setShowEmbed(false);
                   void startPlay();
