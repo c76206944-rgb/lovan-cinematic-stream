@@ -436,10 +436,10 @@ export function Player({
               const resumeAt = recoveryPosition.current;
               recoveryPosition.current = null;
               try { if (resumeAt > 0) v.currentTime = Math.min(resumeAt, Math.max(0, v.duration - 1)); } catch { /* source may still be seeking */ }
-              if (recoveryWasPlaying.current) {
-                recoveryWasPlaying.current = false;
-                void v.play().catch(() => setToast("Tap Play to resume when your connection is ready."));
-              }
+            }
+            if (recoveryWasPlaying.current) {
+              recoveryWasPlaying.current = false;
+              void e.currentTarget.play().catch(() => setToast("Tap Play to resume when your connection is ready."));
             }
             recoveryAttempts.current = 0;
           }}
