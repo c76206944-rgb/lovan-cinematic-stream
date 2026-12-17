@@ -10,7 +10,7 @@
 <body>
   <p id="status" role="status">Preparing advertisement</p>
   <script>
-    (async () => {
+    (() => {
       const status = document.getElementById('status');
       let parentOrigin;
       try { parentOrigin = new URL(new URLSearchParams(location.search).get('parent')).origin; }
@@ -19,31 +19,32 @@
         status.textContent = 'Advertisements require a separate embedded address.';
         return;
       }
-      // Also refuse a same-origin parent if someone edits the query string.
       try {
         void window.parent.document;
         status.textContent = 'Same-origin advertisements are disabled.';
         return;
-      } catch { /* The browser enforces isolation from the parent. */ }
-      const report = (value) => window.parent.postMessage({type:'lovan:ad-frame',status:value}, parentOrigin);
-      const fail = () => { status.textContent = 'Advertisement unavailable.'; report('failed'); };
-      try {
-        const request = indexedDB.open('lovan-ad-storage-check', 1);
-        await new Promise((resolve, reject) => {
-          request.onsuccess = () => { request.result.close(); resolve(); };
-          request.onerror = () => reject(request.error);
-          request.onblocked = () => reject(new Error('Storage blocked'));
-        });
-      } catch { fail(); return; }
-      window.addEventListener('error', fail);
-      window.addEventListener('unhandledrejection', fail);
-      const tag = document.createElement('script');
-      tag.async = true;
-      tag.dataset.zone = '11885055';
-      tag.src = 'https://nap5k.com/tag.min.js';
-      tag.onload = () => { status.textContent = ''; report('tag-loaded'); };
-      tag.onerror = fail;
-      document.body.appendChild(tag);
+      } catch { /* Browser enforces cross-origin isolation. */ }
+      const report = (zone, value) => window.parent.postMessage({type:'lovan:ad-frame',zone,status:value}, parentOrigin);
+      const fail = (zone) => { status.textContent = 'Advertisement unavailable.'; report(zone,'failed'); };
+      const load = (zone, src) => new Promise((resolve) => {
+        const tag = document.createElement('script');
+        tag.async = true;
+        tag.dataset.zone = zone;
+        tag.src = src;
+        tag.onload = () => { report(zone,'tag-loaded'); resolve(true); };
+        tag.onerror = () => { fail(zone); resolve(false); };
+        document.body.appendChild(tag);
+      });
+      window.addEventListener('error', () => fail('286079'));
+      window.addEventListener('unhandledrejection', () => fail('286079'));
+      // Run provider code only in this separate-origin sandbox. Popups and
+      // top-level navigation are deliberately not granted to protect playback.
+      (async () => {
+        const multi = await load('286079','https://quge5.com/88/tag.min.js');
+        const inpage = await load('11885055','https://nap5k.com/tag.min.js');
+        if (multi || inpage) status.textContent = '';
+        else status.textContent = 'Advertisement unavailable.';
+      })();
     })();
   </script>
 </body>
