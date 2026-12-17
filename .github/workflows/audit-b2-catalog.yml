@@ -1,6 +1,10 @@
 name: Audit LOVAN catalogue storage
 
 on:
+  push:
+    paths:
+      - ".github/workflows/audit-b2-catalog.yml"
+      - "scripts/audit-b2-catalog.py"
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
