@@ -93,6 +93,57 @@ def list_keys(client, bucket):
     return keys
 
 
+# Optional focused, read-only object diagnostic. The key and expected size are
+# non-secret identifiers; credentials remain in GitHub Actions secrets.
+diagnostic_key = os.environ.get("B2_DIAGNOSTIC_KEY", "").strip()
+diagnostic_expected_size = os.environ.get("B2_DIAGNOSTIC_EXPECTED_SIZE", "").strip()
+diagnostic_failed = False
+diagnostic_lines = []
+if diagnostic_key:
+    diagnostic_lines.extend(["", "## Focused B2 playback-object diagnostic", f"- Object: `{diagnostic_key}`"])
+    try:
+        head = b2.head_object(Bucket=B2_BUCKET, Key=diagnostic_key)
+        actual_size = int(head.get("ContentLength", -1))
+        content_type = head.get("ContentType", "not provided")
+        accept_ranges = head.get("AcceptRanges", "not provided")
+        etag = head.get("ETag", "not provided")
+        diagnostic_lines.extend([
+            f"- HEAD: **success** (HTTP {head.get('ResponseMetadata', {}).get('HTTPStatusCode', 'unknown')})",
+            f"- Object size: **{actual_size:,} bytes**",
+            f"- Expected size: **{int(diagnostic_expected_size):,} bytes**" if diagnostic_expected_size.isdigit() else "- Expected size: not configured",
+            f"- Content-Type: `{content_type}`",
+            f"- Accept-Ranges: `{accept_ranges}`",
+            f"- ETag: `{etag}`",
+        ])
+        if diagnostic_expected_size.isdigit() and actual_size != int(diagnostic_expected_size):
+            diagnostic_failed = True
+            diagnostic_lines.append("- Size check: **FAILED — object size differs from catalogue expectation**")
+        else:
+            diagnostic_lines.append("- Size check: **passed**")
+        ranged = b2.get_object(Bucket=B2_BUCKET, Key=diagnostic_key, Range="bytes=0-1023")
+        first_bytes = ranged["Body"].read(1024)
+        range_status = ranged.get("ResponseMetadata", {}).get("HTTPStatusCode", "unknown")
+        content_range = ranged.get("ContentRange", "not provided")
+        diagnostic_lines.extend([
+            f"- Range GET: **HTTP {range_status}**",
+            f"- Content-Range: `{content_range}`",
+            f"- Bytes received: **{len(first_bytes)}**",
+        ])
+        range_ok = range_status == 206 and len(first_bytes) == 1024 and content_range.startswith("bytes 0-1023/")
+        if range_ok:
+            diagnostic_lines.append("- Byte-range check: **passed**")
+        else:
+            diagnostic_failed = True
+            diagnostic_lines.append("- Byte-range check: **FAILED — expected HTTP 206 and exactly 1,024 bytes for bytes 0-1023**")
+        if content_type not in ("video/mp4", "application/mp4"):
+            diagnostic_lines.append("- Content-Type warning: expected `video/mp4` or `application/mp4`; verify browser playback compatibility")
+    except Exception as exc:
+        diagnostic_failed = True
+        # Print only exception type and a generic message; never expose request
+        # URLs, authorization headers, credentials, or signed query strings.
+        diagnostic_lines.append(f"- Diagnostic: **FAILED ({type(exc).__name__})**")
+        diagnostic_lines.append("- Check the GitHub Actions job logs for the failure context; secrets are not printed.")
+
 catalogue = fetch_catalogue()
 b2_keys = list_keys(b2, B2_BUCKET)
 b2_references = {}
@@ -175,7 +226,7 @@ if unsupported:
     lines.extend(["", "## Paths not covered by this storage audit"])
     lines.extend(f"- `{path}` (row {row_id})" for row_id, path in unsupported[:100])
 
-summary = "\n".join(lines) + "\n"
+lines.extend(diagnostic_lines)\n\nsummary = "\n".join(lines) + "\n"
 print(summary)
 summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
 if summary_path:
@@ -184,5 +235,5 @@ if summary_path:
 
 if missing_b2 or missing_r2:
     raise SystemExit(
-        f"Storage audit failed: {len(missing_b2)} B2 and {len(missing_r2)} R2 catalogue references are missing."
+        f"Storage audit failed: {len(missing_b2)} B2 and {len(missing_r2)} R2 catalogue references are missing; focused B2 diagnostic failed: {diagnostic_failed}."
     )
