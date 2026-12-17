@@ -83,3 +83,39 @@ it("does not consume placements or execute unsafe ads before separate hosting is
   expect(createElement).not.toHaveBeenCalled();
   expect(adsSeenThisVisit()).toBe(0);
 });
+
+it("keeps the current isolated placement when the fifteenth request reaches the cap", () => {
+  vi.stubGlobal("location", { origin: "https://lovan.site", pathname: "/" });
+  vi.stubEnv("VITE_LOVAN_AD_FRAME_URL", "https://ads.example.com/ads-frame.html");
+  const frames: Array<{ dataset: Record<string, string>; style: { cssText: string }; setAttribute: ReturnType<typeof vi.fn>; remove: () => void }> = [];
+  const host = { appendChild: (frame: typeof frames[number]) => frames.push(frame) };
+  vi.stubGlobal("document", {
+    createElement: () => {
+      const frame = { dataset: {}, style: { cssText: "" }, setAttribute: vi.fn(), remove: () => { frames.splice(frames.indexOf(frame), 1); } };
+      return frame;
+    },
+    querySelector: (selector: string) => selector.includes("ad-host") ? host : frames.find(f => f.dataset["lovanZone"] === INPAGE_ZONE),
+    querySelectorAll: () => [...frames],
+  });
+
+  loadConfiguredAds();
+  expect(frames).toHaveLength(1);
+  for (let i = 1; i < 15; i++) expect(countAd()).toBe(true);
+  expect(adsSeenThisVisit()).toBe(15);
+  loadConfiguredAds();
+  expect(frames).toHaveLength(1);
+  expect(adsSeenThisVisit()).toBe(15);
+});
+
+it("keeps the 15-placement allowance working when browser storage fails", () => {
+  vi.stubGlobal("sessionStorage", {
+    getItem: () => { throw new Error("Storage blocked"); },
+    setItem: () => { throw new Error("Storage blocked"); },
+    removeItem: () => { throw new Error("Storage blocked"); },
+  });
+  resetAdCount();
+  for (let i = 0; i < 15; i++) expect(countAd()).toBe(true);
+  expect(adsSeenThisVisit()).toBe(15);
+  expect(countAd()).toBe(false);
+  expect(adsSeenThisVisit()).toBe(15);
+});

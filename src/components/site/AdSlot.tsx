@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 
-import { adsAllowed, isStaffMode, onAdStateChange, loadConfiguredAds } from "@/lib/ads";
+import { adsAllowed, isStaffMode, loadedZones, onAdStateChange, loadConfiguredAds } from "@/lib/ads";
 import still from "@/assets/still-04.jpg";
 import { useAccount } from "@/lib/use-account";
 
@@ -15,7 +15,8 @@ export function AdSlot({ placement }: { placement: "banner" | "sponsored_card" }
   const [active, setActive] = useState(false);
 
   useEffect(() => {
-    const sync = () => setActive(account.ready && !account.staff && adsAllowed() && !isStaffMode());
+    // Keep the fifteenth loaded placement visible, but never request another at the cap.
+    const sync = () => setActive(account.ready && !account.staff && !isStaffMode() && (adsAllowed() || loadedZones().length > 0));
     sync();
     return onAdStateChange(sync);
   }, [account.ready, account.staff]);

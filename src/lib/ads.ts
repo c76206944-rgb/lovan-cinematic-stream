@@ -4,8 +4,8 @@
  * Rules enforced here:
  * - Advertising loads automatically for eligible visitors.
  * - Studio staff never see adverts.
- * - Monetag controls ad frequency and delivery for eligible visitors.
- * - Ad code is injected once per page load, never twice.
+ * - LOVAN caps placement requests; Monetag controls creative delivery.
+ * - Ad code runs only inside an isolated cross-origin frame, never in LOVAN's document.
  */
 import { isKidsMode } from "./kids-mode";
 
@@ -210,7 +210,8 @@ export function onSearchPage(): boolean {
 /** True while playback or search is active; no ad formats should be triggered. */
 export function adsAllowed(): boolean {
   if (isStaffMode()) return false;
-  if (adsSeenThisVisit() >= DAILY_AD_LIMIT) { disableMultitag(); return false; }
+  // The cap stops new requests; it must not abruptly clear the fifteenth placement.
+  if (adsSeenThisVisit() >= DAILY_AD_LIMIT) return false;
   if (isKidsMode()) return false;
   if (onAuthPage() || onSearchPage() || playbackActive()) return false;
 
@@ -300,28 +301,11 @@ function injectZone(zone: string): void {
   host.appendChild(frame);
 }
 
-/** MultiTag includes popunder/vignette/in-page formats; popup shielding remains active. */
+/** Intrusive formats cannot be isolated safely in the main document. */
 export function loadMultitag(): void {
-  // Restore Monetag MultiTag on eligible public pages as requested.
-  // Keep the existing eligibility checks, visit cap and playback shield.
-  if (typeof document === "undefined" || multitagLoaded || !adsAllowed()) return;
-  if (!countAd()) return;
-  if (document.querySelector('script[src*="quge5.com/88/tag.min.js"]')) {
-    multitagLoaded = true;
-    return;
-  }
-  const script = document.createElement("script");
-  script.src = AD_TAG_SRC;
-  script.async = true;
-  script.dataset.zone = MULTITAG_ZONE;
-  script.setAttribute("data-cfasync", "false");
-  script.dataset.lovanZone = MULTITAG_ZONE;
-  script.onerror = () => {
-    multitagLoaded = false;
-    logAdEvent(MULTITAG_ZONE, "failed", "Monetag MultiTag script failed to load.");
-  };
-  document.head.appendChild(script);
-  multitagLoaded = true;
+  // Keep the public entry point for diagnostics, but never install global handlers.
+  // Main-document MultiTag can intercept seeking and redirect the whole app.
+  multitagLoaded = false;
 }
 
 /** Load the separate In-Page Push zone. */
@@ -401,8 +385,9 @@ function installPlayerShield(): void {
     if (!data || typeof data !== "object" || !("type" in data) || data.type !== "lovan:ad-frame" || !("status" in data)) return;
     if (data.status === "tag-loaded") logAdEvent(INPAGE_ZONE, "loaded", "Ad tag downloaded; creative delivery and impressions are not verified.");
     if (data.status === "failed") {
-      frame.remove();
-      logAdEvent(INPAGE_ZONE, "failed", "Ad frame storage or provider script was blocked; playback protection remains enabled.");
+      // Keep the failed frame in place: removing it here triggers an immediate
+      // replacement request, which can drain all 15 placements on provider errors.
+      logAdEvent(INPAGE_ZONE, "failed", "Ad frame storage or provider script was blocked; no extra placement was requested.");
     }
   });
   window.addEventListener("pagehide", () => {
