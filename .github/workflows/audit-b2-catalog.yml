@@ -1,5 +1,6 @@
 name: Audit LOVAN catalogue storage
 # Read-only focused object checks are included in the audit job.
+# Diagnostic target is intentionally fixed to the reported Dune upload.
 
 on:
   push:
