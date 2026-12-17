@@ -1,4 +1,7 @@
 # Offline viewing
+- [ ] Convert all six Oh My Guard episodes to verified H.264/AAC fast-start MP4s in private storage, preserving every original MKV.
+- [ ] Switch only verified Oh My Guard catalogue rows to their MP4 paths and confirm phone playback.
+- [ ] Convert one additional MKV after the user identifies its title, episode or storage filename.
 - [x] Keep Monetag placements available up to 15 per visit without main-page redirects, playback interruptions or failure-driven replacement loops; 13 targeted tests and Chromium Play/seek/speed/close checks pass.
 - [x] Allow interaction-based external-player storage without enabling ad redirects; 11 tests and Chromium storage/popup/navigation checks pass.
 - [ ] Verify Dune 3 on the affected deployment; waits on its exact LOVAN page link, as the queried catalogue has no matching entry.
