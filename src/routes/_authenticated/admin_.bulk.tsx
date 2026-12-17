@@ -186,6 +186,28 @@ function BulkPage() {
         ) : null}
 
         <div
+          tabIndex={0}
+          role="region"
+          aria-label="Paste or drop video files to upload"
+          onPaste={(e) => {
+            e.preventDefault();
+            const clipboardFiles = Array.from(e.clipboardData.files || []);
+            const itemFiles = clipboardFiles.length ? [] : Array.from(e.clipboardData.items || [])
+              .filter((item) => item.kind === "file")
+              .map((item) => item.getAsFile())
+              .filter((file): file is File => !!file);
+            const files = clipboardFiles.length ? clipboardFiles : itemFiles;
+            if (!files.length) {
+              toast.error("No actual files were found on the clipboard. In Windows File Explorer, copy the video files, click this box, then press Ctrl + V.");
+              return;
+            }
+            const zips = files.filter((file) => isZip(file.name));
+            if (zips.length) void fromZips(zips);
+            const videos = files.filter((file) => !isZip(file.name) && isVideoFile(file.name));
+            const empty = videos.filter((file) => file.size === 0);
+            empty.forEach((file) => toast.error(`"${file.name}" is empty (0 bytes) and was skipped.`));
+            addPicked(videos.filter((file) => file.size > 0).map((file) => ({ file, path: relPath(file) })), files.length - videos.length - zips.length);
+          }}
           onDragOver={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -202,13 +224,16 @@ function BulkPage() {
             setIsDragging(false);
             void dropped(e.dataTransfer);
           }}
-          className={`mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed px-4 py-10 text-center text-sm transition-colors ${
+          className={`mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed px-4 py-10 text-center text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             isDragging ? "border-primary bg-primary/10" : "border-border"
           }`}
         >
-          <span className="font-medium text-foreground">Drop video files or whole folders here</span>
+          <span className="font-medium text-foreground">Paste videos here (Ctrl + V)</span>
           <span className="mt-1 text-muted-foreground">
-            Folders are opened right through, and files that are not videos are left out.
+            Copy actual video files in Windows File Explorer, click this box, then press Ctrl + V. You can paste many files at once.
+          </span>
+          <span className="mt-1 text-xs text-muted-foreground">
+            You can also drop files or folders here, or use the file and folder buttons below.
           </span>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <label className="cursor-pointer rounded-md border border-input px-3 py-2 text-xs font-medium hover:border-primary">
