@@ -226,7 +226,9 @@ if unsupported:
     lines.extend(["", "## Paths not covered by this storage audit"])
     lines.extend(f"- `{path}` (row {row_id})" for row_id, path in unsupported[:100])
 
-lines.extend(diagnostic_lines)\n\nsummary = "\n".join(lines) + "\n"
+lines.extend(diagnostic_lines)
+
+summary = "\n".join(lines) + "\n"
 print(summary)
 summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
 if summary_path:
