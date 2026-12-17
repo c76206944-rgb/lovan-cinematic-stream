@@ -412,13 +412,41 @@ export function Player({
           controlsList="nodownload"
           onContextMenu={(e) => e.preventDefault()}
           onError={(e) => {
+            const video = e.currentTarget;
+            const mediaError = video.error;
+            const errorCode = mediaError?.code ?? 0;
+            const errorNames: Record<number, string> = {
+              1: "aborted",
+              2: "network",
+              3: "decode",
+              4: "source_not_supported",
+            };
             trackAnalyticsEvent("video_error", {
               video_id: titleId,
               video_title: title,
               content_type: contentType,
-              error_code: e.currentTarget.error?.code,
+              error_code: errorCode,
+              error_type: errorNames[errorCode] ?? "unknown",
+              error_message: mediaError?.message?.slice(0, 120),
+              ready_state: video.readyState,
+              network_state: video.networkState,
+              video_width: video.videoWidth,
+              video_height: video.videoHeight,
+              duration_seconds: Number.isFinite(video.duration) ? Math.round(video.duration) : undefined,
             });
-            onLinkExpired?.(e.currentTarget.currentTime || 0);
+
+            // Only network failures should request a fresh signed URL. Decode and
+            // unsupported-source errors are properties of the media/file itself;
+            // refreshing the URL repeatedly hides the useful diagnosis.
+            if (errorCode === 2) {
+              onLinkExpired?.(video.currentTime || 0);
+            } else if (errorCode === 3) {
+              setToast("This video could not be decoded. The video file may need conversion.");
+            } else if (errorCode === 4) {
+              setToast("This video format is not supported by this browser.");
+            } else {
+              setToast("Playback was interrupted. Tap Play to try again.");
+            }
           }}
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
