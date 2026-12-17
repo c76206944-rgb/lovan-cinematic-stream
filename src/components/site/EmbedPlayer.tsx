@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { resolveExternalStreamIds } from "@/lib/public-catalog.functions";
 import { enterPlayback } from "@/lib/ads";
 import { ArrowLeft, Film, RotateCcw } from "lucide-react";
-import { externalStreamSources, EXTERNAL_PLAYER_ALLOW, EXTERNAL_PLAYER_SANDBOX } from "@/lib/external-stream";
+import { externalStreamSources, EXTERNAL_PLAYER_ALLOW } from "@/lib/external-stream";
 
 export interface EmbedPlayerProps {
   tmdbId?: number | string | null | undefined;
@@ -159,8 +159,7 @@ export function EmbedPlayer({
         src={currentSource}
         title={displayName}
         className="w-full h-full border-0"
-        // Prevent third-party player ads from opening popups or navigating the top-level LOVAN page.
-        sandbox={EXTERNAL_PLAYER_SANDBOX}
+        // These providers reject sandboxed frames; keep media permissions explicit.
         allow={EXTERNAL_PLAYER_ALLOW}
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
