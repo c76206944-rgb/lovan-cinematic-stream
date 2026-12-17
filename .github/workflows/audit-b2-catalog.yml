@@ -1,4 +1,5 @@
 name: Audit LOVAN catalogue storage
+# Read-only focused object checks are included in the audit job.
 
 on:
   push:
