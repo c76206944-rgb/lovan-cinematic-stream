@@ -11,6 +11,7 @@ import sys
 
 import boto3
 import requests
+from botocore.exceptions import ClientError
 
 
 def required(name, value):
@@ -137,12 +138,23 @@ if diagnostic_key:
             diagnostic_lines.append("- Byte-range check: **FAILED — expected HTTP 206 and exactly 1,024 bytes for bytes 0-1023**")
         if content_type not in ("video/mp4", "application/mp4"):
             diagnostic_lines.append("- Content-Type warning: expected `video/mp4` or `application/mp4`; verify browser playback compatibility")
+    except ClientError as exc:
+        diagnostic_failed = True
+        # AWS-compatible service errors provide codes without exposing credentials.
+        error = exc.response.get("Error", {})
+        metadata = exc.response.get("ResponseMetadata", {})
+        code = str(error.get("Code", "unknown"))
+        message = str(error.get("Message", "No service message"))
+        message = message.replace(B2_KEY_ID, "[REDACTED]").replace(B2_APP_KEY, "[REDACTED]")
+        diagnostic_lines.append(f"- Diagnostic: **FAILED (ClientError: {code})**")
+        diagnostic_lines.append(f"- Service message: `{message[:240]}`")
+        diagnostic_lines.append(f"- HTTP status: **{metadata.get('HTTPStatusCode', 'unknown')}**")
+        if metadata.get("RequestId"):
+            diagnostic_lines.append(f"- Request ID: `{metadata['RequestId']}`")
     except Exception as exc:
         diagnostic_failed = True
-        # Print only exception type and a generic message; never expose request
-        # URLs, authorization headers, credentials, or signed query strings.
         diagnostic_lines.append(f"- Diagnostic: **FAILED ({type(exc).__name__})**")
-        diagnostic_lines.append("- Check the GitHub Actions job logs for the failure context; secrets are not printed.")
+        diagnostic_lines.append("- No further details available for this error type.")
 
 # In focused mode, finish here. Do not run the catalogue-wide bucket listing:
 # that requires ListObjectsV2 permission and is unrelated to checking this file.
