@@ -144,6 +144,23 @@ if diagnostic_key:
         diagnostic_lines.append(f"- Diagnostic: **FAILED ({type(exc).__name__})**")
         diagnostic_lines.append("- Check the GitHub Actions job logs for the failure context; secrets are not printed.")
 
+# In focused mode, finish here. Do not run the catalogue-wide bucket listing:
+# that requires ListObjectsV2 permission and is unrelated to checking this file.
+if diagnostic_key:
+    focused_summary = "\n".join([
+        "# LOVAN focused Dune storage diagnostic",
+        *diagnostic_lines,
+        "",
+    ])
+    print(focused_summary)
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as output:
+            output.write(focused_summary)
+    if diagnostic_failed:
+        raise SystemExit("Focused Dune storage diagnostic failed.")
+    raise SystemExit(0)
+
 catalogue = fetch_catalogue()
 b2_keys = list_keys(b2, B2_BUCKET)
 b2_references = {}
