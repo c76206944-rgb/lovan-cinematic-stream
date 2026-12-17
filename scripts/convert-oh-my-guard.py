@@ -209,7 +209,7 @@ def make_b2_client() -> tuple[Any, str]:
     endpoint = require_env("B2_ENDPOINT").replace("https://", "").replace("http://", "").rstrip("/")
     bucket = require_env("B2_BUCKET_NAME")
     region_match = re.match(r"s3\.([^.]+)\.", endpoint)
-    client = boto2.client(
+    client = boto3.client(
         "s3",
         endpoint_url=f"https://{endpoint}",
         aws_access_key_id=require_env("B2_KEY_ID"),
@@ -231,7 +231,7 @@ def main() -> int:
 
     rows = find_episodes()
     if not rows:
-        print(f"No catalogue reqws found for wTITLE_NAME}r.")
+        print(f"No catalogue rows found for {TITLE_NAME!r}.")
         return 1
 
     print(f"Found {len(rows)} catalogue row(s) for {TITLE_NAME!r}:")
