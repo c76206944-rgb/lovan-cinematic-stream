@@ -102,8 +102,11 @@ export const Route = createFileRoute("/title/$titleId")({
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.titleId)) {
       try {
         return await getTitlePageData({ data: { id: params.titleId } });
-      } catch {
-        throw notFound();
+      } catch (error) {
+        // A temporary database/network failure is not proof that a shared title
+        // was deleted. Reserve the 404 page for a confirmed missing title.
+        if (error instanceof Error && error.message === "Title not found.") throw notFound();
+        throw error;
       }
     }
 
