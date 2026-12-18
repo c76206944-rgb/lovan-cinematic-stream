@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>LOVAN advertisement</title>
-  <style>html,body{margin:0;min-height:270px;background:#151515;color:#eee;font:14px sans-serif}#status{padding:8px 12px}#adsterra-slot{width:300px;max-width:100%;height:250px;margin:0 auto;overflow:hidden}#adsterra-slot iframe{max-width:100%}</style>
+  <style>
+    html,body{margin:0;min-height:250px;background:#151515;color:#eee;font:14px sans-serif}
+    #status{padding:8px 12px}
+    #adsterra-slot{width:300px;max-width:100%;height:250px;margin:0 auto;overflow:hidden}
+    #adsterra-slot iframe{max-width:100%}
+  </style>
 </head>
 <body>
   <p id="status" role="status">Preparing advertisement</p>
@@ -14,8 +19,12 @@
     (() => {
       const status = document.getElementById('status');
       let parentOrigin;
-      try { parentOrigin = new URL(new URLSearchParams(location.search).get('parent')).origin; }
-      catch { status.textContent = 'Advertisement hosting is not configured.'; return; }
+      try {
+        parentOrigin = new URL(new URLSearchParams(location.search).get('parent')).origin;
+      } catch {
+        status.textContent = 'Advertisement hosting is not configured.';
+        return;
+      }
       if (window.parent === window || parentOrigin === location.origin) {
         status.textContent = 'Advertisements require a separate embedded address.';
         return;
@@ -24,22 +33,14 @@
         void window.parent.document;
         status.textContent = 'Same-origin advertisements are disabled.';
         return;
-      } catch { /* Browser enforces cross-origin isolation. */ }
-      const report = (zone, value) => window.parent.postMessage({type:'lovan:ad-frame',zone,status:value}, parentOrigin);
-      const fail = (zone) => { status.textContent = 'Advertisement unavailable.'; report(zone,'failed'); };
-      const load = (zone, src) => new Promise((resolve) => {
-        const tag = document.createElement('script');
-        tag.async = true;
-        tag.dataset.zone = zone;
-        tag.src = src;
-        tag.onload = () => { report(zone,'tag-loaded'); resolve(true); };
-        tag.onerror = () => { fail(zone); resolve(false); };
-        document.body.appendChild(tag);
-      });
-      window.addEventListener('error', () => fail('286079'));
-      window.addEventListener('unhandledrejection', () => fail('286079'));
-      // Adsterra fixed 300x250 banner, using the publisher code supplied by LOVAN.
-      // Its code runs only inside this separate-origin sandbox.
+      } catch {
+        // Browser enforces cross-origin isolation.
+      }
+
+      // Keep only the lightweight Adsterra display banner in this frame.
+      // Monetag MultiTag, In-Page Push and the Adsterra Social Bar were removed
+      // because they load additional background scripts and can overwhelm
+      // low-powered TV and mobile browsers.
       const adsterra = document.createElement('script');
       adsterra.dataset.cfasync = 'false';
       window.atOptions = {
@@ -51,28 +52,9 @@
       };
       adsterra.src = 'https://bancadeltempoidea.org/22/281817e0f2423fde4d8dab43cda7bca6';
       adsterra.async = true;
-      adsterra.onload = () => report('adsterra-281817e0','tag-loaded');
-      adsterra.onerror = () => report('adsterra-281817e0','failed');
+      adsterra.onload = () => { status.textContent = ''; };
+      adsterra.onerror = () => { status.textContent = 'Advertisement unavailable.'; };
       document.getElementById('adsterra-slot').appendChild(adsterra);
-
-      // Adsterra Social Bar zone supplied by LOVAN. It runs only in this
-      // isolated ad frame; sandbox restrictions remain in place.
-      const socialBar = document.createElement('script');
-      socialBar.dataset.cfasync = 'false';
-      socialBar.async = true;
-      socialBar.src = 'https://bancadeltempoidea.org/14/5172b69defccb5b2b3097aad1ee1e21d';
-      socialBar.onload = () => report('adsterra-social-bar','tag-loaded');
-      socialBar.onerror = () => report('adsterra-social-bar','failed');
-      document.body.appendChild(socialBar);
-
-      // Keep Monetag enabled alongside Adsterra. Popups and top-level navigation
-      // remain unavailable to all provider scripts to protect video playback.
-      (async () => {
-        const multi = await load('286079','https://quge5.com/88/tag.min.js');
-        const inpage = await load('11885055','https://nap5k.com/tag.min.js');
-        if (multi || inpage) status.textContent = '';
-        else status.textContent = 'Advertisement unavailable.';
-      })();
     })();
   </script>
 </body>
