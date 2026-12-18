@@ -93,17 +93,6 @@ export function onAdStateChange(fn: () => void): () => void {
 /* ------------------------------------------------------------------ */
 
 let staffMode = false;
-const STAFF_DEVICE_KEY = "lovan-staff-device";
-
-/** True when this device has ever been signed in as studio staff. */
-function staffDevice(): boolean {
-  try {
-    return typeof localStorage !== "undefined" && localStorage.getItem(STAFF_DEVICE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 /** Remove every injected advert tag from the page. */
 function removeAdScripts(): void {
   if (typeof document === "undefined") return;
@@ -112,13 +101,6 @@ function removeAdScripts(): void {
 
 /** Studio staff never see adverts. Called once the account is known. */
 export function setStaffMode(value: boolean): void {
-  if (value) {
-    try {
-      localStorage.setItem(STAFF_DEVICE_KEY, "1");
-    } catch {
-      /* storage unavailable */
-    }
-  }
   if (staffMode === value) return;
   staffMode = value;
   if (value) {
@@ -130,7 +112,9 @@ export function setStaffMode(value: boolean): void {
 }
 
 export function isStaffMode(): boolean {
-  return staffMode || staffDevice();
+  // Exempt only the active staff session. A persistent device flag wrongly hid
+  // advertisements for ordinary visitors after staff had signed out on that device.
+  return staffMode;
 }
 
 /* ------------------------------------------------------------------ */
@@ -213,7 +197,9 @@ export function adsAllowed(): boolean {
   // The cap stops new requests; it must not abruptly clear the fifteenth placement.
   if (adsSeenThisVisit() >= DAILY_AD_LIMIT) return false;
   if (isKidsMode()) return false;
-  if (onAuthPage() || onSearchPage() || playbackActive()) return false;
+  // The in-page banner is non-intrusive, so public search pages may show it too.
+  // Popup formats remain blocked on search by popupBlocked().
+  if (onAuthPage() || playbackActive()) return false;
 
   // Preserve the existing first-visit behavior when no choice has been saved,
   // but always honor an explicit refusal or withdrawal of advertising consent.
