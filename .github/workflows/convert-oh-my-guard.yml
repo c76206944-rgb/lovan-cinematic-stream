@@ -26,11 +26,11 @@ jobs:
 
       - name: Convert and update catalogue
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: https://c--574ff51b-bf2a-4d86-8735-6d7cea7f066b-prod.lovable.cloud
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
           B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
         run: |
-          python3 scripts/convert-oh-my-guard.py --apply
+          python3 -u scripts/convert-oh-my-guard.py --apply
