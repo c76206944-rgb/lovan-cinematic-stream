@@ -29,14 +29,14 @@ export default defineConfig({
         // Never cache SSR navigation responses (they can contain account data).
         // When a navigation fails offline, Workbox serves the precached static downloads shell.
         navigateFallback: "/offline.html",
-        navigateFallbackDenylist: [/^\\/~oauth(?:\\/|$)/],
+        navigateFallbackDenylist: [/^\/~oauth(?:\/|$)/],
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
         importScripts: ["/upload-background.js"],
         runtimeCaching: [
           {
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\\/assets\\/[^/]+-[\\w-]+\\.(?:js|css)$/.test(url.pathname),
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/[^/]+-[\w-]+\.(?:js|css)$/.test(url.pathname),
             handler: "CacheFirst",
             options: { cacheName: "lovan-hashed-assets", expiration: { maxEntries: 200 } },
           },
