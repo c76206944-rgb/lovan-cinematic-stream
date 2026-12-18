@@ -220,6 +220,16 @@ def make_b2_client() -> tuple[Any, str]:
     return client, bucket
 
 
+def b2_source_key(path: str) -> str:
+    for prefix in ("b2/", "r2/"):
+        if path.startswith(prefix):
+            path = path[len(prefix):]
+            break
+    if not path.startswith("videos/") or not path.lower().endswith(".mkv"):
+        raise ValueError(f"Unsupported source path: {path!r}")
+    return path
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -253,12 +263,12 @@ def main() -> int:
             print(f"\nSkipping {label}: already MP4.")
             skipped += 1
             continue
-        if not full_path.startswith("b2/") or not full_path.lower().endswith(".mkv"):
-            print(f"\nSkipping {label}: expected a b2/ MKV path, got {full_path!r}.")
-            skipped += 1
+        try:
+            source_key = b2_source_key(full_path)
+        except ValueError as exc:
+            print(f"ERROR for {label}: {exc}", file=sys.stderr)
+            failed += 1
             continue
-
-        source_key = full_path[len("b2/") :]
         destination_key = str(Path(source_key).with_suffix(".mp4"))
         destination_path = f"b2/{destination_key}"
         print(f"\n=== {label}: {source_key} -> {destination_key} ===")
@@ -267,6 +277,7 @@ def main() -> int:
             with tempfile.TemporaryDirectory(prefix="lovan-mp4-") as workdir:
                 source = Path(workdir) / Path(source_key).name
                 output = Path(workdir) / Path(destination_key).name
+                client.head_object(Bucket=bucket, Key=source_key)
                 print("Downloading source MKV...")
                 client.download_file(bucket, source_key, str(source))
                 convert_to_mp4(source, output)
@@ -310,7 +321,7 @@ def main() -> int:
             print("Check this row before retrying; continuing with the other episodes.", file=sys.stderr)
 
     print(f"\nSummary: {converted} converted, {skipped} skipped, {failed} failed.")
-    return 1 if failed else 0
+    return 1 if failed or (converted == 0 and any(not str(r.get("video_path") or "").lower().endswith(".mp4") for r in rows)) else 0
 
 
 if __name__ == "__main__":
