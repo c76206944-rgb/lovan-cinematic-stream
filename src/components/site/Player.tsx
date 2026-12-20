@@ -103,6 +103,7 @@ export function Player({
   const adBreakTypeRef = useRef<"pre" | "mid" | "post" | null>(null);
   const adPlayingRef = useRef(false);
   const adStartTimeoutRef = useRef<number | null>(null);
+  const adStallTimeoutRef = useRef<number | null>(null);
   const [adMessage, setAdMessage] = useState("");
   const [adOverlayVisible, setAdOverlayVisible] = useState(false);
   const lastSaved = useRef(0);
@@ -378,8 +379,19 @@ export function Player({
     if (adStartTimeoutRef.current !== null) window.clearTimeout(adStartTimeoutRef.current);
     adStartTimeoutRef.current = null;
   };
+  const clearAdStallTimeout = () => {
+    if (adStallTimeoutRef.current !== null) window.clearTimeout(adStallTimeoutRef.current);
+    adStallTimeoutRef.current = null;
+  };
+  const refreshAdStallTimeout = () => {
+    clearAdStallTimeout();
+    adStallTimeoutRef.current = window.setTimeout(() => {
+      if (adPlayingRef.current) failAdBreak();
+    }, 30000);
+  };
   const resumeAfterAd = () => {
     clearAdStartTimeout();
+    clearAdStallTimeout();
     const finishedBreak = adBreakTypeRef.current;
     adBreakTypeRef.current = null;
     adPlayingRef.current = false;
@@ -454,7 +466,11 @@ export function Player({
             clearAdStartTimeout();
             adPlayingRef.current = true;
             video.pause();
+            refreshAdStallTimeout();
           });
+          if (ima.AdEvent.Type.AD_PROGRESS) {
+            manager.addEventListener(ima.AdEvent.Type.AD_PROGRESS, refreshAdStallTimeout);
+          }
           manager.addEventListener(ima.AdEvent.Type.CONTENT_RESUME_REQUESTED, resumeAfterAd);
           manager.addEventListener(ima.AdEvent.Type.ALL_ADS_COMPLETED, resumeAfterAd);
           manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, failAdBreak);
