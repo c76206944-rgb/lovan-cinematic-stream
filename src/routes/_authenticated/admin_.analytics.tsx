@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "@/lib/use-account";
 import { AdminTabs, StaffGate } from "@/components/site/AdminTabs";
-import { getCatalogAnalytics } from "@/lib/catalog.functions";
+import { getCatalogAnalytics, getViewingAnalytics } from "@/lib/catalog.functions";
 
 export const Route = createFileRoute("/_authenticated/admin_/analytics")({
   head: () => ({
@@ -37,6 +37,8 @@ const QUOTA = 2 * 1024 * 1024 * 1024 * 50;
 function AnalyticsPage() {
   const account = useAccount();
   const fetchStats = useServerFn(getCatalogAnalytics);
+  const fetchViewingStats = useServerFn(getViewingAnalytics);
+  const { data: viewing } = useQuery({ queryKey: ["studio-viewing-analytics"], queryFn: () => fetchViewingStats(), enabled: account.staff, refetchInterval: 60000 });
   const { data, error, isLoading } = useQuery({
     queryKey: ["catalog-analytics"],
     queryFn: () => fetchStats(),
@@ -59,6 +61,31 @@ function AnalyticsPage() {
         {isLoading ? <p className="mt-8 text-sm text-muted-foreground">Loading figures.</p> : null}
         {error ? <p className="mt-8 text-sm text-primary">{error.message}</p> : null}
 
+        <section className="mt-8 space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Viewing analytics · last 30 days</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Includes guest and signed-in viewers. Viewer counts use a random browser identifier, not names or email addresses.</p>
+          </div>
+          {viewing ? (
+            <>
+              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-4">
+                <Stat label="Plays" value={viewing.plays} />
+                <Stat label="Unique viewers" value={viewing.uniqueViewers} />
+                <Stat label="Guest viewers" value={viewing.guestViewers} />
+                <Stat label="Completed watches" value={viewing.completions} />
+              </div>
+              <section className="rounded-lg border border-border p-5">
+                <h3 className="text-sm font-medium text-foreground">Most watched titles</h3>
+                {viewing.topTitles.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No viewing events recorded yet. New plays will appear here.</p> : (
+                  <ol className="mt-4 space-y-2">
+                    {viewing.topTitles.map((title, index) => <li key={title.id || title.name} className="flex justify-between gap-3 text-sm"><span className="truncate text-foreground">{index + 1}. {title.name}</span><span className="shrink-0 text-muted-foreground">{title.plays} plays</span></li>)}
+                  </ol>
+                )}
+              </section>
+              <p className="text-xs text-muted-foreground">Registered viewers: {viewing.registeredViewers} · Completion rate: {viewing.completionRate}% · Events stored: {viewing.eventRows.toLocaleString()}</p>
+            </>
+          ) : <p className="text-sm text-muted-foreground">Viewing reports will appear after the first new play.</p>}
+        </section>
         {data ? (
           <div className="mt-8 space-y-8">
             <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-4">
