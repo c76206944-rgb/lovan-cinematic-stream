@@ -84,8 +84,8 @@
     if (!video.ended) video.play().catch(() => {});
   }
   function onTimeUpdate() {
-    if (!started || adPlaying || midrollRequested || !Number.isFinite(video.duration) || video.duration < 20) return;
-    if (video.currentTime >= video.duration / 2) {
+    if (!started || adPlaying || midrollRequested || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    if (video.currentTime >= video.duration / 2 && !video.ended) {
       midrollRequested = true;
       requestAd("mid-roll");
     }
