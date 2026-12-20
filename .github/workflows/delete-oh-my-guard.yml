@@ -1,0 +1,36 @@
+name: Remove Oh My Guard episodes
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  delete-episodes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Remove only the six confirmed catalogue entries
+        env:
+          CATALOG_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 -u - <<'PYTHON'
+          import os, json, urllib.request, urllib.parse
+          url="https://c--574ff51b-bf2a-4d86-8735-6d7cea7f066b-prod.lovable.cloud"
+          key=os.environ.get("CATALOG_KEY", "").strip().strip("\"'")
+          if not key: raise RuntimeError("Catalogue administrator key is missing")
+          ids=["90de5210-e8b8-4066-b1dc-c327ea0da6eb","003a6166-a56f-409f-87d1-3fa4e2e2445c","9bd3a232-4bd4-4ef9-b26a-466ae247fbba","70530229-3d40-4db2-abc5-7ef91bfa77ed","b44d55a9-4feb-4fa7-b885-7392eb461240","a7db4224-8828-4388-92a1-cbe83433f75a"]
+          params=urllib.parse.urlencode({"id":"in.("+",".join(ids)+")","name":"eq.Oh My Guard","select":"id,name"})
+          endpoint=url+"/rest/v1/catalog_titles?"+params
+          headers={"apikey":key,"Authorization":"Bearer "+key,"User-Agent":"Mozilla/5.0","Prefer":"return=representation"}
+          def request(method):
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(endpoint,headers=headers,method=method)) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as error:
+                  raise RuntimeError("Catalogue request failed: HTTP "+str(error.code)+". Check the administrator key for the live LOVAN catalogue.") from None
+          before=request("GET")
+          print("Matching episodes:",len(before),flush=True)
+          removed=request("DELETE")
+          after=request("GET")
+          if after: raise RuntimeError("Episode deletion did not complete")
+          print("Deleted episodes:",len(removed),flush=True)
+          print("Verified: none of the six episodes remain. Storage originals were retained.",flush=True)
+          PYTHON
