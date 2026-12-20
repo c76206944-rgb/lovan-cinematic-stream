@@ -383,12 +383,6 @@ export function Player({
     if (adStallTimeoutRef.current !== null) window.clearTimeout(adStallTimeoutRef.current);
     adStallTimeoutRef.current = null;
   };
-  const refreshAdStallTimeout = () => {
-    clearAdStallTimeout();
-    adStallTimeoutRef.current = window.setTimeout(() => {
-      if (adPlayingRef.current) failAdBreak();
-    }, 30000);
-  };
   const resumeAfterAd = () => {
     clearAdStartTimeout();
     clearAdStallTimeout();
@@ -414,6 +408,12 @@ export function Player({
     clearAdStartTimeout();
     // Fail open: an unavailable advert must never hold up the film or next episode.
     resumeAfterAd();
+  };
+  const refreshAdStallTimeout = () => {
+    clearAdStallTimeout();
+    adStallTimeoutRef.current = window.setTimeout(() => {
+      if (adPlayingRef.current) failAdBreak();
+    }, 30000);
   };
   const beginAdBreak = async (kind: "pre" | "mid" | "post") => {
     const video = videoRef.current;
