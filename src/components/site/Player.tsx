@@ -398,7 +398,7 @@ export function Player({
     if (finishedBreak === "post") {
       if (!postRollCompletedRef.current) {
         postRollCompletedRef.current = true;
-        next?.play();
+        if (!skipNext) next?.play();
       }
       return;
     }
@@ -637,7 +637,7 @@ export function Player({
               episode_label: episodeLabel,
               percent_watched: 100,
             });
-            if (!skipNext) void beginAdBreak("post");
+            void beginAdBreak("post");
           }}
 
           style={{ filter: PICTURE[picture].filter }}
