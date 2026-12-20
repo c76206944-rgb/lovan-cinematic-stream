@@ -97,6 +97,10 @@ export function Player({
   const adContainerRef = useRef<HTMLDivElement | null>(null);
   const imaManagerRef = useRef<any>(null);
   const preRollRequestedRef = useRef(false);
+  const midRollRequestedRef = useRef(false);
+  const postRollRequestedRef = useRef(false);
+  const postRollCompletedRef = useRef(false);
+  const adBreakTypeRef = useRef<"pre" | "mid" | "post" | null>(null);
   const adPlayingRef = useRef(false);
   const adStartTimeoutRef = useRef<number | null>(null);
   const [adMessage, setAdMessage] = useState("");
@@ -376,6 +380,8 @@ export function Player({
   };
   const resumeAfterAd = () => {
     clearAdStartTimeout();
+    const finishedBreak = adBreakTypeRef.current;
+    adBreakTypeRef.current = null;
     adPlayingRef.current = false;
     try { imaManagerRef.current?.destroy?.(); } catch { /* ignore cleanup errors */ }
     imaManagerRef.current = null;
@@ -383,24 +389,41 @@ export function Player({
     setAdOverlayVisible(false);
     setAdMessage("");
     const v = videoRef.current;
-    if (v && !v.ended) void v.play().catch(() => setToast("Ad finished. Tap Play to start the film."));
+    if (finishedBreak === "post") {
+      if (!postRollCompletedRef.current) {
+        postRollCompletedRef.current = true;
+        next?.play();
+      }
+      return;
+    }
+    if (v && !v.ended) void v.play().catch(() => setToast("Advert finished. Tap Play to continue."));
   };
-  const failPreRoll = (message: string) => {
+  const failAdBreak = () => {
     clearAdStartTimeout();
-    setAdMessage(message);
+    // Fail open: an unavailable advert must never hold up the film or next episode.
     resumeAfterAd();
   };
-  const beginPreRoll = async () => {
+  const beginAdBreak = async (kind: "pre" | "mid" | "post") => {
     const video = videoRef.current;
     const container = adContainerRef.current;
-    if (!video || !container || preRollRequestedRef.current) return;
-    preRollRequestedRef.current = true;
+    if (!video || !container || adPlayingRef.current) return;
+    if (kind === "pre") {
+      if (preRollRequestedRef.current) return;
+      preRollRequestedRef.current = true;
+    } else if (kind === "mid") {
+      if (midRollRequestedRef.current) return;
+      midRollRequestedRef.current = true;
+    } else {
+      if (postRollRequestedRef.current) return;
+      postRollRequestedRef.current = true;
+    }
+    adBreakTypeRef.current = kind;
     adPlayingRef.current = true;
     setAdOverlayVisible(true);
     video.pause();
-    setAdMessage("Loading advert…");
+    setAdMessage("Your film is getting ready. Please wait while we play a short advert.");
     adStartTimeoutRef.current = window.setTimeout(() => {
-      if (adPlayingRef.current) failPreRoll("Advert unavailable. Continuing video…");
+      if (adPlayingRef.current) failAdBreak();
     }, 12000);
     try {
       const w = window as Window & { google?: any; __lovanImaPromise?: Promise<void> };
@@ -421,7 +444,7 @@ export function Player({
       display.initialize();
       const loader = new ima.AdsLoader(display);
       loader.addEventListener(ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED, (event: any) => {
-        if (!adPlayingRef.current) return;
+        if (!adPlayingRef.current || adBreakTypeRef.current !== kind) return;
         try {
           const settings = new ima.AdsRenderingSettings();
           settings.restoreCustomPlaybackStateOnAdBreakComplete = true;
@@ -431,18 +454,17 @@ export function Player({
             clearAdStartTimeout();
             adPlayingRef.current = true;
             video.pause();
-            setAdMessage("");
           });
           manager.addEventListener(ima.AdEvent.Type.CONTENT_RESUME_REQUESTED, resumeAfterAd);
           manager.addEventListener(ima.AdEvent.Type.ALL_ADS_COMPLETED, resumeAfterAd);
-          manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, () => failPreRoll("Advert could not play. Continuing video…"));
+          manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, failAdBreak);
           manager.init(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight), ima.ViewMode.NORMAL);
           manager.start();
         } catch {
-          failPreRoll("Advert could not play. Continuing video…");
+          failAdBreak();
         }
       }, false);
-      loader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, () => failPreRoll("No advert available. Continuing video…"), false);
+      loader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, failAdBreak, false);
       const request = new ima.AdsRequest();
       request.adTagUrl = "https://gloomy-association.com/d/m.Fdzrd-GvNEvYZOGyUN/Nefma9OuYZAUqlZktPlT/cb3DNKTWYx5SMODrketFN/zxcP1oN/jykkxQMqyDZ/sMasWH1qpwdeDi0axL";
       request.linearAdSlotWidth = Math.max(1, container.clientWidth || video.clientWidth || 640);
@@ -451,7 +473,7 @@ export function Player({
       request.setAdWillPlayMuted(video.muted);
       loader.requestAds(request);
     } catch {
-      failPreRoll("Advert unavailable. Continuing video…");
+      failAdBreak();
     }
   };
   useEffect(() => () => {
@@ -462,7 +484,7 @@ export function Player({
     if (locked || adPlayingRef.current) return;
     const v = videoRef.current;
     if (!v) return;
-    if (!preRollRequestedRef.current) { void beginPreRoll(); return; }
+    if (!preRollRequestedRef.current) { void beginAdBreak("pre"); return; }
     if (v.paused) void v.play().catch(() => {}); else v.pause();
   };
   const seekBy = (seconds: number) => { if (locked) return; const v = videoRef.current; if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + seconds)); };
@@ -548,6 +570,10 @@ export function Player({
             setCurrentTime(v.currentTime);
             setDuration(Number.isFinite(v.duration) ? v.duration : 0);
             report(v);
+            if (!adPlayingRef.current && Number.isFinite(v.duration) && v.duration > 0
+              && !midRollRequestedRef.current && v.currentTime >= v.duration * 0.5) {
+              void beginAdBreak("mid");
+            }
             if (Number.isFinite(v.duration) && v.duration > 0) {
               const percent = Math.min(100, Math.floor((v.currentTime / v.duration) * 100));
               for (const milestone of [25, 50, 75]) {
@@ -595,7 +621,7 @@ export function Player({
               episode_label: episodeLabel,
               percent_watched: 100,
             });
-            if (next && !skipNext) next.play();
+            if (!skipNext) void beginAdBreak("post");
           }}
 
           style={{ filter: PICTURE[picture].filter }}
