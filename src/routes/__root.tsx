@@ -17,11 +17,12 @@ import { Footer } from "@/components/site/Footer";
 import { UploadDock } from "@/components/site/UploadDock";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { Toaster } from "@/components/ui/sonner";
-import { setStaffMode, onAdStateChange, clearAdsForAuth, adsAllowed, loadConfiguredAds, initializeAdProtection } from "@/lib/ads";
+import { setStaffMode, onAdStateChange, clearAdsForAuth, adsAllowed, loadConfiguredAds, initializeAdProtection, getConsent } from "@/lib/ads";
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
 import { initializeAnalytics, disableAnalytics, trackAnalyticsEvent, setAnalyticsViewer } from "@/lib/analytics";
+import { AdConsentBanner } from "@/components/site/AdConsentBanner";
 
 
 function NotFoundComponent() {
@@ -258,8 +259,8 @@ function AppFrame() {
     // Every ordinary visitor is measured automatically; no consent prompt.
     // Staff sessions never send analytics events.
     const syncAnalytics = () => {
-      if (!account.ready || account.staff) {
-        setAnalyticsViewer("guest", true);
+      if (!account.ready || account.staff || !getConsent()?.analytics) {
+        setAnalyticsViewer(account.userId ? "registered" : "guest", true);
         disableAnalytics();
         return;
       }
@@ -313,6 +314,7 @@ function AppFrame() {
       <MobileNav />
       <UploadDock />
       <Toaster position="top-center" />
+      <AdConsentBanner />
     </div>
   );
 }
