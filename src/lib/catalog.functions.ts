@@ -427,23 +427,33 @@ export const getViewingAnalytics = createServerFn({ method: "GET" })
       return { day, plays: 0, completions: 0 };
     });
     const dailyByDay = new Map(daily.map((day) => [day.day, day]));
-    const titleCounts = new Map<string, { id: string; name: string; plays: number; type: "movie" | "episode" }>();
+    const movieCounts = new Map<string, { id: string; name: string; plays: number }>();
+    const seriesCounts = new Map<string, { id: string; name: string; plays: number }>();
+    const episodeCounts = new Map<string, { id: string; name: string; plays: number }>();
     for (const row of rows) {
       const day = dailyByDay.get(row.created_at.slice(0, 10));
       if (day && row.event_name === "video_start") day.plays += 1;
       if (day && row.event_name === "video_complete") day.completions += 1;
       if (row.event_name !== "video_start") continue;
-      const key = row.title_id ?? row.title_name;
-      const current = titleCounts.get(key) ?? {
-        id: row.title_id ?? "",
-        name: row.title_name || "Untitled",
-        plays: 0,
-        type: row.content_type,
-      };
-      current.plays += 1;
-      titleCounts.set(key, current);
+      if (row.content_type === "movie") {
+        const key = row.title_id ?? row.title_name;
+        const current = movieCounts.get(key) ?? { id: row.title_id ?? "", name: row.title_name || "Untitled", plays: 0 };
+        current.plays += 1;
+        movieCounts.set(key, current);
+      } else {
+        const seriesKey = row.title_name || "Untitled series";
+        const series = seriesCounts.get(seriesKey) ?? { id: row.title_id ?? "", name: seriesKey, plays: 0 };
+        series.plays += 1;
+        seriesCounts.set(seriesKey, series);
+        const episodeName = row.episode_label ? seriesKey + " · " + row.episode_label : seriesKey;
+        const episodeKey = seriesKey + "|" + (row.episode_label ?? row.title_id ?? "");
+        const episode = episodeCounts.get(episodeKey) ?? { id: row.title_id ?? "", name: episodeName, plays: 0 };
+        episode.plays += 1;
+        episodeCounts.set(episodeKey, episode);
+      }
     }
-    const topTitles = [...titleCounts.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
+    const sortTop = (map: Map<string, { id: string; name: string; plays: number }>) =>
+      [...map.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
     const uniqueViewers = new Set(starts.map((row) => row.visitor_id));
     return {
       plays: starts.length,
@@ -453,7 +463,9 @@ export const getViewingAnalytics = createServerFn({ method: "GET" })
       uniqueViewers: uniqueViewers.size,
       completionRate: starts.length ? Math.round((completions.length / starts.length) * 100) : 0,
       daily,
-      topTitles,
+      topMovies: sortTop(movieCounts),
+      topSeries: sortTop(seriesCounts),
+      topEpisodes: sortTop(episodeCounts),
       eventRows: rows.length,
     };
   });
