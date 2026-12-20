@@ -258,7 +258,7 @@ function AppFrame() {
     // Every ordinary visitor is measured automatically; no consent prompt.
     // Staff sessions never send analytics events.
     const syncAnalytics = () => {
-      if (!account.ready || account.staff || !getConsent()?.analytics) {
+      if (!account.ready || account.staff || getConsent()?.analytics === false) {
         setAnalyticsViewer(account.userId ? "registered" : "guest", true);
         disableAnalytics();
         return;
