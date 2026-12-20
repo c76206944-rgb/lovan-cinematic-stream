@@ -393,6 +393,71 @@ export const getCatalogAnalytics = createServerFn({ method: "GET" })
     };
   });
 
+/** Aggregate anonymous and signed-in playback events for the private Studio dashboard. */
+export const getViewingAnalytics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertStaff(context);
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const { data, error } = await context.supabase
+      .from("viewer_events")
+      .select("visitor_id, viewer_type, event_name, title_id, title_name, content_type, episode_label, percent_watched, created_at")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(20000);
+    if (error) throw new Error(error.message);
+
+    const rows = (data ?? []) as {
+      visitor_id: string;
+      viewer_type: "guest" | "registered";
+      event_name: string;
+      title_id: string | null;
+      title_name: string;
+      content_type: "movie" | "episode";
+      episode_label: string | null;
+      percent_watched: number | null;
+      created_at: string;
+    }[];
+    const starts = rows.filter((row) => row.event_name === "video_start");
+    const completions = rows.filter((row) => row.event_name === "video_complete");
+    const guests = new Set(starts.filter((row) => row.viewer_type === "guest").map((row) => row.visitor_id));
+    const registered = new Set(starts.filter((row) => row.viewer_type === "registered").map((row) => row.visitor_id));
+    const daily = Array.from({ length: 30 }, (_, index) => {
+      const day = new Date(Date.now() - (29 - index) * 86400000).toISOString().slice(0, 10);
+      return { day, plays: 0, completions: 0 };
+    });
+    const dailyByDay = new Map(daily.map((day) => [day.day, day]));
+    const titleCounts = new Map<string, { id: string; name: string; plays: number; type: "movie" | "episode" }>();
+    for (const row of rows) {
+      const day = dailyByDay.get(row.created_at.slice(0, 10));
+      if (day && row.event_name === "video_start") day.plays += 1;
+      if (day && row.event_name === "video_complete") day.completions += 1;
+      if (row.event_name !== "video_start") continue;
+      const key = row.title_id ?? row.title_name;
+      const current = titleCounts.get(key) ?? {
+        id: row.title_id ?? "",
+        name: row.title_name || "Untitled",
+        plays: 0,
+        type: row.content_type,
+      };
+      current.plays += 1;
+      titleCounts.set(key, current);
+    }
+    const topTitles = [...titleCounts.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
+    const uniqueViewers = new Set(starts.map((row) => row.visitor_id));
+    return {
+      plays: starts.length,
+      completions: completions.length,
+      guestViewers: guests.size,
+      registeredViewers: registered.size,
+      uniqueViewers: uniqueViewers.size,
+      completionRate: starts.length ? Math.round((completions.length / starts.length) * 100) : 0,
+      daily,
+      topTitles,
+      eventRows: rows.length,
+    };
+  });
+
 /** Apply the same changes to many titles at once (any mix of films and series). */
 export const bulkUpdateTitles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
