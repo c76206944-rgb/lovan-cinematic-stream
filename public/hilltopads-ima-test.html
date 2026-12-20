@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LOVAN · HilltopAds IMA test</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#090909;color:#fff;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}
+    main{width:min(960px,100%)}h1{font-size:1.25rem;margin:0 0 8px}.note{color:#bbb;font-size:.9rem;line-height:1.5}
+    #stage{position:relative;background:#000;aspect-ratio:16/9;width:100%;overflow:hidden;border-radius:12px}
+    #content,#ad-container{position:absolute;inset:0;width:100%;height:100%}#content{object-fit:contain;background:#000}#ad-container{z-index:2}
+    #status{margin:12px 0;color:#ddd;font-size:.9rem;min-height:1.5em}
+    button{background:#f97316;color:#111;border:0;border-radius:8px;padding:12px 18px;font-weight:700;font-size:1rem;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait}.small{font-size:.8rem;color:#aaa;margin-top:14px}
+  </style>
+  <script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
+</head>
+<body>
+<main>
+  <h1>LOVAN · HilltopAds video-ad test</h1>
+  <p class="note">Isolated test only. This page does not change the LOVAN player or its existing ad scripts. Press Start once to test the pre-roll, mid-roll (halfway), and post-roll flow.</p>
+  <div id="stage">
+    <video id="content" playsinline preload="metadata" src="https://storage.googleapis.com/gvabox/media/samples/stock.mp4"></video>
+    <div id="ad-container"></div>
+  </div>
+  <p id="status" role="status">Ready. Press Start to begin.</p>
+  <button id="start">Start test</button>
+  <p class="small">Ad click-throughs are controlled by the ad creative and IMA. This test does not auto-open advertiser pages; do not click the ad if you want to check playback without visiting its destination.</p>
+</main>
+<script>
+(() => {
+  const TAG = "https://gloomy-association.com/d/m.Fdzrd-GvNEvYZOGyUN/Nefma9OuYZAUqlZktPlT/cb3DNKTWYx5SMODrketFN/zxcP1oN/jykkxQMqyDZ/sMasWH1qpwdeDi0axL";
+  const video = document.getElementById("content");
+  const adContainer = document.getElementById("ad-container");
+  const status = document.getElementById("status");
+  const startButton = document.getElementById("start");
+  let displayContainer, loader, manager;
+  let started = false, adPlaying = false, midrollRequested = false, postrollRequested = false;
+  const say = (message) => { status.textContent = message; };
+  function initIMA() {
+    displayContainer = new google.ima.AdDisplayContainer(adContainer, video);
+    loader = new google.ima.AdsLoader(displayContainer);
+    loader.addEventListener(google.ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED, onManagerLoaded, false);
+    loader.addEventListener(google.ima.AdErrorEvent.Type.AD_ERROR, onAdError, false);
+    video.addEventListener("ended", onContentEnded);
+    video.addEventListener("timeupdate", onTimeUpdate);
+  }
+  function requestAd(label) {
+    if (!loader || adPlaying) return;
+    adPlaying = true;
+    video.pause();
+    say("Requesting " + label + "…");
+    const request = new google.ima.AdsRequest();
+    request.adTagUrl = TAG;
+    request.linearAdSlotWidth = video.clientWidth || 640;
+    request.linearAdSlotHeight = video.clientHeight || 360;
+    request.nonLinearAdSlotWidth = video.clientWidth || 640;
+    request.nonLinearAdSlotHeight = Math.max(80, Math.round((video.clientHeight || 360) * .25));
+    request.setAdWillAutoPlay(true);
+    request.setAdWillPlayMuted(video.muted);
+    loader.requestAds(request);
+  }
+  function onManagerLoaded(event) {
+    try {
+      const settings = new google.ima.AdsRenderingSettings();
+      settings.restoreCustomPlaybackStateOnAdBreakComplete = true;
+      manager = event.getAdsManager(video, settings);
+      manager.addEventListener(google.ima.AdEvent.Type.CONTENT_PAUSE_REQUESTED, () => { adPlaying = true; video.pause(); });
+      manager.addEventListener(google.ima.AdEvent.Type.CONTENT_RESUME_REQUESTED, () => {
+        adPlaying = false; adContainer.replaceChildren(); manager = null;
+        if (!postrollRequested || !video.ended) video.play().catch(() => say("Ad finished. Press Play on the video to continue."));
+        say("Ad finished. Content resumed.");
+      });
+      manager.addEventListener(google.ima.AdEvent.Type.ALL_ADS_COMPLETED, () => {
+        adPlaying = false; adContainer.replaceChildren(); manager = null;
+      });
+      manager.addEventListener(google.ima.AdErrorEvent.Type.AD_ERROR, onAdError);
+      manager.init(video.clientWidth || 640, video.clientHeight || 360, google.ima.ViewMode.NORMAL);
+      manager.start();
+    } catch (error) { onAdError(error); }
+  }
+  function onAdError(error) {
+    try { manager?.destroy(); } catch {}
+    manager = null; adPlaying = false; adContainer.replaceChildren();
+    say("No playable ad returned (or ad error). Continuing content.");
+    if (!video.ended) video.play().catch(() => {});
+  }
+  function onTimeUpdate() {
+    if (!started || adPlaying || midrollRequested || !Number.isFinite(video.duration) || video.duration < 20) return;
+    if (video.currentTime >= video.duration / 2) {
+      midrollRequested = true;
+      requestAd("mid-roll");
+    }
+  }
+  function onContentEnded() {
+    if (!started || postrollRequested) return;
+    postrollRequested = true;
+    requestAd("post-roll");
+  }
+  startButton.addEventListener("click", () => {
+    if (started) return;
+    if (!window.google?.ima) { say("Google IMA SDK did not load. Check connection or content blockers."); return; }
+    started = true; startButton.disabled = true;
+    initIMA();
+    displayContainer.initialize();
+    requestAd("pre-roll");
+  });
+})();
+</script>
+</body>
+</html>
