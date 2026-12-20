@@ -54,8 +54,6 @@
     request.adTagUrl = TAG;
     request.linearAdSlotWidth = video.clientWidth || 640;
     request.linearAdSlotHeight = video.clientHeight || 360;
-    request.nonLinearAdSlotWidth = video.clientWidth || 640;
-    request.nonLinearAdSlotHeight = Math.max(80, Math.round((video.clientHeight || 360) * .25));
     request.setAdWillAutoPlay(true);
     request.setAdWillPlayMuted(video.muted);
     loader.requestAds(request);
