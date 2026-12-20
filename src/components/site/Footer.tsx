@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { openConsentSettings } from "@/lib/ads";
 
 const links = [
   { to: "/movies", label: "Movies" },
@@ -31,13 +30,6 @@ export function Footer() {
               {link.label}
             </Link>
           ))}
-          <button
-            type="button"
-            onClick={openConsentSettings}
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Privacy choices
-          </button>
           <a
             href="https://t.me/Ireallyreallylike"
             target="_blank"
