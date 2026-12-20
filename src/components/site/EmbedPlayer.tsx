@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveExternalStreamIds } from "@/lib/public-catalog.functions";
 import { enterPlayback } from "@/lib/ads";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 import { ArrowLeft, Film, RotateCcw } from "lucide-react";
 import { externalStreamSources, EXTERNAL_PLAYER_ALLOW } from "@/lib/external-stream";
 
@@ -15,6 +16,7 @@ export interface EmbedPlayerProps {
   type?: "movie" | "tv" | undefined;
   season?: number | undefined;
   episode?: number | undefined;
+  titleId?: string | undefined;
   onExit?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
 }
@@ -29,10 +31,12 @@ export function EmbedPlayer({
   type,
   season = 1,
   episode = 1,
+  titleId,
   onExit,
   onClose,
 }: EmbedPlayerProps) {
   const resolveIds = useServerFn(resolveExternalStreamIds);
+  const trackedStartRef = useRef(false);
   useEffect(() => enterPlayback(), []);
   const [resolvedIds, setResolvedIds] = useState<{ tmdbId: number | null; imdbId: string | null } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -163,7 +167,25 @@ export function EmbedPlayer({
         allow={EXTERNAL_PLAYER_ALLOW}
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
-        onError={() => setFrameError(true)}
+        onLoad={() => {
+          if (trackedStartRef.current) return;
+          trackedStartRef.current = true;
+          trackAnalyticsEvent("video_start", {
+            video_id: titleId,
+            video_title: displayName,
+            content_type: isTv ? "episode" : "movie",
+            episode_label: isTv ? "Season " + season + " · Episode " + episode : undefined,
+          });
+        }}
+        onError={() => {
+          trackAnalyticsEvent("video_error", {
+            video_id: titleId,
+            video_title: displayName,
+            content_type: isTv ? "episode" : "movie",
+            error_code: "external_iframe_load",
+          });
+          setFrameError(true);
+        }}
       />
     </div>
   );
