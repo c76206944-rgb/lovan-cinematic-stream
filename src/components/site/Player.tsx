@@ -100,6 +100,7 @@ export function Player({
   const adPlayingRef = useRef(false);
   const adStartTimeoutRef = useRef<number | null>(null);
   const [adMessage, setAdMessage] = useState("");
+  const [adOverlayVisible, setAdOverlayVisible] = useState(false);
   const lastSaved = useRef(0);
   const recoveryPosition = useRef<number | null>(null);
   const startedRef = useRef(false);
@@ -379,6 +380,7 @@ export function Player({
     try { imaManagerRef.current?.destroy?.(); } catch { /* ignore cleanup errors */ }
     imaManagerRef.current = null;
     adContainerRef.current?.replaceChildren();
+    setAdOverlayVisible(false);
     setAdMessage("");
     const v = videoRef.current;
     if (v && !v.ended) void v.play().catch(() => setToast("Ad finished. Tap Play to start the film."));
@@ -394,6 +396,7 @@ export function Player({
     if (!video || !container || preRollRequestedRef.current) return;
     preRollRequestedRef.current = true;
     adPlayingRef.current = true;
+    setAdOverlayVisible(true);
     video.pause();
     setAdMessage("Loading advert…");
     adStartTimeoutRef.current = window.setTimeout(() => {
@@ -601,7 +604,7 @@ export function Player({
         >
 
         </video>
-        <div ref={adContainerRef} aria-label="Video advertisement" className="pointer-events-auto absolute inset-0 z-10 overflow-hidden bg-black" style={{ display: adPlayingRef.current ? "block" : "none" }} />
+        <div ref={adContainerRef} aria-label="Video advertisement" className="pointer-events-auto absolute inset-0 z-10 overflow-hidden bg-black" style={{ display: adOverlayVisible ? "block" : "none" }} />
         {adMessage ? <div role="status" className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-md bg-black/80 px-3 py-2 text-xs text-white">{adMessage}</div> : null}
         {activeCue && !audioOnly ? (
           <div
