@@ -74,14 +74,18 @@ function AnalyticsPage() {
                 <Stat label="Guest viewers" value={viewing.guestViewers} />
                 <Stat label="Completed watches" value={viewing.completions} />
               </div>
-              <section className="rounded-lg border border-border p-5">
-                <h3 className="text-sm font-medium text-foreground">Most watched titles</h3>
-                {viewing.topTitles.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No viewing events recorded yet. New plays will appear here.</p> : (
-                  <ol className="mt-4 space-y-2">
-                    {viewing.topTitles.map((title, index) => <li key={title.id || title.name} className="flex justify-between gap-3 text-sm"><span className="truncate text-foreground">{index + 1}. {title.name}</span><span className="shrink-0 text-muted-foreground">{title.plays} plays</span></li>)}
-                  </ol>
-                )}
-              </section>
+              <div className="grid gap-5 lg:grid-cols-3">
+                {([{ label: "Most watched films", items: viewing.topMovies }, { label: "Most watched series", items: viewing.topSeries }, { label: "Most watched episodes", items: viewing.topEpisodes }] as const).map((group) => (
+                  <section key={group.label} className="rounded-lg border border-border p-5">
+                    <h3 className="text-sm font-medium text-foreground">{group.label}</h3>
+                    {group.items.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No plays recorded yet.</p> : (
+                      <ol className="mt-4 space-y-2">
+                        {group.items.map((title, index) => <li key={title.id + title.name} className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate text-foreground">{index + 1}. {title.name}</span><span className="shrink-0 text-muted-foreground">{title.plays}</span></li>)}
+                      </ol>
+                    )}
+                  </section>
+                ))}
+              </div>
               <p className="text-xs text-muted-foreground">Registered viewers: {viewing.registeredViewers} · Completion rate: {viewing.completionRate}% · Events stored: {viewing.eventRows.toLocaleString()}</p>
             </>
           ) : <p className="text-sm text-muted-foreground">Viewing reports will appear after the first new play.</p>}
