@@ -399,7 +399,8 @@ export const getViewingAnalytics = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertStaff(context);
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
-    const { data, error } = await context.supabase
+    const db = context.supabase as any;
+    const { data, error } = await db
       .from("viewer_events")
       .select("visitor_id, viewer_type, event_name, title_id, title_name, content_type, episode_label, percent_watched, created_at")
       .gte("created_at", since)
