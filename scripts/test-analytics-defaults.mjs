@@ -1,0 +1,11 @@
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+const source = readFileSync(new URL("../src/routes/__root.tsx", import.meta.url), "utf8");
+const condition = source.match(/if \(([^\n]+)\) \{\n\s+setAnalyticsViewer/)?.[1];
+assert.ok(condition, "Analytics gate must exist");
+const blocked = new Function("account", "getConsent", `return Boolean(${condition});`);
+test("ordinary new visitors are tracked", () => assert.equal(blocked({ready:true,staff:false}, () => null), false));
+test("saved refusals are respected", () => assert.equal(blocked({ready:true,staff:false}, () => ({analytics:false})), true));
+test("staff sessions are excluded", () => assert.equal(blocked({ready:true,staff:true}, () => null), true));
+test("tracking waits until account status is ready", () => assert.equal(blocked({ready:false,staff:false}, () => null), true));
