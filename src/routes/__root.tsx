@@ -93,6 +93,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "LOVAN" },
       { name: "monetag", content: "a95ef0e7701024c1837fd90d8aaf8313" },
       { name: "google-site-verification", content: "HN1-qRcxSSOdGtE2W7QlZThIS96oHOVXgLt1KasLGwo" },
+      { name: "2aa7f7c1a2e585924fa6148eafcfa4eb018e1342", content: "2aa7f7c1a2e585924fa6148eafcfa4eb018e1342" },
       { title: "LOVAN" },
       {
         name: "description",
