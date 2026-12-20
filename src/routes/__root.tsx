@@ -21,7 +21,7 @@ import { setStaffMode, onAdStateChange, clearAdsForAuth, adsAllowed, loadConfigu
 import { useRouterState } from "@tanstack/react-router";
 import { AccountProvider, useAccount } from "@/lib/use-account";
 import { registerOfflineApp } from "@/lib/offline-registration";
-import { initializeAnalytics, disableAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
+import { initializeAnalytics, disableAnalytics, trackAnalyticsEvent, setAnalyticsViewer } from "@/lib/analytics";
 
 
 function NotFoundComponent() {
@@ -258,10 +258,13 @@ function AppFrame() {
     // Every ordinary visitor is measured automatically; no consent prompt.
     // Staff sessions never send analytics events.
     const syncAnalytics = () => {
-      if (!account.ready || account.staff || !initializeAnalytics()) {
+      if (!account.ready || account.staff) {
+        setAnalyticsViewer("guest", true);
         disableAnalytics();
         return;
       }
+      setAnalyticsViewer(account.userId ? "registered" : "guest");
+      if (!initializeAnalytics()) return;
       trackAnalyticsEvent("page_view", {
         page_path: pathname,
         page_location: window.location.href,
