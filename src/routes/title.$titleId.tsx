@@ -480,6 +480,7 @@ function TitleDetails() {
       {showEmbed ? (
         <section className="bg-background">
           <EmbedPlayer
+            titleId={title.id}
             tmdbId={title.tmdbId}
             imdbId={title.imdbId}
             titleName={title.name}
