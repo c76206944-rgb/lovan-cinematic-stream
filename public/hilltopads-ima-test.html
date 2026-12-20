@@ -36,6 +36,8 @@
   const startButton = document.getElementById("start");
   let displayContainer, loader, manager;
   let started = false, adPlaying = false, midrollRequested = false, postrollRequested = false;
+  let adStartTimeout = null;
+  const clearAdStartTimeout = () => { if (adStartTimeout) { clearTimeout(adStartTimeout); adStartTimeout = null; } };
   const say = (message) => { status.textContent = message; };
   function initIMA() {
     displayContainer = new google.ima.AdDisplayContainer(adContainer, video);
@@ -56,16 +58,23 @@
     request.linearAdSlotHeight = video.clientHeight || 360;
     request.setAdWillAutoPlay(true);
     request.setAdWillPlayMuted(video.muted);
+    clearAdStartTimeout();
+    adStartTimeout = setTimeout(() => {
+      if (!adPlaying) return;
+      say("Ad did not start within 12 seconds. Skipping this ad and continuing the video.");
+      onAdError(new Error("Ad start timeout"));
+    }, 12000);
     loader.requestAds(request);
   }
   function onManagerLoaded(event) {
+    if (!adPlaying) return;
     try {
       const settings = new google.ima.AdsRenderingSettings();
       settings.restoreCustomPlaybackStateOnAdBreakComplete = true;
       manager = event.getAdsManager(video, settings);
-      manager.addEventListener(google.ima.AdEvent.Type.CONTENT_PAUSE_REQUESTED, () => { adPlaying = true; video.pause(); });
+      manager.addEventListener(google.ima.AdEvent.Type.CONTENT_PAUSE_REQUESTED, () => { clearAdStartTimeout(); adPlaying = true; video.pause(); });
       manager.addEventListener(google.ima.AdEvent.Type.CONTENT_RESUME_REQUESTED, () => {
-        adPlaying = false; adContainer.replaceChildren(); manager = null;
+        clearAdStartTimeout(); adPlaying = false; adContainer.replaceChildren(); manager = null;
         if (!postrollRequested || !video.ended) video.play().catch(() => say("Ad finished. Press Play on the video to continue."));
         say("Ad finished. Content resumed.");
       });
@@ -78,6 +87,7 @@
     } catch (error) { onAdError(error); }
   }
   function onAdError(error) {
+    clearAdStartTimeout();
     try { manager?.destroy(); } catch {}
     manager = null; adPlaying = false; adContainer.replaceChildren();
     say("No playable ad returned (or ad error). Continuing content.");
