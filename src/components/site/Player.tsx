@@ -94,6 +94,12 @@ export function Player({
   const [skipNext, setSkipNext] = useState(false);
   const boxRef = useRef<FullscreenBox | null>(null);
   const videoRef = useRef<FullscreenVideo | null>(null);
+  const adContainerRef = useRef<HTMLDivElement | null>(null);
+  const imaManagerRef = useRef<any>(null);
+  const preRollRequestedRef = useRef(false);
+  const adPlayingRef = useRef(false);
+  const adStartTimeoutRef = useRef<number | null>(null);
+  const [adMessage, setAdMessage] = useState("");
   const lastSaved = useRef(0);
   const recoveryPosition = useRef<number | null>(null);
   const startedRef = useRef(false);
@@ -363,7 +369,99 @@ export function Player({
     setToast(nextMode === "stretch" ? "Switched to Stretch" : nextMode === "full" ? "Switched to Crop" : "Switched to Fit to Screen");
     window.setTimeout(() => setToast(""), 1500);
   };
-  const togglePlay = () => { if (locked) return; const v = videoRef.current; if (!v || locked) return; if (v.paused) void v.play().catch(() => {}); else v.pause(); };
+  const clearAdStartTimeout = () => {
+    if (adStartTimeoutRef.current !== null) window.clearTimeout(adStartTimeoutRef.current);
+    adStartTimeoutRef.current = null;
+  };
+  const resumeAfterAd = () => {
+    clearAdStartTimeout();
+    adPlayingRef.current = false;
+    try { imaManagerRef.current?.destroy?.(); } catch { /* ignore cleanup errors */ }
+    imaManagerRef.current = null;
+    adContainerRef.current?.replaceChildren();
+    setAdMessage("");
+    const v = videoRef.current;
+    if (v && !v.ended) void v.play().catch(() => setToast("Ad finished. Tap Play to start the film."));
+  };
+  const failPreRoll = (message: string) => {
+    clearAdStartTimeout();
+    setAdMessage(message);
+    resumeAfterAd();
+  };
+  const beginPreRoll = async () => {
+    const video = videoRef.current;
+    const container = adContainerRef.current;
+    if (!video || !container || preRollRequestedRef.current) return;
+    preRollRequestedRef.current = true;
+    adPlayingRef.current = true;
+    video.pause();
+    setAdMessage("Loading advert…");
+    adStartTimeoutRef.current = window.setTimeout(() => {
+      if (adPlayingRef.current) failPreRoll("Advert unavailable. Continuing video…");
+    }, 12000);
+    try {
+      const w = window as Window & { google?: any; __lovanImaPromise?: Promise<void> };
+      if (!w.google?.ima) {
+        w.__lovanImaPromise ??= new Promise<void>((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://imasdk.googleapis.com/js/sdkloader/ima3.js";
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error("IMA SDK failed to load"));
+          document.head.appendChild(script);
+        });
+        await w.__lovanImaPromise;
+      }
+      if (!adPlayingRef.current || !w.google?.ima) return;
+      const ima = w.google.ima;
+      const display = new ima.AdDisplayContainer(container, video);
+      display.initialize();
+      const loader = new ima.AdsLoader(display);
+      loader.addEventListener(ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED, (event: any) => {
+        if (!adPlayingRef.current) return;
+        try {
+          const settings = new ima.AdsRenderingSettings();
+          settings.restoreCustomPlaybackStateOnAdBreakComplete = true;
+          const manager = event.getAdsManager(video, settings);
+          imaManagerRef.current = manager;
+          manager.addEventListener(ima.AdEvent.Type.CONTENT_PAUSE_REQUESTED, () => {
+            clearAdStartTimeout();
+            adPlayingRef.current = true;
+            video.pause();
+            setAdMessage("");
+          });
+          manager.addEventListener(ima.AdEvent.Type.CONTENT_RESUME_REQUESTED, resumeAfterAd);
+          manager.addEventListener(ima.AdEvent.Type.ALL_ADS_COMPLETED, resumeAfterAd);
+          manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, () => failPreRoll("Advert could not play. Continuing video…"));
+          manager.init(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight), ima.ViewMode.NORMAL);
+          manager.start();
+        } catch {
+          failPreRoll("Advert could not play. Continuing video…");
+        }
+      }, false);
+      loader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, () => failPreRoll("No advert available. Continuing video…"), false);
+      const request = new ima.AdsRequest();
+      request.adTagUrl = "https://gloomy-association.com/d/m.Fdzrd-GvNEvYZOGyUN/Nefma9OuYZAUqlZktPlT/cb3DNKTWYx5SMODrketFN/zxcP1oN/jykkxQMqyDZ/sMasWH1qpwdeDi0axL";
+      request.linearAdSlotWidth = Math.max(1, container.clientWidth || video.clientWidth || 640);
+      request.linearAdSlotHeight = Math.max(1, container.clientHeight || video.clientHeight || 360);
+      request.setAdWillAutoPlay(true);
+      request.setAdWillPlayMuted(video.muted);
+      loader.requestAds(request);
+    } catch {
+      failPreRoll("Advert unavailable. Continuing video…");
+    }
+  };
+  useEffect(() => () => {
+    clearAdStartTimeout();
+    try { imaManagerRef.current?.destroy?.(); } catch { /* ignore cleanup errors */ }
+  }, []);
+  const togglePlay = () => {
+    if (locked || adPlayingRef.current) return;
+    const v = videoRef.current;
+    if (!v) return;
+    if (!preRollRequestedRef.current) { void beginPreRoll(); return; }
+    if (v.paused) void v.play().catch(() => {}); else v.pause();
+  };
   const seekBy = (seconds: number) => { if (locked) return; const v = videoRef.current; if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + seconds)); };
   useEffect(() => { const update = () => setClock(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })); update(); const id = window.setInterval(update, 30000); return () => window.clearInterval(id); }, []);
   useEffect(() => { let active = true; const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; addEventListener: (name: string, fn: () => void) => void }> }; void nav.getBattery?.().then(b => { if (!active) return; const sync = () => setBatteryLevel(Math.round(b.level * 100)); sync(); b.addEventListener("levelchange", sync); }).catch(() => {}); return () => { active = false; }; }, []);
@@ -503,6 +601,8 @@ export function Player({
         >
 
         </video>
+        <div ref={adContainerRef} aria-label="Video advertisement" className="pointer-events-auto absolute inset-0 z-10 overflow-hidden bg-black" style={{ display: adPlayingRef.current ? "block" : "none" }} />
+        {adMessage ? <div role="status" className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-md bg-black/80 px-3 py-2 text-xs text-white">{adMessage}</div> : null}
         {activeCue && !audioOnly ? (
           <div
             aria-live="off"
