@@ -507,7 +507,6 @@ export function Player({
           ref={videoRef}
           src={src}
           crossOrigin={corsOk ? "anonymous" : undefined}
-          autoPlay
           playsInline
           preload="metadata"
           controlsList="nodownload"
