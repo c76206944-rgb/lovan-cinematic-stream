@@ -27,14 +27,14 @@ function xmlEscape(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function buildSitemap(titleIds: string[]): string {
+function buildSitemap(titles: { id: string; updated_at: string }[]): string {
   const staticUrls = PUBLIC_PATHS.map(
     (path) => `  <url><loc>${SITE_URL}${xmlEscape(path)}</loc></url>`,
   );
-  const titleUrls = titleIds.map(
-    (id) =>
-      `  <url><loc>${SITE_URL}/title/${encodeURIComponent(id)}</loc></url>`,
-  );
+  const titleUrls = titles.map((title) => {
+    const lastmod = new Date(title.updated_at).toISOString().slice(0, 10);
+    return `  <url><loc>${SITE_URL}/title/${encodeURIComponent(title.id)}</loc><lastmod>${lastmod}</lastmod></url>`;
+  });
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -56,7 +56,7 @@ export const Route = createFileRoute("/sitemap.xml")({
       GET: async () => {
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const ids: string[] = [];
+          const titles: { id: string; updated_at: string }[] = [];
           const pageSize = 1000;
           const maxUrls = 50000;
 
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           for (let offset = 0; offset < maxUrls; offset += pageSize) {
             const { data, error } = await supabaseAdmin
               .from("catalog_titles")
-              .select("id")
+              .select("id, updated_at")
               .eq("published", true)
               .eq("archived", false)
               .order("id", { ascending: true })
@@ -80,13 +80,13 @@ export const Route = createFileRoute("/sitemap.xml")({
             }
 
             const pageIds = (data ?? [])
-              .map((row) => row.id)
-              .filter((id): id is string => typeof id === "string" && id.length > 0);
-            ids.push(...pageIds);
+              .map((row) => ({ id: row.id, updated_at: row.updated_at }))
+              .filter((row) => typeof row.id === "string" && row.id.length > 0 && typeof row.updated_at === "string");
+            titles.push(...pageIds);
             if (pageIds.length < pageSize) break;
           }
 
-          const xml = buildSitemap(ids);
+          const xml = buildSitemap(titles);
 
           return new Response(xml, {
             status: 200,
