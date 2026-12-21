@@ -13,36 +13,28 @@ export default defineConfig({
     plugins: [offlineShellPlugin(), VitePWA({
       strategies: "generateSW",
       filename: "sw.js",
-      // Nitro serves static assets from its public output; publish the worker at site root.
+      // The client output is the public root in the TanStack/Nitro deployment.
       outDir: "dist/client",
       injectRegister: null,
       registerType: "autoUpdate",
       manifest: false,
       devOptions: { enabled: false },
-      // Generate after the client files have been written, not during SSR.
       integration: { closeBundleOrder: "pre" },
       workbox: {
         globDirectory: "dist/client",
+        // Includes offline.html and its hashed JS/CSS entry chunks.
         globPatterns: ["**/*.{js,css,html}", "icon-*.png", "favicon.png"],
         globIgnores: ["**/sw.js", "**/upload-background.js"],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-        navigateFallback: null,
+        // Never cache SSR navigation responses (they can contain account data).
+        // When a navigation fails offline, Workbox serves the precached static downloads shell.
+        navigateFallback: "/offline.html",
+        navigateFallbackDenylist: [/^\/~oauth(?:\/|$)/],
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
         importScripts: ["/upload-background.js"],
         runtimeCaching: [
-          {
-            urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "lovan-navigation",
-              networkTimeoutSeconds: 4,
-              // SSR pages can contain account data. Only cache the public static shell.
-              cacheableResponse: { statuses: [200], headers: { "X-LOVAN-Offline-Shell": "1" } },
-              precacheFallback: { fallbackURL: "/offline.html" },
-            },
-          },
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/[^/]+-[\w-]+\.(?:js|css)$/.test(url.pathname),
             handler: "CacheFirst",
@@ -54,7 +46,6 @@ export default defineConfig({
   },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
     server: { entry: "server" },
   },
 });

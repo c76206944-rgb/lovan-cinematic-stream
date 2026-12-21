@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "android:sync": "cap sync android"
+    "android:sync": "cap sync android",
+    "test": "vitest run"
   },
   "overrides": {
     "rolldown": "1.2.1"

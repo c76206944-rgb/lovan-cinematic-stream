@@ -7,26 +7,18 @@ export function ConnectionBanner() {
   const [state, setState] = useState<"ok" | "offline" | "slow">("ok");
   useEffect(() => {
     const conn = (navigator as Navigator & { connection?: Conn }).connection;
-    const goToOfflineDownloads = () => {
-      setState("offline");
-      // Use the standalone static shell so saved videos remain accessible even
-      // when the server-rendered app routes cannot be reached.
-      if (window.location.pathname !== "/offline.html") {
-        window.location.replace("/offline.html");
-      }
-    };
     const check = () => {
-      if (!navigator.onLine) goToOfflineDownloads();
+      if (!navigator.onLine) setState("offline");
       else if (conn && (conn.saveData || /(^|-)2g$|^3g$/.test(conn.effectiveType ?? ""))) setState("slow");
       else setState("ok");
     };
     check();
     window.addEventListener("online", check);
-    window.addEventListener("offline", goToOfflineDownloads);
+    window.addEventListener("offline", check);
     conn?.addEventListener?.("change", check);
     return () => {
       window.removeEventListener("online", check);
-      window.removeEventListener("offline", goToOfflineDownloads);
+      window.removeEventListener("offline", check);
       conn?.removeEventListener?.("change", check);
     };
   }, []);
