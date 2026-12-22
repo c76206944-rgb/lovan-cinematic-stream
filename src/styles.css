@@ -243,32 +243,31 @@ lovable-badge {
 .lovan-snowfall span {
   position: absolute;
   top: -8vh;
-  left: calc((var(--flake, 1) * 7.3%) - 2%);
+  left: 4%;
   color: rgba(255,255,255,.92);
   font-size: 19px;
   line-height: 1;
   text-shadow: 0 0 7px rgba(255,255,255,.8);
   animation: lovan-snowflake-fall 12s linear infinite;
-  animation-delay: calc(var(--flake, 1) * -1.3s);
 }
-.lovan-snowfall span:nth-child(1) { --flake: 1; font-size: 13px; }
-.lovan-snowfall span:nth-child(2) { --flake: 2; font-size: 22px; }
-.lovan-snowfall span:nth-child(3) { --flake: 3; font-size: 16px; }
-.lovan-snowfall span:nth-child(4) { --flake: 4; font-size: 12px; }
-.lovan-snowfall span:nth-child(5) { --flake: 5; font-size: 24px; }
-.lovan-snowfall span:nth-child(6) { --flake: 6; font-size: 15px; }
-.lovan-snowfall span:nth-child(7) { --flake: 7; font-size: 19px; }
-.lovan-snowfall span:nth-child(8) { --flake: 8; font-size: 13px; }
-.lovan-snowfall span:nth-child(9) { --flake: 9; font-size: 21px; }
-.lovan-snowfall span:nth-child(10) { --flake: 10; font-size: 14px; }
-.lovan-snowfall span:nth-child(11) { --flake: 11; font-size: 18px; }
-.lovan-snowfall span:nth-child(12) { --flake: 12; font-size: 12px; }
-.lovan-snowfall span:nth-child(13) { --flake: 13; font-size: 23px; }
-.lovan-snowfall span:nth-child(14) { --flake: 14; font-size: 15px; }
-.lovan-snowfall span:nth-child(15) { --flake: 15; font-size: 18px; }
-.lovan-snowfall span:nth-child(16) { --flake: 16; font-size: 13px; }
-.lovan-snowfall span:nth-child(17) { --flake: 17; font-size: 21px; }
-.lovan-snowfall span:nth-child(18) { --flake: 18; font-size: 16px; }
+.lovan-snowfall span:nth-child(1) { left: 4%; animation-delay: -1.3s; font-size: 13px; }
+.lovan-snowfall span:nth-child(2) { left: 12%; animation-delay: -2.6s; font-size: 22px; }
+.lovan-snowfall span:nth-child(3) { left: 19%; animation-delay: -3.9s; font-size: 16px; }
+.lovan-snowfall span:nth-child(4) { left: 27%; animation-delay: -5.2s; font-size: 12px; }
+.lovan-snowfall span:nth-child(5) { left: 34%; animation-delay: -6.5s; font-size: 24px; }
+.lovan-snowfall span:nth-child(6) { left: 42%; animation-delay: -7.8s; font-size: 15px; }
+.lovan-snowfall span:nth-child(7) { left: 49%; animation-delay: -9.1s; font-size: 19px; }
+.lovan-snowfall span:nth-child(8) { left: 57%; animation-delay: -10.4s; font-size: 13px; }
+.lovan-snowfall span:nth-child(9) { left: 64%; animation-delay: -11.7s; font-size: 21px; }
+.lovan-snowfall span:nth-child(10) { left: 72%; animation-delay: -13s; font-size: 14px; }
+.lovan-snowfall span:nth-child(11) { left: 79%; animation-delay: -14.3s; font-size: 18px; }
+.lovan-snowfall span:nth-child(12) { left: 87%; animation-delay: -15.6s; font-size: 12px; }
+.lovan-snowfall span:nth-child(13) { left: 94%; animation-delay: -16.9s; font-size: 23px; }
+.lovan-snowfall span:nth-child(14) { left: 8%; animation-delay: -18.2s; font-size: 15px; }
+.lovan-snowfall span:nth-child(15) { left: 31%; animation-delay: -19.5s; font-size: 18px; }
+.lovan-snowfall span:nth-child(16) { left: 54%; animation-delay: -20.8s; font-size: 13px; }
+.lovan-snowfall span:nth-child(17) { left: 76%; animation-delay: -22.1s; font-size: 21px; }
+.lovan-snowfall span:nth-child(18) { left: 98%; animation-delay: -23.4s; font-size: 16px; }
 .lovan-christmas-logo { display: inline-flex; align-items: center; }
 .lovan-santa-hat {
   position: absolute;
