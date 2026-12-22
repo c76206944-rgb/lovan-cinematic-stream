@@ -130,24 +130,15 @@ export function Player({
     setBuffering(false);
   };
   const onStall = (v: HTMLVideoElement) => {
+    if (v.paused || v.ended || adPlayingRef.current) return;
     setBuffering(true);
+    // Preserve buffered ranges instead of restarting the download.
     if (stallTimer.current) return;
-    // Let the browser's native byte-range buffering recover first. Only reload
-    // the same signed source after a prolonged stall, and resume at the same
-    // playhead once metadata and media data are available again.
     stallTimer.current = window.setTimeout(() => {
       stallTimer.current = null;
-      if (v.paused || v.readyState >= 3) return;
-      if (recoveryAttempts.current >= 2) {
-        setBuffering(false);
-        setToast("Connection is very slow. Check your data connection and tap Play to retry.");
-        window.setTimeout(() => setToast(""), 4500);
-        return;
+      if (!v.paused && !v.ended && v.readyState < 3 && !adPlayingRef.current) {
+        setToast("Still loading. You can pause or try Play again.");
       }
-      recoveryAttempts.current += 1;
-      recoveryWasPlaying.current = !v.paused;
-      recoveryPosition.current = Number.isFinite(v.currentTime) ? v.currentTime : 0;
-      v.load();
     }, 20000);
   };
   const [speedOpen, setSpeedOpen] = useState(false);
@@ -391,6 +382,7 @@ export function Player({
     clearAdStartTimeout();
     clearAdStallTimeout();
     const finishedBreak = adBreakTypeRef.current;
+    if (!finishedBreak) return;
     adBreakTypeRef.current = null;
     adPlayingRef.current = false;
     try { imaManagerRef.current?.destroy?.(); } catch { /* ignore cleanup errors */ }
@@ -409,7 +401,14 @@ export function Player({
     clearStall();
     setToast("");
     // Resume immediately; do not wait for a separate canplay event or reload the source.
-    if (v && !v.ended) void v.play().catch(() => setNeedsPlay(true));
+    if (v && !v.ended) {
+      void v.play().catch((error: DOMException) => {
+        if (error.name !== "AbortError" && !adPlayingRef.current && v.paused) {
+          setNeedsPlay(true);
+          setShown(true);
+        }
+      });
+    }
   };
   const failAdBreak = () => {
     clearAdStartTimeout();
@@ -438,6 +437,8 @@ export function Player({
     }
     adBreakTypeRef.current = kind;
     adPlayingRef.current = true;
+    clearStall();
+    setNeedsPlay(false);
     // Wall-clock deadline: progress events or frozen media cannot extend this break.
     adDeadlineRef.current = window.setTimeout(() => {
       if (adPlayingRef.current && adBreakTypeRef.current === kind) failAdBreak();
@@ -680,9 +681,6 @@ export function Player({
             </span>
           </div>
         ) : null}
-        {needsPlay && !adOverlayVisible ? (
-          <button type="button" data-no-ads="true" onClick={() => { const v = videoRef.current; if (v) { setNeedsPlay(false); void v.play().catch(() => setNeedsPlay(true)); } }} className="absolute left-1/2 top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-lg">▶ Tap play to continue</button>
-        ) : null}
         {buffering && !adOverlayVisible && !needsPlay ? (
           <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-md bg-background/85 px-3 py-1.5 text-xs text-foreground">
             Loading...
@@ -698,7 +696,7 @@ export function Player({
       ) : null}
 
       {toast ? <div data-no-ads="true" className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-4 py-2 text-xs font-medium text-white">{toast}</div> : null}
-      <div data-no-ads="true" className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 transition-opacity ${adOverlayVisible ? "hidden" : shown || !playing ? "opacity-100" : "opacity-0"}`}>
+      <div data-no-ads="true" className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 transition-opacity ${adOverlayVisible ? "hidden" : shown || !playing || needsPlay ? "opacity-100" : "opacity-0"}`}>
         <div className="pointer-events-auto flex items-center gap-3 text-white">
           <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
@@ -709,7 +707,7 @@ export function Player({
         </div>
         <div className="pointer-events-auto flex items-center justify-center gap-7 text-white">
           <button type="button" aria-label="Back 10 seconds" title="Back 10 seconds" onClick={() => seekBy(-10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55 disabled:opacity-40"><SkipBack className="size-6"/></button>
-          <button type="button" autoFocus tabIndex={0} aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} className="grid size-16 place-items-center rounded-full bg-black/65 ring-1 ring-white/30 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"><>{playing ? <Pause className="size-8 fill-white"/> : <Play className="size-8 fill-white"/>}</></button>
+          <button type="button" tabIndex={0} aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} className="grid size-16 place-items-center rounded-full bg-black/65 ring-1 ring-white/30 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"><>{playing ? <Pause className="size-8 fill-white"/> : <Play className="size-8 fill-white"/>}</></button>
           <button type="button" aria-label="Forward 10 seconds" title="Forward 10 seconds" onClick={() => seekBy(10)} disabled={locked} className="grid size-12 place-items-center rounded-full bg-black/55 disabled:opacity-40"><SkipForward className="size-6"/></button>
         </div>
         <div className="pointer-events-auto flex flex-col gap-3 text-white">
