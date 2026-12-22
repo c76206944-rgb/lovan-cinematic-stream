@@ -302,7 +302,7 @@ function AppFrame() {
 
   return (
     <div className={`flex min-h-dvh flex-col overflow-x-clip ${pathname === "/" ? "lovan-christmas-home" : ""}`}>
-      {pathname === "/" ? <div className="lovan-christmas-effects" aria-hidden="true"><span className="lovan-snowfall" /><span className="lovan-fairy-lights" /></div> : null}
+      {pathname === "/" ? <div className="lovan-christmas-effects" aria-hidden="true"><div className="lovan-fairy-lights"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div><div className="lovan-snowfall">{Array.from({ length: 18 }, (_, i) => <span key={i}>❄</span>)}</div></div> : null}
       <Header />
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AnnouncementBar />}
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AdSlot placement="banner" />}
