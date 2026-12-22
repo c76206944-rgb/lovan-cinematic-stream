@@ -36,7 +36,8 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)] border-b border-border bg-background/92 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 sm:px-6">
-        <Link to="/" className="font-display text-lg font-semibold tracking-[0.22em] text-primary">
+        <Link to="/" className="lovan-christmas-logo relative font-display text-lg font-semibold tracking-[0.22em] text-primary">
+          <span className="lovan-santa-hat" aria-hidden="true"><span /></span>
           LOVAN
         </Link>
 
