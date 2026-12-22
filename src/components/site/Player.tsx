@@ -106,6 +106,7 @@ export function Player({
   const adStallTimeoutRef = useRef<number | null>(null);
   const [adMessage, setAdMessage] = useState("");
   const [adOverlayVisible, setAdOverlayVisible] = useState(false);
+  const [needsPlay, setNeedsPlay] = useState(false);
   const lastSaved = useRef(0);
   const recoveryPosition = useRef<number | null>(null);
   const startedRef = useRef(false);
@@ -402,7 +403,9 @@ export function Player({
       }
       return;
     }
-    if (v && !v.ended) void v.play().catch(() => setToast("Advert finished. Tap Play to continue."));
+    clearStall();
+    setToast("");
+    if (v && !v.ended) void v.play().catch(() => setNeedsPlay(true));
   };
   const failAdBreak = () => {
     clearAdStartTimeout();
@@ -501,7 +504,7 @@ export function Player({
     const v = videoRef.current;
     if (!v) return;
     if (!preRollRequestedRef.current) { void beginAdBreak("pre"); return; }
-    if (v.paused) void v.play().catch(() => {}); else v.pause();
+    if (v.paused) { setNeedsPlay(false); void v.play().catch(() => setNeedsPlay(true)); } else v.pause();
   };
   const seekBy = (seconds: number) => { if (locked) return; const v = videoRef.current; if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + seconds)); };
   useEffect(() => { const update = () => setClock(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })); update(); const id = window.setInterval(update, 30000); return () => window.clearInterval(id); }, []);
@@ -577,7 +580,7 @@ export function Player({
             }
             if (recoveryWasPlaying.current) {
               recoveryWasPlaying.current = false;
-              void e.currentTarget.play().catch(() => setToast("Tap Play to resume when your connection is ready."));
+              void e.currentTarget.play().catch(() => setNeedsPlay(true));
             }
             recoveryAttempts.current = 0;
           }}
@@ -611,6 +614,7 @@ export function Player({
             }
           }}
           onPause={(e) => { report(e.currentTarget, true); setShown(true); setPlaying(false); }}
+          onPlaying={() => { clearStall(); setNeedsPlay(false); setToast(""); }}
           onPlay={() => {
             if (!startedRef.current) {
               startedRef.current = true;
@@ -665,7 +669,10 @@ export function Player({
             </span>
           </div>
         ) : null}
-        {buffering ? (
+        {needsPlay && !adOverlayVisible ? (
+          <button type="button" data-no-ads="true" onClick={() => { const v = videoRef.current; if (v) { setNeedsPlay(false); void v.play().catch(() => setNeedsPlay(true)); } }} className="absolute left-1/2 top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-lg">▶ Tap play to continue</button>
+        ) : null}
+        {buffering && !adOverlayVisible && !needsPlay ? (
           <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-md bg-background/85 px-3 py-1.5 text-xs text-foreground">
             Loading...
           </div>
