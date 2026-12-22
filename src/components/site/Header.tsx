@@ -34,10 +34,15 @@ const mobileLinks = [
 export function Header() {
   const account = useAccount();
   return (
-    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)] border-b border-border bg-background/92 backdrop-blur-sm">
+    <header className="lovan-festive-header sticky top-0 z-40 pt-[env(safe-area-inset-top)] border-b border-border bg-background/92 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 sm:px-6">
         <Link to="/" className="lovan-christmas-logo relative font-display text-lg font-semibold tracking-[0.22em] text-primary">
-          <span className="lovan-santa-hat" aria-hidden="true"><span /></span>
+          <svg className="lovan-santa-hat" viewBox="0 0 64 48" aria-hidden="true" focusable="false">
+            <path className="lovan-hat-body" d="M8 35C12 19 17 6 30 5c13-1 23 10 25 22l-9 1c-3-8-7-10-11-10 5 5 6 11 6 18Z" />
+            <path className="lovan-hat-fold" d="M30 8c-6 8-8 16-8 25h-9C16 20 20 10 30 8Z" />
+            <rect className="lovan-hat-fur" x="5" y="31" width="40" height="12" rx="6" />
+            <circle className="lovan-hat-fur" cx="53" cy="29" r="8" />
+          </svg>
           LOVAN
         </Link>
 

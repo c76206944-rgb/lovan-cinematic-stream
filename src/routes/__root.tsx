@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { ChristmasEffects } from "@/components/site/ChristmasEffects";
 import { Header, MobileNav } from "@/components/site/Header";
 import { AdSlot } from "@/components/site/AdSlot";
 import { Footer } from "@/components/site/Footer";
@@ -301,8 +302,8 @@ function AppFrame() {
   }, [pathname]);
 
   return (
-    <div className={`flex min-h-dvh flex-col overflow-x-clip ${pathname === "/" ? "lovan-christmas-home" : ""}`}>
-      {pathname === "/" ? <div className="lovan-christmas-effects" aria-hidden="true"><div className="lovan-fairy-lights"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div><div className="lovan-snowfall">{Array.from({ length: 18 }, (_, i) => <span key={i}>❄</span>)}</div></div> : null}
+    <div className={`flex min-h-dvh flex-col overflow-x-clip ${pathname === "/" || pathname === "/home" ? "lovan-christmas-home" : ""}`}>
+      {pathname === "/" || pathname === "/home" ? <ChristmasEffects /> : null}
       <Header />
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AnnouncementBar />}
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AdSlot placement="banner" />}
