@@ -104,6 +104,7 @@ export function Player({
   const adPlayingRef = useRef(false);
   const adStartTimeoutRef = useRef<number | null>(null);
   const adStallTimeoutRef = useRef<number | null>(null);
+  const adDeadlineRef = useRef<number | null>(null);
   const [adMessage, setAdMessage] = useState("");
   const [adOverlayVisible, setAdOverlayVisible] = useState(false);
   const [needsPlay, setNeedsPlay] = useState(false);
@@ -385,6 +386,8 @@ export function Player({
     adStallTimeoutRef.current = null;
   };
   const resumeAfterAd = () => {
+    if (adDeadlineRef.current !== null) window.clearTimeout(adDeadlineRef.current);
+    adDeadlineRef.current = null;
     clearAdStartTimeout();
     clearAdStallTimeout();
     const finishedBreak = adBreakTypeRef.current;
@@ -435,6 +438,10 @@ export function Player({
     }
     adBreakTypeRef.current = kind;
     adPlayingRef.current = true;
+    // Wall-clock deadline: progress events or frozen media cannot extend this break.
+    adDeadlineRef.current = window.setTimeout(() => {
+      if (adPlayingRef.current && adBreakTypeRef.current === kind) failAdBreak();
+    }, 60000);
     setAdOverlayVisible(true);
     video.pause();
     // Keep the content source attached so the browser can buffer during the ad.
@@ -499,6 +506,8 @@ export function Player({
   };
   useEffect(() => () => {
     clearAdStartTimeout();
+    clearAdStallTimeout();
+    if (adDeadlineRef.current !== null) window.clearTimeout(adDeadlineRef.current);
     try { imaManagerRef.current?.destroy?.(); } catch { /* ignore cleanup errors */ }
   }, []);
   const togglePlay = () => {
@@ -689,7 +698,7 @@ export function Player({
       ) : null}
 
       {toast ? <div data-no-ads="true" className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-4 py-2 text-xs font-medium text-white">{toast}</div> : null}
-      <div data-no-ads="true" className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 transition-opacity ${shown || !playing ? "opacity-100" : "opacity-0"}`}>
+      <div data-no-ads="true" className={`pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 transition-opacity ${adOverlayVisible ? "hidden" : shown || !playing ? "opacity-100" : "opacity-0"}`}>
         <div className="pointer-events-auto flex items-center gap-3 text-white">
           <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
