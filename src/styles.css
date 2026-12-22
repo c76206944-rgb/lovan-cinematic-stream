@@ -184,7 +184,7 @@ lovable-badge {
 }
 
 
-/* Temporary LOVAN Christmas homepage atmosphere. Kept off the player and admin. */
+/* Christmas homepage decorations: lightweight CSS, no external images or scripts. */
 .lovan-christmas-home {
   position: relative;
   isolation: isolate;
@@ -196,82 +196,130 @@ lovable-badge {
   overflow: hidden;
   pointer-events: none;
 }
-.lovan-snowfall,
-.lovan-snowfall::before,
-.lovan-snowfall::after {
-  position: absolute;
-  inset: -180px 0 0;
-  display: block;
-  content: "";
-  pointer-events: none;
-  background-repeat: repeat;
-  will-change: transform;
-}
-.lovan-snowfall {
-  opacity: .52;
-  background-image:
-    radial-gradient(2px 2px at 24px 36px, rgba(255,255,255,.88) 98%, transparent),
-    radial-gradient(1.5px 1.5px at 112px 94px, rgba(255,255,255,.72) 98%, transparent),
-    radial-gradient(2px 2px at 168px 142px, rgba(255,255,255,.8) 98%, transparent);
-  background-size: 210px 210px;
-  animation: lovan-snow-drift 18s linear infinite;
-}
-.lovan-snowfall::before {
-  opacity: .58;
-  background-image:
-    radial-gradient(1.5px 1.5px at 42px 68px, rgba(255,255,255,.85) 98%, transparent),
-    radial-gradient(2.5px 2.5px at 154px 28px, rgba(255,255,255,.7) 98%, transparent),
-    radial-gradient(1px 1px at 92px 164px, rgba(255,255,255,.9) 98%, transparent);
-  background-size: 270px 270px;
-  animation: lovan-snow-drift 26s linear infinite;
-}
-.lovan-snowfall::after {
-  opacity: .38;
-  background-image:
-    radial-gradient(3px 3px at 76px 44px, rgba(255,255,255,.8) 98%, transparent),
-    radial-gradient(2px 2px at 194px 124px, rgba(255,255,255,.7) 98%, transparent);
-  background-size: 330px 330px;
-  animation: lovan-snow-drift 34s linear infinite;
-}
 .lovan-fairy-lights {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
+  height: 48px;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  padding: 0 2.5%;
+  background: none;
+}
+.lovan-fairy-lights::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 0;
+  right: 0;
+  height: 13px;
+  border-top: 2px solid rgba(224, 205, 158, .75);
+  border-radius: 50% 50% 0 0;
+  filter: drop-shadow(0 1px 2px rgba(255,255,255,.18));
+}
+.lovan-fairy-lights i {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 13px;
   height: 19px;
-  opacity: .78;
-  background:
-    radial-gradient(4px 5px at 4% 12px, #f7d78b 95%, transparent),
-    radial-gradient(4px 5px at 12% 14px, #e9a3a0 95%, transparent),
-    radial-gradient(4px 5px at 20% 11px, #f7d78b 95%, transparent),
-    radial-gradient(4px 5px at 29% 14px, #b7d6bd 95%, transparent),
-    radial-gradient(4px 5px at 38% 11px, #f7d78b 95%, transparent),
-    radial-gradient(4px 5px at 47% 14px, #e9a3a0 95%, transparent),
-    radial-gradient(4px 5px at 56% 11px, #f7d78b 95%, transparent),
-    radial-gradient(4px 5px at 65% 14px, #b7d6bd 95%, transparent),
-    radial-gradient(4px 5px at 74% 11px, #f7d78b 95%, transparent),
-    radial-gradient(4px 5px at 83% 14px, #e9a3a0 95%, transparent),
-    radial-gradient(4px 5px at 92% 11px, #f7d78b 95%, transparent),
-    linear-gradient(180deg, transparent 0 7px, rgba(218,190,132,.34) 7px 8px, transparent 8px);
-  filter: drop-shadow(0 1px 5px rgba(245,190,95,.35));
-  animation: lovan-lights-twinkle 3.8s ease-in-out infinite alternate;
+  margin-top: 9px;
+  border-radius: 45% 45% 55% 55%;
+  background: #ffd66b;
+  box-shadow: 0 0 7px 3px rgba(255, 210, 95, .72), 0 0 18px 5px rgba(255, 196, 75, .42);
+  animation: lovan-bulb-glow 1.8s ease-in-out infinite alternate;
 }
-@keyframes lovan-snow-drift {
-  from { transform: translate3d(0, -120px, 0); }
-  to { transform: translate3d(22px, 210px, 0); }
+.lovan-fairy-lights i:nth-child(4n + 1) { background: #ff6262; box-shadow: 0 0 8px 3px rgba(255, 75, 75, .72), 0 0 18px 5px rgba(255, 75, 75, .35); animation-delay: -.7s; }
+.lovan-fairy-lights i:nth-child(4n + 2) { background: #75e6a1; box-shadow: 0 0 8px 3px rgba(80, 230, 145, .7), 0 0 18px 5px rgba(80, 230, 145, .35); animation-delay: -.3s; }
+.lovan-fairy-lights i:nth-child(4n + 3) { background: #78c9ff; box-shadow: 0 0 8px 3px rgba(90, 185, 255, .72), 0 0 18px 5px rgba(90, 185, 255, .35); animation-delay: -1.1s; }
+.lovan-fairy-lights i:nth-child(4n) { animation-delay: -.9s; }
+.lovan-snowfall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
-@keyframes lovan-lights-twinkle {
-  from { opacity: .48; }
-  to { opacity: .92; }
+.lovan-snowfall span {
+  position: absolute;
+  top: -8vh;
+  left: calc((var(--flake, 1) * 7.3%) - 2%);
+  color: rgba(255,255,255,.92);
+  font-size: 19px;
+  line-height: 1;
+  text-shadow: 0 0 7px rgba(255,255,255,.8);
+  animation: lovan-snowflake-fall 12s linear infinite;
+  animation-delay: calc(var(--flake, 1) * -1.3s);
+}
+.lovan-snowfall span:nth-child(1) { --flake: 1; font-size: 13px; }
+.lovan-snowfall span:nth-child(2) { --flake: 2; font-size: 22px; }
+.lovan-snowfall span:nth-child(3) { --flake: 3; font-size: 16px; }
+.lovan-snowfall span:nth-child(4) { --flake: 4; font-size: 12px; }
+.lovan-snowfall span:nth-child(5) { --flake: 5; font-size: 24px; }
+.lovan-snowfall span:nth-child(6) { --flake: 6; font-size: 15px; }
+.lovan-snowfall span:nth-child(7) { --flake: 7; font-size: 19px; }
+.lovan-snowfall span:nth-child(8) { --flake: 8; font-size: 13px; }
+.lovan-snowfall span:nth-child(9) { --flake: 9; font-size: 21px; }
+.lovan-snowfall span:nth-child(10) { --flake: 10; font-size: 14px; }
+.lovan-snowfall span:nth-child(11) { --flake: 11; font-size: 18px; }
+.lovan-snowfall span:nth-child(12) { --flake: 12; font-size: 12px; }
+.lovan-snowfall span:nth-child(13) { --flake: 13; font-size: 23px; }
+.lovan-snowfall span:nth-child(14) { --flake: 14; font-size: 15px; }
+.lovan-snowfall span:nth-child(15) { --flake: 15; font-size: 18px; }
+.lovan-snowfall span:nth-child(16) { --flake: 16; font-size: 13px; }
+.lovan-snowfall span:nth-child(17) { --flake: 17; font-size: 21px; }
+.lovan-snowfall span:nth-child(18) { --flake: 18; font-size: 16px; }
+.lovan-christmas-logo { display: inline-flex; align-items: center; }
+.lovan-santa-hat {
+  position: absolute;
+  width: 23px;
+  height: 17px;
+  top: -12px;
+  left: 28px;
+  z-index: 2;
+  transform: rotate(17deg);
+  border-radius: 80% 10% 0 0;
+  background: linear-gradient(145deg, #ff5555, #b51020 75%);
+  clip-path: polygon(0 100%, 20% 42%, 100% 0, 76% 100%);
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.45));
+}
+.lovan-santa-hat::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  border-radius: 8px;
+  background: #fff8e9;
+  clip-path: none;
+}
+.lovan-santa-hat span {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  right: -1px;
+  top: -2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(255,255,255,.8);
+}
+@keyframes lovan-snowflake-fall {
+  0% { transform: translate3d(0, -5vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: .95; }
+  90% { opacity: .85; }
+  100% { transform: translate3d(35px, 115vh, 0) rotate(260deg); opacity: 0; }
+}
+@keyframes lovan-bulb-glow {
+  from { opacity: .68; filter: brightness(.85); transform: scale(.9); }
+  to { opacity: 1; filter: brightness(1.3); transform: scale(1.08); }
 }
 @media (max-width: 640px) {
-  .lovan-snowfall { opacity: .38; background-size: 260px 260px; }
-  .lovan-snowfall::before { opacity: .34; }
-  .lovan-snowfall::after { display: none; }
+  .lovan-fairy-lights { height: 39px; }
+  .lovan-fairy-lights i { width: 10px; height: 15px; }
+  .lovan-snowfall span { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lovan-snowfall,
-  .lovan-snowfall::before,
-  .lovan-snowfall::after,
-  .lovan-fairy-lights { animation: none !important; }
+  .lovan-snowfall span,
+  .lovan-fairy-lights i { animation: none !important; }
 }
