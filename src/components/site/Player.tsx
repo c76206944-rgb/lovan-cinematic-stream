@@ -405,6 +405,7 @@ export function Player({
     }
     clearStall();
     setToast("");
+    // Resume immediately; do not wait for a separate canplay event or reload the source.
     if (v && !v.ended) void v.play().catch(() => setNeedsPlay(true));
   };
   const failAdBreak = () => {
@@ -436,6 +437,7 @@ export function Player({
     adPlayingRef.current = true;
     setAdOverlayVisible(true);
     video.pause();
+    // Keep the content source attached so the browser can buffer during the ad.
     setAdMessage("Your film is getting ready. Please wait while we play a short advert.");
     adStartTimeoutRef.current = window.setTimeout(() => {
       if (adPlayingRef.current) failAdBreak();
@@ -549,7 +551,7 @@ export function Player({
           src={src}
           crossOrigin={corsOk ? "anonymous" : undefined}
           playsInline
-          preload="metadata"
+          preload="auto"
           controlsList="nodownload"
           onContextMenu={(e) => e.preventDefault()}
           onError={(e) => {
