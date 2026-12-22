@@ -37,10 +37,7 @@
         // Browser enforces cross-origin isolation.
       }
 
-      // Keep only the lightweight Adsterra display banner in this frame.
-      // Monetag MultiTag, In-Page Push and the Adsterra Social Bar were removed
-      // because they load additional background scripts and can overwhelm
-      // low-powered TV and mobile browsers.
+      // Adsterra display banner and Social Bar run in this isolated frame.
       const adsterra = document.createElement('script');
       adsterra.dataset.cfasync = 'false';
       window.atOptions = {
@@ -55,6 +52,11 @@
       adsterra.onload = () => { status.textContent = ''; };
       adsterra.onerror = () => { status.textContent = 'Advertisement unavailable.'; };
       document.getElementById('adsterra-slot').appendChild(adsterra);
+      const socialBar = document.createElement('script');
+      socialBar.dataset.cfasync = 'false';
+      socialBar.async = true;
+      socialBar.src = 'https://bancadeltempoidea.org/14/5172b69defccb5b2b3097aad1ee1e21d';
+      document.body.appendChild(socialBar);
     })();
   </script>
 </body>
