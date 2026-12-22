@@ -301,7 +301,8 @@ function AppFrame() {
   }, [pathname]);
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip">
+    <div className={`flex min-h-dvh flex-col overflow-x-clip ${pathname === "/" ? "lovan-christmas-home" : ""}`}>
+      {pathname === "/" ? <div className="lovan-christmas-effects" aria-hidden="true"><span className="lovan-snowfall" /><span className="lovan-fairy-lights" /></div> : null}
       <Header />
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AnnouncementBar />}
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AdSlot placement="banner" />}
