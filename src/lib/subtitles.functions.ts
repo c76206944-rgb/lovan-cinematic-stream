@@ -390,7 +390,7 @@ export const searchViewerSubtitles = createServerFn({ method: "POST" })
     const row = await getPublishedSubtitleTitle(data.titleId);
     const query = row.kind === "series" ? (row.series_name || row.name) : row.name;
     const params = new URLSearchParams({ query, languages: "en", order_by: "download_count" });
-    if (row.year) params.set("year", String(row.year));
+    if (row.kind !== "series" && row.year) params.set("year", String(row.year));
     if (row.kind === "series" && row.season != null) params.set("season_number", String(row.season));
     if (row.kind === "series" && row.episode != null) params.set("episode_number", String(row.episode));
     const res = await fetch(`${OS_BASE}/subtitles?${params}`, { headers: osHeaders(), signal: AbortSignal.timeout(12000) });
@@ -409,7 +409,7 @@ export const downloadViewerSubtitle = createServerFn({ method: "POST" })
     const row = await getPublishedSubtitleTitle(data.titleId);
     const query = row.kind === "series" ? (row.series_name || row.name) : row.name;
     const params = new URLSearchParams({ query, languages: "en" });
-    if (row.year) params.set("year", String(row.year));
+    if (row.kind !== "series" && row.year) params.set("year", String(row.year));
     if (row.kind === "series" && row.season != null) params.set("season_number", String(row.season));
     if (row.kind === "series" && row.episode != null) params.set("episode_number", String(row.episode));
     const check = await fetch(`${OS_BASE}/subtitles?${params}`, { headers: osHeaders(), signal: AbortSignal.timeout(12000) });
