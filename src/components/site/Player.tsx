@@ -137,7 +137,15 @@ export function Player({
     stallTimer.current = window.setTimeout(() => {
       stallTimer.current = null;
       if (!v.paused && !v.ended && v.readyState < 3 && !adPlayingRef.current) {
-        setToast("Still loading. You can pause or try Play again.");
+        if (recoveryAttempts.current < 2 && onLinkExpired) {
+          recoveryAttempts.current += 1;
+          recoveryPosition.current = v.currentTime;
+          recoveryWasPlaying.current = true;
+          setToast("Reconnecting…");
+          onLinkExpired(v.currentTime);
+        } else {
+          setToast("Still loading. Please pause and try Play again.");
+        }
       }
     }, 20000);
   };
