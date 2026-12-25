@@ -20,7 +20,7 @@ export default defineConfig({
       manifest: false,
       devOptions: { enabled: false },
       // Generate after the client files have been written, not during SSR.
-      integration: { closeBundleOrder: "pre" },
+      integration: { closeBundleOrder: "post" },
       workbox: {
         globDirectory: "dist/client",
         globPatterns: ["**/*.{js,css,html}", "icon-*.png", "favicon.png"],
