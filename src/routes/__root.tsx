@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { LovanIntro } from "@/components/site/LovanIntro";
 import { ChristmasEffects } from "@/components/site/ChristmasEffects";
 import { Header, MobileNav } from "@/components/site/Header";
 import { AdSlot } from "@/components/site/AdSlot";
@@ -325,6 +326,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AccountProvider>
+        <LovanIntro />
         <AppFrame />
       </AccountProvider>
     </QueryClientProvider>
