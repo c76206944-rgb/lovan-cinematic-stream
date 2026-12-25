@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { LovanIntro } from "./components/site/LovanIntro";
 import { DownloadsView } from "./components/site/DownloadsView";
 import "./styles.css";
 
@@ -8,6 +9,7 @@ export function mountOfflineApp() {
   if (!root) return;
   createRoot(root).render(
   <div className="min-h-dvh bg-background text-foreground">
+    <LovanIntro />
     <header className="border-b border-border px-4 py-5 sm:px-6">
       <a href="/home" className="font-display text-xl font-semibold text-primary">LOVAN</a>
     </header>
