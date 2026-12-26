@@ -309,18 +309,16 @@ export function Player({
     // here avoids cross-origin fetch/CORS failures on mobile browsers.
     const entries = tracks.map((track) => [track.lang, parseSubtitleCues(track.content)] as const);
     setCueTracks(Object.fromEntries(entries));
+    // Never re-enable captions on a track refresh after the viewer chose Off.
     const saved = localStorage.getItem("lovan-subtitle");
-    if (saved === "off") return;
-    const selected = tracks.find((track) => track.lang.toLowerCase() === saved?.toLowerCase())
-      ?? tracks.find((track) => track.lang.slice(0, 2).toLowerCase() === "en")
-      ?? tracks[0];
-    if (selected) setSubtitle(selected.lang);
+    if (saved === "off" || subtitle === "off") return;
+    if (!tracks.some(track => track.lang.toLowerCase() === subtitle.toLowerCase())) setSubtitle("off");
   }, [tracks]);
 
   const chooseSubtitle = (lang: string) => {
     setSubtitle(lang);
     setSubOpen(false);
-    localStorage.setItem("lovan-subtitle", lang);
+    try { localStorage.setItem("lovan-subtitle", lang); } catch { /* state still works */ }
   };
 
   const activeTrackCues = Object.entries(cueTracks).find(([lang]) => lang.toLowerCase() === subtitle.toLowerCase())?.[1] ?? [];
@@ -810,7 +808,8 @@ export function Player({
             <div className="max-h-64 overflow-y-auto rounded-md border border-border bg-background p-1">
               <button
                 type="button"
-                onClick={() => chooseSubtitle("off")}
+                aria-pressed={subtitle === "off"}
+                onClick={(event) => { event.stopPropagation(); chooseSubtitle("off"); }}
                 className={`flex min-h-12 w-full items-center rounded px-4 py-3 text-left text-sm font-semibold touch-manipulation ${subtitle === "off" ? "bg-primary/15 text-primary" : "text-foreground hover:bg-surface"}`}
               >
                 Off
