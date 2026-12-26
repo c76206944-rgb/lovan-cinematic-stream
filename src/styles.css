@@ -184,53 +184,7 @@ lovable-badge {
 }
 
 
-/* Festive Cinema & Gold: decorative, non-interactive snowfall. */
-:root {
-  --holiday-crimson: oklch(0.57 0.21 18);
-  --holiday-crimson-light: oklch(0.68 0.19 20);
-  --holiday-gold: oklch(0.83 0.13 83);
-  --holiday-snow: oklch(0.98 0.008 85);
-}
-.lovan-christmas-home { position: relative; isolation: isolate; }
-.lovan-festive-header {
-  border-bottom-color: color-mix(in oklab, var(--holiday-gold) 28%, var(--border));
-  background-image: linear-gradient(105deg, color-mix(in oklab, var(--holiday-crimson) 8%, transparent), transparent 45%, color-mix(in oklab, var(--holiday-gold) 5%, transparent));
-}
-.lovan-christmas-home main > section:first-child::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at top right, color-mix(in oklab, var(--holiday-crimson) 12%, transparent), transparent 60%);
-  z-index: -1;
-}
-.lovan-christmas-effects { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
-.lovan-fairy-lights { position: absolute; top: calc(64px + env(safe-area-inset-top, 0px)); inset-inline: 0; height: 96px; --bulb-red: #ef3e50; --bulb-red-dark: #800d24; --bulb-green: #66b77c; --bulb-green-dark: #12412c; --bulb-white: #fff2cd; --bulb-white-dark: #bd9566; }
-.lovan-fairy-lights svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.lovan-light-wire { fill: none; stroke: #193c2f; stroke-width: 3; }
-.lovan-light-wire-twist { fill: none; stroke: #638476; stroke-width: 1; }
-.lovan-bulb-socket { fill: #214535; stroke: #869788; stroke-width: .6; }
-.lovan-bulb-red { filter: drop-shadow(0 0 5px #ef3e5080); }
-.lovan-bulb-green { filter: drop-shadow(0 0 5px #66b77c80); }
-.lovan-bulb-white { filter: drop-shadow(0 0 5px #fff2cd80); }
-.lovan-bulb-shine { fill: none; stroke: #fff9e6; stroke-opacity: .65; stroke-width: 2; stroke-linecap: round; }
-.lovan-snowfall { position: absolute; inset: 0; overflow: hidden; }
-.lovan-snowfall span { position: absolute; top: -48px; left: var(--snow-left); width: var(--snow-size); height: var(--snow-size); color: var(--holiday-snow); opacity: var(--snow-opacity); animation: lovan-natural-snow var(--snow-duration) var(--snow-delay) linear infinite; animation-play-state: paused; }
-.lovan-snowfall span svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; animation: lovan-crystal-turn var(--snow-duration) var(--snow-delay) linear infinite; animation-play-state: paused; }
-.lovan-snowfall span:nth-child(4n) { filter: blur(.5px); }
-.lovan-christmas-effects[data-snowing="true"] .lovan-snowfall span, .lovan-christmas-effects[data-snowing="true"] .lovan-snowfall span svg { animation-play-state: running; }
-.lovan-christmas-effects[data-snowing="false"] .lovan-snowfall { visibility: hidden; }
-.lovan-snow-control { pointer-events: auto; position: absolute; top: calc(100px + env(safe-area-inset-top, 0px)); right: 16px; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; border: 1px solid color-mix(in oklab, var(--holiday-gold) 35%, var(--border)); border-radius: 999px; background: var(--background); color: var(--foreground); font: 500 12px var(--font-sans); cursor: pointer; }
-.lovan-snow-control:hover { border-color: var(--holiday-gold); }
-.lovan-snow-control span { color: var(--holiday-gold); }
-.lovan-christmas-logo { display: inline-flex; align-items: center; flex-shrink: 0; }
-.lovan-santa-hat { position: absolute; width: 35px; height: 27px; top: -17px; left: -9px; z-index: 2; transform: rotate(-14deg); overflow: visible; filter: drop-shadow(0 2px 2px color-mix(in oklab, var(--background) 70%, transparent)); }
-.lovan-hat-body { fill: var(--holiday-crimson); }
-.lovan-hat-fold { fill: var(--holiday-crimson-light); }
-.lovan-hat-fur { fill: var(--holiday-snow); }
-@keyframes lovan-crystal-turn { from { transform: rotate(0); } to { transform: rotate(var(--snow-turn)); } }
-@keyframes lovan-natural-snow { from { transform: translate3d(0, -48px, 0); } to { transform: translate3d(var(--snow-drift), calc(100dvh + 96px), 0); } }
-@media (max-width: 640px) { .lovan-snowfall span:nth-child(n+29) { display: none; } .lovan-snow-control { right: 12px; } }
-@media (prefers-reduced-motion: reduce) { .lovan-snowfall span, .lovan-snowfall span svg { animation: none !important; } }
-
-@media (max-width: 640px) { .lovan-fairy-lights { height: 70px; width: 200%; left: -50%; } }
+/* Hide seasonal decorations without affecting the site layout. */
+.lovan-christmas-effects, .lovan-santa-hat, .lovan-snow-control { display: none !important; }
+.lovan-festive-header { border-bottom-color: var(--border); background-image: none; }
+.lovan-christmas-home main > section:first-child::after { content: none; }
