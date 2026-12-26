@@ -706,7 +706,7 @@ export function Player({
         <div className="pointer-events-auto flex items-center gap-3 text-white">
           <button type="button" aria-label="Close player" onClick={() => void leave()} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><ChevronDown className="size-5"/></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title || "LOVAN"}{episodeLabel ? ` · ${episodeLabel}` : ""}</span>
-          {titleId ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : tracks.length ? <button type="button" onClick={() => setSubOpen(v => !v)} disabled={locked} className="grid size-11 place-items-center rounded-full bg-black/55 text-xs font-bold disabled:opacity-40">CC</button> : null}
+          {(titleId || tracks.length > 0) && !adOverlayVisible ? <button type="button" aria-label="Subtitles" aria-expanded={subOpen} aria-controls="lovan-subtitle-menu" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); wake(); setSubOpen(v => !v); }} disabled={locked} className="relative z-[120] grid size-11 place-items-center rounded-full bg-black/75 text-xs font-bold touch-manipulation disabled:opacity-40" style={{pointerEvents:"auto", touchAction:"manipulation"}}>CC</button> : null}
           <button type="button" onClick={() => full ? void leaveFullscreen() : void goFullscreen()} disabled={locked} aria-label={full ? "Exit full screen" : "Full screen"} className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40">{full ? <Minimize2 className="size-5"/> : <Maximize2 className="size-5"/>}</button>
           <button type="button" onClick={() => { setAudioOpen(v => !v); setSpeedOpen(false); setPictureOpen(false); }} disabled={locked} aria-label="More player options" className="grid size-11 place-items-center rounded-full bg-black/55 disabled:opacity-40"><MoreVertical className="size-5"/></button>
           {full ? <span className="hidden items-center gap-1 text-xs sm:inline-flex">{clock}<BatteryFull className="size-4"/>{batteryLevel !== null ? `${batteryLevel}%` : ""}</span> : null}
@@ -735,7 +735,7 @@ export function Player({
           </div>
         </div>
       </div>
-      <div style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingLeft: "max(0.5rem, env(safe-area-inset-left))", paddingRight: "max(0.5rem, env(safe-area-inset-right))" }} className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 transition-opacity duration-300 motion-reduce:transition-none sm:p-3 ${shown || speedOpen || subOpen || audioOpen || pictureOpen ? "opacity-100" : "invisible opacity-0"}`}>
+      <div style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingLeft: "max(0.5rem, env(safe-area-inset-left))", paddingRight: "max(0.5rem, env(safe-area-inset-right))" }} className={`pointer-events-none absolute inset-x-0 top-0 z-[110] flex items-start justify-between gap-2 p-2 transition-opacity duration-300 motion-reduce:transition-none sm:p-3 ${shown || speedOpen || subOpen || audioOpen || pictureOpen ? "opacity-100" : "invisible opacity-0"}`}>
         <div className="flex min-w-0 max-w-[45%] flex-col items-start gap-1">
         </div>
         <div className="pointer-events-auto flex min-w-0 flex-col items-end gap-2">
@@ -804,11 +804,11 @@ export function Player({
             </div>
           ) : null}
           {subOpen ? (
-            <div className="max-h-64 overflow-y-auto rounded-md border border-border bg-background p-1">
+            <div id="lovan-subtitle-menu" role="group" aria-label="Subtitle options" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{pointerEvents:"auto", touchAction:"pan-y"}} className="relative z-[120] pointer-events-auto max-h-64 min-w-48 overflow-y-auto overscroll-contain rounded-md border border-border bg-background p-2 shadow-xl">
               <button
                 type="button"
                 aria-pressed={subtitle === "off"}
-                onClick={(event) => { event.stopPropagation(); chooseSubtitle("off"); }}
+                onClick={(event) => { event.preventDefault(); event.stopPropagation(); chooseSubtitle("off"); wake(); }}
                 className={`flex min-h-12 w-full items-center rounded px-4 py-3 text-left text-sm font-semibold touch-manipulation ${subtitle === "off" ? "bg-primary/15 text-primary" : "text-foreground hover:bg-surface"}`}
               >
                 Off
