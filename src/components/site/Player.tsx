@@ -156,7 +156,6 @@ export function Player({
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [onlineSearched, setOnlineSearched] = useState(false);
   const [subtitle, setSubtitle] = useState<string>("off");
-  const [subtitleDelay, setSubtitleDelay] = useState(0);
   // Fit shows the whole picture; Full fills the screen while keeping the subtitle zone visible; Stretch fills without cropping.
   const [fit, setFit] = useState<"fit" | "full" | "stretch">("fit");
   const [locked, setLocked] = useState(false);
@@ -322,7 +321,7 @@ export function Player({
   };
 
   const activeTrackCues = Object.entries(cueTracks).find(([lang]) => lang.toLowerCase() === subtitle.toLowerCase())?.[1] ?? [];
-  const activeCue = subtitle === "off" ? "" : activeTrackCues.find((cue) => currentTime - subtitleDelay >= cue.start && currentTime - subtitleDelay < cue.end)?.text ?? "";
+  const activeCue = subtitle === "off" ? "" : activeTrackCues.find((cue) => currentTime >= cue.start && currentTime < cue.end)?.text ?? "";
 
   const readAudio = () => {
     const list = (videoRef.current as (HTMLVideoElement & { audioTracks?: AudioTrackList }) | null)?.audioTracks;
@@ -814,12 +813,6 @@ export function Player({
               >
                 Off
               </button>
-              <div className="flex min-h-12 items-center gap-2 border-y border-border py-2">
-                <button type="button" aria-label="Show subtitles earlier" onClick={() => setSubtitleDelay(d => Math.max(-60, d - 1))} className="min-h-11 min-w-11 rounded border text-lg touch-manipulation">−</button>
-                <span className="flex-1 text-center text-xs" aria-live="polite">Delay: {subtitleDelay}s</span>
-                <button type="button" aria-label="Show subtitles later" onClick={() => setSubtitleDelay(d => Math.min(60, d + 1))} className="min-h-11 min-w-11 rounded border text-lg touch-manipulation">+</button>
-                <button type="button" onClick={() => setSubtitleDelay(0)} className="min-h-11 rounded px-2 text-xs touch-manipulation">Reset</button>
-              </div>
               {tracks.map((t) => (
                 <button
                   key={t.lang}
