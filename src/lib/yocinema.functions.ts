@@ -28,13 +28,15 @@ async function authorize(token: string) {
 }
 
 async function request(path: string, init: RequestInit = {}) {
-  const key = process.env.YOCINEMA_API_KEY;
+  // Vercel secrets are sometimes pasted with surrounding whitespace or a
+  // "Bearer " prefix. Normalize once, then send both documented auth forms.
+  const key = (process.env.YOCINEMA_API_KEY ?? "").trim().replace(/^Bearer\\s+/i, "").replace(/^["']|["']$/g, "");
   if (!key) throw new Error("YoCinema API key is missing from the production environment.");
   let response: Response;
   try {
     response = await fetch(base + path, {
       ...init,
-      headers: { "X-API-Key": key, Accept: "application/json", ...init.headers },
+      headers: { "X-API-Key": key, Authorization: "Bearer " + key, Accept: "application/json", ...init.headers },
       cache: "no-store",
       signal: AbortSignal.timeout(20000),
     });
