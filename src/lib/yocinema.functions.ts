@@ -268,7 +268,7 @@ export const importUgandaTranslatedTitle = createServerFn({ method: "POST" })
       published: data.publish,
       archived: false,
       premium: false,
-      ad_enabled: false,
+      ad_enabled: true,
       ad_placements: [],
       ad_cues: "",
       ad_notes: "",
