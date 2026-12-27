@@ -68,12 +68,11 @@ export const getUgandaTranslatedPlayback = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => auth.extend({ id, season: z.number().int().min(1).max(999).optional(), episode: z.number().int().min(1).max(9999).optional() }).refine(v => (v.season === undefined) === (v.episode === undefined)).parse(v))
   .handler(async ({ data }) => {
     await authorize(data.accessToken);
-    const result = await request("/movies/" + encodeURIComponent(data.id) + "/stream-token", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    const token = text(result.streamToken);
-    if (!token) throw new Error("Unable to start translated playback.");
-    const path = "/movies/" + encodeURIComponent(data.id) + (data.season ? "/episodes/" + data.season + "/" + data.episode : "") + "/play";
-    const url = new URL(base + path);
-    url.searchParams.set("type", "translated");
-    url.searchParams.set("streamToken", token);
+    const root = "/movies/" + encodeURIComponent(data.id);
+    const path = data.season !== undefined ? root + "/episodes/" + data.season + "/" + data.episode + "/stream" : root + "/stream";
+    const result = await request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "translated" }) });
+    let url: URL;
+    try { url = new URL(text(result.streamUrl), base + "/"); } catch { throw new Error("Unable to start translated playback."); }
+    if (url.protocol !== "https:" || url.hostname !== new URL(base).hostname) throw new Error("Invalid translated playback URL.");
     return { url: url.href };
   });
