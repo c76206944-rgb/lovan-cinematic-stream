@@ -277,8 +277,13 @@ export const importUgandaTranslatedTitle = createServerFn({ method: "POST" })
       translated_for_uganda: true,
       created_by: userId,
     };
+    // Deduplicate the provider payload itself before writing. Some APIs repeat
+    // an episode in both the season and top-level episode collections.
+    const uniqueEpisodes = normalizedEpisodes.filter((ep, index, all) =>
+      all.findIndex(other => other.season === ep.season && other.episode === ep.episode) === index
+    );
     const rows = isSeries
-      ? normalizedEpisodes.map(ep => ({
+      ? uniqueEpisodes.map(ep => ({
           ...common,
           name: ep.title || title.title,
           kind: "series",
@@ -300,12 +305,37 @@ export const importUgandaTranslatedTitle = createServerFn({ method: "POST" })
           episode_title: "",
           video_path: "yocinema|" + title.id + "|movie",
         }];
+
+    // The database's canonical uniqueness rule is (case-insensitive
+    // series_name, season, episode), not provider video_path. Respect it so
+    // an existing manually uploaded/imported episode is never overwritten.
+    const occupiedEpisodeKeys = new Set<string>();
+    if (isSeries) {
+      const { data: existingEpisodes, error: episodeLookupError } = await supabaseAdmin
+        .from("catalog_titles")
+        .select("series_name,season,episode")
+        .eq("kind", "series")
+        .ilike("series_name", title.title);
+      if (episodeLookupError) throw new Error("Could not check existing series episodes: " + episodeLookupError.message);
+      for (const row of existingEpisodes ?? []) {
+        occupiedEpisodeKeys.add(String(row.season) + ":" + String(row.episode));
+      }
+    }
+
     const paths = rows.map(row => row.video_path);
     const { data: existing, error: lookupError } = await supabaseAdmin
       .from("catalog_titles").select("video_path").in("video_path", paths);
     if (lookupError) throw new Error("Could not check existing imported titles: " + lookupError.message);
     const existingPaths = new Set((existing ?? []).map((r: any) => r.video_path));
-    const fresh = rows.filter(row => !existingPaths.has(row.video_path));
+    const fresh = rows.filter(row => {
+      if (existingPaths.has(row.video_path)) return false;
+      if (isSeries) {
+        const key = String(row.season) + ":" + String(row.episode);
+        if (occupiedEpisodeKeys.has(key)) return false;
+        occupiedEpisodeKeys.add(key);
+      }
+      return true;
+    });
     if (!fresh.length) return { imported: 0, existing: rows.length, title: title.title, kind: isSeries ? "series" : "movie" };
     const { error: insertError } = await supabaseAdmin.from("catalog_titles").insert(fresh as any[]);
     if (insertError) throw new Error("Could not import title: " + insertError.message);
