@@ -8,6 +8,7 @@ import {
   getUgandaTranslatedTitle,
   getUgandaTranslatedPlayback,
   getUgandaTranslatedArtwork,
+  importUgandaTranslatedTitle,
 } from "@/lib/yocinema.functions";
 
 export const Route = createFileRoute("/_authenticated/admin_/yocinema")({
@@ -22,7 +23,8 @@ function YoCinemaAdmin() {
   const listMovies = useServerFn(getUgandaTranslatedMovies);
   const getTitle = useServerFn(getUgandaTranslatedTitle);
   const getPlayback = useServerFn(getUgandaTranslatedPlayback);
-  const getArtwork = useServerFn(getUgandaTranslatedArtwork);\n  const importTitle = useServerFn(importUgandaTranslatedTitle);
+  const getArtwork = useServerFn(getUgandaTranslatedArtwork);
+  const importTitle = useServerFn(importUgandaTranslatedTitle);
   const [ready, setReady] = useState(false);
   const [staff, setStaff] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
