@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 const tabs = [
   { to: "/admin", label: "Upload" },
+  { to: "/admin/yocinema", label: "YoCinema Library" },
   { to: "/admin/bulk", label: "Upload many" },
   { to: "/admin/native-upload", label: "Background upload" },
   { to: "/admin/catalog", label: "Catalogue" },
