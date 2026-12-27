@@ -182,3 +182,89 @@ export const getUgandaTranslatedArtwork = createServerFn({ method: "POST" })
     if (bytes.length > 2000000) throw new Error("Artwork too large.");
     return { src: "data:" + type + ";base64," + Buffer.from(bytes).toString("base64") };
   });
+
+
+/** Import a provider title (or every episode in a series) into the LOVAN catalogue. */
+export const importUgandaTranslatedTitle = createServerFn({ method: "POST" })
+  .inputValidator((v: unknown) => auth.extend({ id, publish: z.boolean().default(true) }).parse(v))
+  .handler(async ({ data }) => {
+    const userId = await authorize(data.accessToken);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: role } = await supabaseAdmin.from("user_roles").select("user_id").eq("user_id", userId).limit(1).maybeSingle();
+    if (!role) throw new Error("Only LOVAN staff can import titles.");
+    const payload = await request("/movies/" + encodeURIComponent(data.id));
+    const root = obj(payload);
+    const detail = obj(root.movie ?? root.series ?? root.title ?? root.item ?? root);
+    const title = normalizeTitle(detail);
+    if (!title.id || !title.title) throw new Error("YoCinema returned incomplete title details.");
+    const isSeries = title.isSeries;
+    let episodes = getEpisodes(detail);
+    if (isSeries && !episodes.length) {
+      const episodePayload = await request("/movies/" + encodeURIComponent(data.id) + "/episodes");
+      episodes = getEpisodes(episodePayload);
+    }
+    const normalizedEpisodes = episodes.map(e => normalizeEpisode(e))
+      .filter(e => e.season > 0 && e.episode > 0)
+      .sort((a,b) => a.season-b.season || a.episode-b.episode);
+    if (isSeries && !normalizedEpisodes.length) {
+      throw new Error("This series has no readable episode list yet, so it was not imported.");
+    }
+    const poster = title.cover ? new URL(title.cover, base + "/").href : null;
+    const year = Number(title.year) || new Date().getFullYear();
+    const common = {
+      country: "Uganda",
+      language: "Luganda",
+      genres: [],
+      runtime: "",
+      maturity: "",
+      synopsis: title.description || "",
+      director: "",
+      cast_members: [],
+      poster_url: poster,
+      trailer_url: null,
+      published: data.publish,
+      archived: false,
+      premium: false,
+      ad_enabled: false,
+      ad_placements: [],
+      ad_cues: "",
+      ad_notes: "",
+      offline_allowed: false,
+      stream_status: "stream_only",
+      translated_for_uganda: true,
+      created_by: userId,
+    };
+    const rows = isSeries
+      ? normalizedEpisodes.map(ep => ({
+          ...common,
+          name: ep.title || title.title,
+          kind: "series",
+          year,
+          series_name: title.title,
+          season: ep.season,
+          episode: ep.episode,
+          episode_title: ep.title || title.title,
+          video_path: "yocinema|" + title.id + "|" + ep.season + "|" + ep.episode,
+        }))
+      : [{
+          ...common,
+          name: title.title,
+          kind: "movie",
+          year,
+          series_name: "",
+          season: null,
+          episode: null,
+          episode_title: "",
+          video_path: "yocinema|" + title.id + "|movie",
+        }];
+    const paths = rows.map(row => row.video_path);
+    const { data: existing, error: lookupError } = await supabaseAdmin
+      .from("catalog_titles").select("video_path").in("video_path", paths);
+    if (lookupError) throw new Error("Could not check existing imported titles: " + lookupError.message);
+    const existingPaths = new Set((existing ?? []).map((r: any) => r.video_path));
+    const fresh = rows.filter(row => !existingPaths.has(row.video_path));
+    if (!fresh.length) return { imported: 0, existing: rows.length, title: title.title, kind: isSeries ? "series" : "movie" };
+    const { error: insertError } = await supabaseAdmin.from("catalog_titles").insert(fresh as any[]);
+    if (insertError) throw new Error("Could not import title: " + insertError.message);
+    return { imported: fresh.length, existing: rows.length - fresh.length, title: title.title, kind: isSeries ? "series" : "movie" };
+  });
