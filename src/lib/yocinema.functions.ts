@@ -111,7 +111,7 @@ function normalizeEpisode(value: unknown, parentSeason?: unknown) {
   // The LOVAN UI already prints "Episode N"; remove duplicated provider prefixes
   // while retaining meaningful suffixes such as "Part 1".
   for (let i = 0; i < 3; i++) {
-    const next = title.replace(/^episode\\s*\\d+\\s*[-:–—]?\\s*/i, "").trim();
+    const next = title.replace(/^episode\s*\d+\s*[-:–—]?\s*/i, "").trim();
     if (next === title) break;
     title = next;
   }
