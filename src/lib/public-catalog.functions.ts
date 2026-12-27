@@ -273,11 +273,11 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
         if (!providerId || (!isMovie && (parts.length !== 4 || !Number(parts[2]) || !Number(parts[3])))) {
           throw new Error("This translated title has an invalid playback reference.");
         }
-        const key = process.env.YOCINEMA_API_KEY;
-        if (!key) throw new Error("Translated playback is temporarily unavailable.");
+        const key = (process.env.YOCINEMA_API_KEY ?? "").trim().replace(/^Bearer\\s+/i, "").replace(/^["']|["']$/g, "");
+        if (!key) throw new Error("Translated playback is temporarily unavailable: YoCinema API key is not configured.");
         const response = await fetch("https://api.yocinema.cc.cd/api/v1/movies/" + encodeURIComponent(providerId) + episodePath, {
           method: "POST",
-          headers: { "X-API-Key": key, "Accept": "application/json", "Content-Type": "application/json" },
+          headers: { "X-API-Key": key, "Authorization": "Bearer " + key, "Accept": "application/json", "Content-Type": "application/json" },
           body: JSON.stringify({ type: "translated" }),
           cache: "no-store",
           signal: AbortSignal.timeout(20000),
