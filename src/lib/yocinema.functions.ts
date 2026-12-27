@@ -32,7 +32,7 @@ function safeImage(v: unknown) {
 }
 function movie(v: unknown) {
   const m = obj(v);
-  return { id: text(m._id ?? m.id), title: text(m.title), description: text(m.description), cover: safeImage(m.cover), vj: text(m.vjName), type: text(m.type), year: text(m.releaseDate).slice(0,4) };
+  return { id: text(m._id ?? m.id), title: text(m.title), description: text(m.description), cover: text(m.cover ?? m.poster ?? m.image), vj: text(m.vjName), type: text(m.type), year: text(m.releaseDate).slice(0,4) };
 }
 function episode(v: unknown) {
   const e = obj(v);
@@ -75,4 +75,18 @@ export const getUgandaTranslatedPlayback = createServerFn({ method: "POST" })
     try { url = new URL(text(result.streamUrl), base + "/"); } catch { throw new Error("Unable to start translated playback."); }
     if (url.protocol !== "https:" || url.hostname !== new URL(base).hostname) throw new Error("Invalid translated playback URL.");
     return { url: url.href };
+  });
+
+export const getUgandaTranslatedArtwork = createServerFn({ method: "POST" })
+  .inputValidator((v: unknown) => auth.extend({ cover: z.string().min(1).max(2048) }).parse(v))
+  .handler(async ({ data }) => {
+    await authorize(data.accessToken);
+    const u = new URL(data.cover, base + "/");
+    if (u.protocol !== "https:" || u.hostname !== new URL(base).hostname) throw new Error("Invalid artwork URL.");
+    const response = await fetch(u, { headers: { "X-API-Key": process.env.YOCINEMA_API_KEY!, Accept: "image/*" }, signal: AbortSignal.timeout(10000), redirect: "error" });
+    const type = response.headers.get("content-type")?.split(";")[0] ?? "";
+    if (!response.ok || !["image/jpeg","image/png","image/webp"].includes(type)) throw new Error("Artwork unavailable.");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > 2000000) throw new Error("Artwork too large.");
+    return { src: "data:" + type + ";base64," + Buffer.from(bytes).toString("base64") };
   });
