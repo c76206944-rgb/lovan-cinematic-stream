@@ -15,8 +15,9 @@ export function mapCatalogStreamFields(r: {
 } {
   // A stored MP4 is the authoritative playback source, even if an older row
   // still has stream_status set to stream_only.
-  const streamStatus = r.video_path ? "self_hosted" : (r.stream_status ?? "stream_only");
-  const hasVideo = Boolean(r.video_path) && streamStatus === "self_hosted";
+  const isYoCinema = Boolean(r.video_path?.startsWith("yocinema|"));
+  const streamStatus = isYoCinema ? "stream_only" : (r.video_path ? "self_hosted" : (r.stream_status ?? "stream_only"));
+  const hasVideo = Boolean(r.video_path) && !isYoCinema && streamStatus === "self_hosted";
   return {
     streamStatus,
     hasVideo,
@@ -254,6 +255,12 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
           throw new Error("This translated title is available only to viewers with Uganda selected as their country.");
         }
       }
+      // Kids Mode is enforced here, not only in the browser.
+      const { readKidsLock } = await import("./kids-lock.server");
+      if (await readKidsLock()) {
+        const { isKidsTitle } = await import("./kids-mode");
+        if (!isKidsTitle({ genres: row.genres ?? [], maturity: row.maturity ?? "" })) throw new Error("Not available in Kids Mode.");
+      }
       // YoCinema streams are resolved server-side; the API key and provider IDs never reach the browser.
       if (row.video_path.startsWith("yocinema|")) {
         if (!row.translated_for_uganda) throw new Error("Invalid translated title source.");
@@ -285,12 +292,6 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
           throw new Error("YoCinema returned an unsupported playback host.");
         }
         return { url: streamUrl.href };
-      }
-      // Kids Mode is enforced here, not only in the browser.
-      const { readKidsLock } = await import("./kids-lock.server");
-      if (await readKidsLock()) {
-        const { isKidsTitle } = await import("./kids-mode");
-        if (!isKidsTitle({ genres: row.genres ?? [], maturity: row.maturity ?? "" })) throw new Error("Not available in Kids Mode.");
       }
       // Free open films are hosted by their makers and stream straight from there.
       if (/^https:\/\//.test(row.video_path)) return { url: row.video_path };
