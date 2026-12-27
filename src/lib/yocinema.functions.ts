@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const base = "https://api.yocinema.cc.cd/api/v1";
-const id = z.string().trim().min(1).max(200).refine(value => !/[\\/?#\\u0000-\\u001f]/.test(value), "Invalid provider title ID");
+const id = z.string().trim().min(1).max(200).refine(value => !/[/?#\\\\]/.test(value) && ![...value].some(char => char.charCodeAt(0) < 32), "Invalid provider title ID");
 const auth = z.object({ accessToken: z.string().min(1).max(8192) });
 const obj = (v: unknown): Record<string, any> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, any> : {};
 const str = (...values: unknown[]) => {
@@ -110,7 +110,7 @@ function normalizeEpisode(value: unknown, parentSeason?: unknown) {
   let title = str(e.title, e.name, e.episodeTitle).trim();
   // The LOVAN UI already prints "Episode N"; remove duplicated provider prefixes
   // while retaining meaningful suffixes such as "Part 1".
-  for ( (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 3; i++) {
     const next = title.replace(/^episode\\s*\\d+\\s*[-:–—]?\\s*/i, "").trim();
     if (next === title) break;
     title = next;
