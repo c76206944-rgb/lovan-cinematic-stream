@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/admin_/yocinema")({
   component: YoCinemaAdmin,
 });
 
-type Movie = { id: string; title: string; description: string; cover: string; vj: string; type: string; year: string };
+type Movie = { id: string; title: string; description: string; cover: string; vj: string; type: string; year: string; isSeries?: boolean };
 type Episode = { season: number; episode: number; title: string };
 
 function YoCinemaAdmin() {
@@ -41,14 +41,21 @@ function YoCinemaAdmin() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const [{ data: auth }, { data: isStaff }] = await Promise.all([
-        supabase.auth.getSession(),
-        supabase.auth.getUser().then(({ data }) => data.user?.id ? supabase.rpc("is_staff", { _user_id: data.user.id }) : ({ data: false } as any)),
-      ]);
+      const { data: auth } = await supabase.auth.getSession();
+      const user = auth.session?.user;
+      let hasStaffAccess = false;
+      if (user?.id) {
+        const roleCheck = await supabase.rpc("is_staff", { _user_id: user.id });
+        hasStaffAccess = !roleCheck.error && Boolean(roleCheck.data);
+        if (!hasStaffAccess) {
+          const roleFallback = await supabase.from("user_roles").select("role").eq("user_id", user.id).limit(1);
+          hasStaffAccess = Boolean(roleFallback.data?.length);
+        }
+      }
       if (!alive) return;
       setToken(auth.session?.access_token ?? "");
-      setEmail(auth.session?.user.email ?? null);
-      setStaff(Boolean(isStaff));
+      setEmail(user?.email ?? null);
+      setStaff(hasStaffAccess);
       setReady(true);
     })();
     return () => { alive = false; };
@@ -96,7 +103,7 @@ function YoCinemaAdmin() {
   };
 
   const visibleItems = useMemo(() => items.filter(item => {
-    const series = /series|tv/i.test(item.type);
+    const series = item.isSeries === true || /series|tv|show|serial|episode/i.test(item.type);
     return kind === "series" ? series : !series;
   }), [items, kind]);
 
