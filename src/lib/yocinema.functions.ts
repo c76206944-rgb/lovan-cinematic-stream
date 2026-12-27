@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const base = "https://api.yocinema.cc.cd/api/v1";
-const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
+const id = z.string().trim().min(1).max(200).refine(value => !/[\\/?#\\u0000-\\u001f]/.test(value), "Invalid provider title ID");
 const auth = z.object({ accessToken: z.string().min(1).max(8192) });
 const obj = (v: unknown): Record<string, any> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, any> : {};
 const str = (...values: unknown[]) => {
@@ -106,10 +106,19 @@ function normalizeTitle(value: unknown) {
 }
 function normalizeEpisode(value: unknown, parentSeason?: unknown) {
   const e = obj(value);
+  const episode = num(e.episode ?? e.episodeNumber ?? e.episode_number ?? e.number ?? e.ep);
+  let title = str(e.title, e.name, e.episodeTitle).trim();
+  // The LOVAN UI already prints "Episode N"; remove duplicated provider prefixes
+  // while retaining meaningful suffixes such as "Part 1".
+  for ( (let i = 0; i < 3; i++) {
+    const next = title.replace(/^episode\\s*\\d+\\s*[-:–—]?\\s*/i, "").trim();
+    if (next === title) break;
+    title = next;
+  }
   return {
     season: num(e.season ?? e.seasonNumber ?? e.season_number ?? parentSeason),
-    episode: num(e.episode ?? e.episodeNumber ?? e.episode_number ?? e.number ?? e.ep),
-    title: str(e.title, e.name, e.episodeTitle),
+    episode,
+    title,
   };
 }
 function getEpisodes(value: unknown): any[] {
@@ -149,6 +158,7 @@ export const getUgandaTranslatedTitle = createServerFn({ method: "POST" })
     }
     return {
       ...normalizeTitle(detail),
+      id: normalizeTitle(detail).id || data.id,
       episodes: episodes.map(e => normalizeEpisode(e)).filter(e => e.season > 0 && e.episode > 0)
         .sort((a,b) => a.season-b.season || a.episode-b.episode),
     };
@@ -196,6 +206,7 @@ export const importUgandaTranslatedTitle = createServerFn({ method: "POST" })
     const root = obj(payload);
     const detail = obj(root.movie ?? root.series ?? root.title ?? root.item ?? root);
     const title = normalizeTitle(detail);
+    title.id = title.id || data.id;
     if (!title.id || !title.title) throw new Error("YoCinema returned incomplete title details.");
     const isSeries = title.isSeries;
     let episodes = getEpisodes(detail);
