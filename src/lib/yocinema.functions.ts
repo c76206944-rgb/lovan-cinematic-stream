@@ -14,13 +14,17 @@ async function authorize(token: string) {
   if (error || !data.user) throw new Error("Sign in to access Uganda translated movies and series.");
 
   // Staff/admin accounts need to manage the licensed catalogue even when
-  // their personal country preference is not Uganda. Check staff status on
-  // the server; never trust a client-supplied admin flag.
-  const { data: isStaff, error: staffError } = await supabaseAdmin.rpc("is_staff", {
-    _user_id: data.user.id,
-  });
+  // their personal country preference is not Uganda. Query roles with the
+  // service-role client: is_staff() is SECURITY INVOKER and depends on
+  // auth.uid(), which is absent in a service-role RPC call.
+  const { data: staffRole, error: staffError } = await supabaseAdmin
+    .from("user_roles")
+    .select("user_id")
+    .eq("user_id", data.user.id)
+    .limit(1)
+    .maybeSingle();
   if (staffError) throw new Error("Could not verify LOVAN staff permissions.");
-  if (isStaff === true) return data.user.id;
+  if (staffRole?.user_id === data.user.id) return data.user.id;
 
   const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
