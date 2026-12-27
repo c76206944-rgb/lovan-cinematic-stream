@@ -22,7 +22,7 @@ function YoCinemaAdmin() {
   const listMovies = useServerFn(getUgandaTranslatedMovies);
   const getTitle = useServerFn(getUgandaTranslatedTitle);
   const getPlayback = useServerFn(getUgandaTranslatedPlayback);
-  const getArtwork = useServerFn(getUgandaTranslatedArtwork);
+  const getArtwork = useServerFn(getUgandaTranslatedArtwork);\n  const importTitle = useServerFn(importUgandaTranslatedTitle);
   const [ready, setReady] = useState(false);
   const [staff, setStaff] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
@@ -91,6 +91,18 @@ function YoCinemaAdmin() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load title details."); setMessage(""); }
   };
 
+  const importSelected = async (season?: number, episode?: number) => {
+    if (!selected) return;
+    setBusy(true); setError(""); setMessage("Importing into LOVAN catalogue…");
+    try {
+      const result = await importTitle({ data: { accessToken: token, id: selected.id, publish: true } });
+      setMessage(result.imported
+        ? `Imported ${result.imported} ${result.kind === "series" ? "episode(s)" : "movie"} for ${result.title} into LOVAN. ${result.existing ? result.existing + " already existed." : ""}`
+        : `${result.title} is already in the LOVAN catalogue.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not import this title."); setMessage(""); }
+    finally { setBusy(false); }
+  };
+
   const testPlayback = async (season?: number, episode?: number) => {
     if (!selected) return;
     setBusy(true); setError(""); setMessage("Requesting translated stream…");
@@ -139,8 +151,9 @@ function YoCinemaAdmin() {
           <section role="dialog" aria-modal="true" aria-label={selected.title} onClick={e => e.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-background p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-4"><div><p className="text-xs uppercase tracking-widest text-primary">YoCinema title</p><h2 className="mt-1 text-xl font-semibold text-foreground">{selected.title}</h2><p className="mt-1 text-xs text-muted-foreground">{selected.year} {selected.vj ? "· " + selected.vj : ""}</p></div><button onClick={() => setSelected(null)} className="rounded-md border border-border px-3 py-1 text-sm text-foreground">Close</button></div>
             {selected.description ? <p className="mt-4 whitespace-pre-wrap text-sm text-muted-foreground">{selected.description}</p> : null}
-            {selected.episodes.length ? <div className="mt-5"><h3 className="text-sm font-semibold text-foreground">Episodes</h3><div className="mt-3 space-y-2">{selected.episodes.map(ep => <div key={ep.season + "-" + ep.episode} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3"><span className="text-sm text-foreground">Season {ep.season} · Episode {ep.episode}{ep.title ? " — " + ep.title : ""}</span><button onClick={() => void testPlayback(ep.season, ep.episode)} disabled={busy} className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">Test stream</button></div>)}</div></div> : <button onClick={() => void testPlayback()} disabled={busy} className="mt-5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">Test movie stream</button>}
-            <p className="mt-5 text-xs text-muted-foreground">This tool browses and tests the API stream. It does not copy video files into LOVAN storage.</p>
+            {selected.episodes.length ? <div className="mt-5"><h3 className="text-sm font-semibold text-foreground">Episodes</h3><div className="mt-3 space-y-2">{selected.episodes.map(ep => <div key={ep.season + "-" + ep.episode} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3"><span className="text-sm text-foreground">Season {ep.season} · Episode {ep.episode}{ep.title ? " — " + ep.title : ""}</span><button onClick={() => void testPlayback(ep.season, ep.episode)} disabled={busy} className="rounded-md border border-border px-3 py-1.5 text-xs text-foreground">Test stream</button></div>)}</div></div> : <button onClick={() => void testPlayback()} disabled={busy} className="mt-5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">Test movie stream</button>}
+            <button onClick={() => void importSelected()} disabled={busy} className="mt-5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">Import {selected.episodes.length ? "all episodes" : "movie"} into LOVAN</button>
+            <p className="mt-3 text-xs text-muted-foreground">Imported titles are published to the Uganda translated catalogue and play directly from YoCinema. No video file is copied to LOVAN storage.</p>
           </section>
         </div> : null}
       </StaffGate>
