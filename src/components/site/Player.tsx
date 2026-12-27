@@ -633,7 +633,17 @@ export function Player({
           }}
           onPause={(e) => { report(e.currentTarget, true); setShown(true); setPlaying(false); }}
           onPlaying={() => { clearStall(); setNeedsPlay(false); setToast(""); }}
-          onPlay={() => {
+          onPlay={(event) => {
+            // Gate automatic and native playback through the same fail-open pre-roll.
+            if (!preRollRequestedRef.current) {
+              event.currentTarget.pause();
+              void beginAdBreak("pre");
+              return;
+            }
+            if (adPlayingRef.current) {
+              event.currentTarget.pause();
+              return;
+            }
             if (!startedRef.current) {
               startedRef.current = true;
               trackAnalyticsEvent("video_start", {
