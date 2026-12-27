@@ -87,6 +87,36 @@ function findTitleRows(value: unknown, depth = 0): any[] {
   return [];
 }
 
+function findTitleRecord(value: unknown, depth = 0): Record<string, any> {
+  if (depth > 7) return {};
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findTitleRecord(item, depth + 1);
+      if (Object.keys(found).length) return found;
+    }
+    return {};
+  }
+  const record = obj(value);
+  const hasTitle = ["title", "name", "originalTitle", "original_title"].some(key =>
+    typeof record[key] === "string" && record[key].trim().length > 0
+  );
+  if (hasTitle) return record;
+  // Providers may wrap detail records in data/result/details or a typed object.
+  const preferred = ["movie", "series", "show", "title", "item", "details", "metadata", "data", "result", "results", "payload"];
+  for (const key of preferred) {
+    if (record[key] && typeof record[key] === "object") {
+      const found = findTitleRecord(record[key], depth + 1);
+      if (Object.keys(found).length) return found;
+    }
+  }
+  for (const [key, child] of Object.entries(record)) {
+    if (preferred.includes(key) || !child || typeof child !== "object") continue;
+    const found = findTitleRecord(child, depth + 1);
+    if (Object.keys(found).length) return found;
+  }
+  return {};
+}
+
 function normalizeTitle(value: unknown) {
   const m = obj(value);
   const rawType = str(m.type, m.mediaType, m.media_type, m.category, m.contentType, m.content_type).toLowerCase();
@@ -152,7 +182,7 @@ export const getUgandaTranslatedTitle = createServerFn({ method: "POST" })
     await authorize(data.accessToken);
     const payload = await request("/movies/" + encodeURIComponent(data.id));
     const root = obj(payload);
-    const detail = obj(root.movie ?? root.series ?? root.title ?? root.item ?? root);
+    const detail = findTitleRecord(root) || {};
     let episodes = getEpisodes(detail);
     if (!episodes.length && normalizeTitle(detail).isSeries) {
       const episodePayload = await request("/movies/" + encodeURIComponent(data.id) + "/episodes");
@@ -206,10 +236,10 @@ export const importUgandaTranslatedTitle = createServerFn({ method: "POST" })
     if (!role) throw new Error("Only LOVAN staff can import titles.");
     const payload = await request("/movies/" + encodeURIComponent(data.id));
     const root = obj(payload);
-    const detail = obj(root.movie ?? root.series ?? root.title ?? root.item ?? root);
+    const detail = findTitleRecord(root) || {};
     const title = normalizeTitle(detail);
     title.id = title.id || data.id;
-    if (!title.id || !title.title) throw new Error("YoCinema returned incomplete title details.");
+    if (!title.title) throw new Error("YoCinema detail response did not include a readable title name. The provider response may be wrapped in an unsupported format.");
     const isSeries = title.isSeries;
     let episodes = getEpisodes(detail);
     if (isSeries && !episodes.length) {
