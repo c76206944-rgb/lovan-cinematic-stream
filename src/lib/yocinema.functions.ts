@@ -4,33 +4,23 @@ import { z } from "zod";
 const base = "https://api.yocinema.cc.cd/api/v1";
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const auth = z.object({ accessToken: z.string().min(1).max(8192) });
-const text = (v: unknown) => typeof v === "string" ? v : "";
+const obj = (v: unknown): Record<string, any> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, any> : {};
+const str = (...values: unknown[]) => {
+  const value = values.find(v => typeof v === "string" || typeof v === "number");
+  return value == null ? "" : String(value);
+};
 const num = (v: unknown) => Number.isInteger(Number(v)) ? Number(v) : 0;
-const obj = (v: unknown): Record<string, any> => v && typeof v === "object" ? v as Record<string, any> : {};
 
 async function authorize(token: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) throw new Error("Sign in to access Uganda translated movies and series.");
-
-  // Staff/admin accounts need to manage the licensed catalogue even when
-  // their personal country preference is not Uganda. Query roles with the
-  // service-role client: is_staff() is SECURITY INVOKER and depends on
-  // auth.uid(), which is absent in a service-role RPC call.
   const { data: staffRole, error: staffError } = await supabaseAdmin
-    .from("user_roles")
-    .select("user_id")
-    .eq("user_id", data.user.id)
-    .limit(1)
-    .maybeSingle();
+    .from("user_roles").select("user_id").eq("user_id", data.user.id).limit(1).maybeSingle();
   if (staffError) throw new Error("Could not verify LOVAN staff permissions.");
   if (staffRole?.user_id === data.user.id) return data.user.id;
-
   const { data: profile, error: profileError } = await supabaseAdmin
-    .from("profiles")
-    .select("country_code")
-    .eq("user_id", data.user.id)
-    .maybeSingle();
+    .from("profiles").select("country_code").eq("user_id", data.user.id).maybeSingle();
   if (profileError || !profile || String(profile.country_code).toUpperCase() !== "UG") {
     throw new Error("This collection is available only to signed-in users who selected Uganda as their country.");
   }
@@ -39,24 +29,82 @@ async function authorize(token: string) {
 
 async function request(path: string, init: RequestInit = {}) {
   const key = process.env.YOCINEMA_API_KEY;
-  if (!key) throw new Error("Translated streaming is not configured yet.");
-  const response = await fetch(base + path, { ...init, headers: { "X-API-Key": key, Accept: "application/json", ...init.headers }, cache: "no-store", signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error("Translated streaming is temporarily unavailable.");
-  const json = obj(await response.json());
-  if (json.success === false) throw new Error("Translated streaming is temporarily unavailable.");
-  return obj(json.data ?? json);
+  if (!key) throw new Error("YoCinema API key is missing from the production environment.");
+  let response: Response;
+  try {
+    response = await fetch(base + path, {
+      ...init,
+      headers: { "X-API-Key": key, Accept: "application/json", ...init.headers },
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (error) {
+    throw new Error("Could not reach YoCinema API. Check the API host and network connection.");
+  }
+  const raw = await response.text();
+  let payload: any = {};
+  try { payload = raw ? JSON.parse(raw) : {}; } catch { payload = { message: raw.slice(0, 180) }; }
+  if (!response.ok) {
+    const detail = str(obj(payload).message, obj(payload).error, obj(obj(payload).error).message);
+    throw new Error("YoCinema API returned HTTP " + response.status + (detail ? ": " + detail.slice(0, 180) : "."));
+  }
+  if (obj(payload).success === false || obj(payload).status === "error") {
+    const detail = str(obj(payload).message, obj(payload).error, obj(obj(payload).error).message);
+    throw new Error("YoCinema API: " + (detail || "The request was rejected."));
+  }
+  return payload;
 }
 
-function safeImage(v: unknown) {
-  try { const u = new URL(text(v)); return u.protocol === "https:" ? u.href : ""; } catch { return ""; }
+function findArray(value: unknown, keys: string[], depth = 0): any[] {
+  if (Array.isArray(value)) return value;
+  if (depth > 5) return [];
+  const record = obj(value);
+  for (const key of keys) if (Array.isArray(record[key])) return record[key];
+  for (const key of ["data", "result", "results", "catalog", "payload"]) {
+    if (record[key] && typeof record[key] === "object") {
+      const found = findArray(record[key], keys, depth + 1);
+      if (found.length) return found;
+    }
+  }
+  return [];
 }
-function movie(v: unknown) {
-  const m = obj(v);
-  return { id: text(m._id ?? m.id), title: text(m.title), description: text(m.description), cover: text(m.cover ?? m.poster ?? m.image), vj: text(m.vjName), type: text(m.type), year: text(m.releaseDate).slice(0,4) };
+
+function normalizeTitle(value: unknown) {
+  const m = obj(value);
+  const rawType = str(m.type, m.mediaType, m.media_type, m.category, m.contentType, m.content_type).toLowerCase();
+  const isSeries = /series|tv|show|serial|episode/.test(rawType)
+    || m.isSeries === true || m.is_series === true || m.isTV === true || m.is_tv === true
+    || m.kind === "series" || m.kind === "tv"
+    || Array.isArray(m.seasons) || Array.isArray(m.episodes);
+  const release = str(m.releaseDate, m.release_date, m.year, m.releaseYear);
+  return {
+    id: str(m._id, m.id, m.movieId, m.movie_id, m.seriesId, m.series_id),
+    title: str(m.title, m.name, m.originalTitle, m.original_title),
+    description: str(m.description, m.overview, m.plot, m.synopsis),
+    cover: str(m.cover, m.poster, m.posterUrl, m.poster_url, m.image, m.thumbnail, m.backdrop),
+    vj: str(m.vjName, m.vj_name, m.vj, m.translator, m.translatedBy),
+    type: isSeries ? "series" : (rawType || "movie"),
+    year: release.slice(0, 4),
+    isSeries,
+  };
 }
-function episode(v: unknown) {
-  const e = obj(v);
-  return { season: num(e.season), episode: num(e.episode), title: text(e.title) };
+function normalizeEpisode(value: unknown, parentSeason?: unknown) {
+  const e = obj(value);
+  return {
+    season: num(e.season ?? e.seasonNumber ?? e.season_number ?? parentSeason),
+    episode: num(e.episode ?? e.episodeNumber ?? e.episode_number ?? e.number ?? e.ep),
+    title: str(e.title, e.name, e.episodeTitle),
+  };
+}
+function getEpisodes(value: unknown): any[] {
+  const m = obj(value);
+  const direct = findArray(m, ["episodes", "items", "results"]);
+  if (direct.length) return direct;
+  const seasons = findArray(m, ["seasons"]);
+  return seasons.flatMap(season => {
+    const s = obj(season);
+    return findArray(s, ["episodes", "items", "results"]).map(ep => ({ ...obj(ep), season: obj(ep).season ?? s.season ?? s.number ?? s.seasonNumber }));
+  });
 }
 
 export const getUgandaTranslatedMovies = createServerFn({ method: "POST" })
@@ -65,23 +113,30 @@ export const getUgandaTranslatedMovies = createServerFn({ method: "POST" })
     await authorize(data.accessToken);
     const q = new URLSearchParams({ page: String(data.page), limit: "24" });
     if (data.search) q.set("search", data.search);
-    const result = await request("/movies?" + q);
-    return { movies: (Array.isArray(result.movies) ? result.movies : []).map(movie).filter((m: any) => m.id && m.title), page: data.page, hasMore: (Array.isArray(result.movies) ? result.movies.length : 0) === 24 };
+    const payload = await request("/movies?" + q);
+    const keys = ["movies", "series", "shows", "tvShows", "tv_shows", "titles", "items"];
+    const rows = findArray(payload, keys).map(normalizeTitle).filter((m: any) => m.id && m.title);
+    const total = num(obj(obj(payload).pagination).total ?? obj(obj(payload).meta).total ?? obj(payload).total);
+    return { movies: rows, page: data.page, hasMore: rows.length === 24 || (total > data.page * 24) };
   });
 
 export const getUgandaTranslatedTitle = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => auth.extend({ id }).parse(v))
   .handler(async ({ data }) => {
     await authorize(data.accessToken);
-    const result = await request("/movies/" + encodeURIComponent(data.id));
-    const m = obj(result.movie ?? result);
-    let episodes: unknown[] = Array.isArray(m.episodes) ? m.episodes : [];
-    if (Array.isArray(m.seasons)) episodes = m.seasons.flatMap((s: any) => (Array.isArray(s.episodes) ? s.episodes : []).map((e: any) => ({ ...e, season: e.season ?? s.season ?? s.number })));
-    if (!episodes.length && /series|tv/i.test(text(m.type))) {
-      const e = await request("/movies/" + encodeURIComponent(data.id) + "/episodes");
-      episodes = Array.isArray(e.episodes) ? e.episodes : Array.isArray(e.seasons) ? e.seasons.flatMap((s: any) => (s.episodes ?? []).map((ep: any) => ({ ...ep, season: ep.season ?? s.season ?? s.number }))) : [];
+    const payload = await request("/movies/" + encodeURIComponent(data.id));
+    const root = obj(payload);
+    const detail = obj(root.movie ?? root.series ?? root.title ?? root.item ?? root);
+    let episodes = getEpisodes(detail);
+    if (!episodes.length && normalizeTitle(detail).isSeries) {
+      const episodePayload = await request("/movies/" + encodeURIComponent(data.id) + "/episodes");
+      episodes = getEpisodes(episodePayload);
     }
-    return { ...movie(m), episodes: episodes.map(episode).filter(e => e.season > 0 && e.episode > 0).sort((a,b) => a.season-b.season || a.episode-b.episode) };
+    return {
+      ...normalizeTitle(detail),
+      episodes: episodes.map(e => normalizeEpisode(e)).filter(e => e.season > 0 && e.episode > 0)
+        .sort((a,b) => a.season-b.season || a.episode-b.episode),
+    };
   });
 
 export const getUgandaTranslatedPlayback = createServerFn({ method: "POST" })
@@ -90,10 +145,12 @@ export const getUgandaTranslatedPlayback = createServerFn({ method: "POST" })
     await authorize(data.accessToken);
     const root = "/movies/" + encodeURIComponent(data.id);
     const path = data.season !== undefined ? root + "/episodes/" + data.season + "/" + data.episode + "/stream" : root + "/stream";
-    const result = await request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "translated" }) });
+    const payload = await request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "translated" }) });
+    const result = obj(obj(payload).data ?? payload);
+    const stream = str(result.streamUrl, result.stream_url, result.url, result.playbackUrl, result.playback_url);
     let url: URL;
-    try { url = new URL(text(result.streamUrl), base + "/"); } catch { throw new Error("Unable to start translated playback."); }
-    if (url.protocol !== "https:" || url.hostname !== new URL(base).hostname) throw new Error("Invalid translated playback URL.");
+    try { url = new URL(stream, base + "/"); } catch { throw new Error("YoCinema did not return a valid stream URL."); }
+    if (url.protocol !== "https:" || ![new URL(base).hostname, "cdn.yocinema.cc.cd"].includes(url.hostname)) throw new Error("YoCinema returned an unsupported playback host.");
     return { url: url.href };
   });
 
