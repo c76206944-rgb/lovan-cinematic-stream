@@ -27,7 +27,31 @@ async function authorize(token: string) {
   return data.user.id;
 }
 
+// Warm-instance protection; provider headers remain the source of truth across instances.
+let limitedUntil = 0;
+const pending = new Map<string, Promise<any>>();
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+function retryDelay(response: Response) {
+  const h = response.headers.get("retry-after");
+  if (!h) return 60000;
+  const seconds = Number(h);
+  return Math.max(1000, Number.isFinite(seconds) ? seconds * 1000 : (Date.parse(h) || Date.now() + 60000) - Date.now());
+}
+function busy() {
+  const seconds = Math.max(1, Math.ceil((limitedUntil - Date.now()) / 1000));
+  return new Error("YoCinema is temporarily busy. Please try again in about " + seconds + " seconds.");
+}
 async function request(path: string, init: RequestInit = {}) {
+  if (Date.now() < limitedUntil) throw busy();
+  const method = (init.method || "GET").toUpperCase();
+  if (method !== "GET" || init.signal || init.headers || init.body) return requestOnce(path, init);
+  const existing = pending.get(path);
+  if (existing) return existing;
+  const task = requestOnce(path, init);
+  pending.set(path, task);
+  try { return await task; } finally { if (pending.get(path) === task) pending.delete(path); }
+}
+async function requestOnce(path: string, init: RequestInit = {}) {
   // Vercel secrets are sometimes pasted with surrounding whitespace or a
   // "Bearer " prefix. Normalize once, then send both documented auth forms.
   const key = (process.env.YOCINEMA_API_KEY ?? "").trim().replace(/^Bearer\\s+/i, "").replace(/^["']|["']$/g, "");
@@ -42,6 +66,34 @@ async function request(path: string, init: RequestInit = {}) {
     });
   } catch {
     throw new Error("Could not reach YoCinema API. Check the API host and network connection.");
+  }
+  if (response.status === 429) {
+    let delay = retryDelay(response);
+    limitedUntil = Math.max(limitedUntil, Date.now() + delay);
+    // Retry once only for an explicitly short wait; otherwise fail fast.
+    if (delay <= 3000) {
+      await response.body?.cancel();
+      await sleep(delay);
+      try {
+        response = await fetch(base + path, {
+          ...init,
+          headers: { "X-API-Key": key, Authorization: "Bearer " + key, Accept: "application/json", ...init.headers },
+          cache: "no-store",
+          signal: init.signal ?? AbortSignal.timeout(20000),
+        });
+      } catch {
+        throw new Error("Could not reach YoCinema API. Check the API host and network connection.");
+      }
+      if (response.status === 429) {
+        delay = retryDelay(response);
+        limitedUntil = Math.max(limitedUntil, Date.now() + delay);
+        throw busy();
+      }
+      if (response.ok && Date.now() >= limitedUntil) limitedUntil = 0;
+    } else {
+      await response.body?.cancel();
+      throw busy();
+    }
   }
   const raw = await response.text();
   let payload: any = {};
