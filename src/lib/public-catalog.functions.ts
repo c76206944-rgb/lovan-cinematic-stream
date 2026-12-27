@@ -254,6 +254,38 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
           throw new Error("This translated title is available only to viewers with Uganda selected as their country.");
         }
       }
+      // YoCinema streams are resolved server-side; the API key and provider IDs never reach the browser.
+      if (row.video_path.startsWith("yocinema|")) {
+        if (!row.translated_for_uganda) throw new Error("Invalid translated title source.");
+        const parts = row.video_path.split("|");
+        const providerId = parts[1];
+        const isMovie = parts[2] === "movie";
+        const episodePath = !isMovie && parts.length === 4
+          ? "/episodes/" + Number(parts[2]) + "/" + Number(parts[3]) + "/stream"
+          : "/stream";
+        if (!providerId || (!isMovie && (parts.length !== 4 || !Number(parts[2]) || !Number(parts[3])))) {
+          throw new Error("This translated title has an invalid playback reference.");
+        }
+        const key = process.env.YOCINEMA_API_KEY;
+        if (!key) throw new Error("Translated playback is temporarily unavailable.");
+        const response = await fetch("https://api.yocinema.cc.cd/api/v1/movies/" + encodeURIComponent(providerId) + episodePath, {
+          method: "POST",
+          headers: { "X-API-Key": key, "Accept": "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "translated" }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(20000),
+        });
+        const payload = await response.json().catch(() => ({})) as any;
+        if (!response.ok) throw new Error("YoCinema playback request failed (HTTP " + response.status + ").");
+        const result = payload?.data ?? payload;
+        const stream = result?.streamUrl ?? result?.stream_url ?? result?.url ?? result?.playbackUrl ?? result?.playback_url;
+        let streamUrl: URL;
+        try { streamUrl = new URL(String(stream ?? "")); } catch { throw new Error("YoCinema did not return a valid stream URL."); }
+        if (streamUrl.protocol !== "https:" || !["api.yocinema.cc.cd", "cdn.yocinema.cc.cd"].includes(streamUrl.hostname)) {
+          throw new Error("YoCinema returned an unsupported playback host.");
+        }
+        return { url: streamUrl.href };
+      }
       // Kids Mode is enforced here, not only in the browser.
       const { readKidsLock } = await import("./kids-lock.server");
       if (await readKidsLock()) {
