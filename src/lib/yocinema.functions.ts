@@ -38,7 +38,7 @@ async function request(path: string, init: RequestInit = {}) {
       cache: "no-store",
       signal: AbortSignal.timeout(20000),
     });
-  } catch (error) {
+  } catch {
     throw new Error("Could not reach YoCinema API. Check the API host and network connection.");
   }
   const raw = await response.text();
@@ -64,6 +64,22 @@ function findArray(value: unknown, keys: string[], depth = 0): any[] {
     if (record[key] && typeof record[key] === "object") {
       const found = findArray(record[key], keys, depth + 1);
       if (found.length) return found;
+    }
+  }
+  return [];
+}
+
+function findTitleRows(value: unknown, depth = 0): any[] {
+  if (depth > 5) return [];
+  if (Array.isArray(value)) return value;
+  const record = obj(value);
+  const keys = ["movies", "series", "shows", "tvShows", "tv_shows", "titles", "items"];
+  const direct = keys.flatMap(key => Array.isArray(record[key]) ? record[key] : []);
+  if (direct.length) return direct;
+  for (const key of ["data", "result", "results", "catalog", "payload"]) {
+    if (record[key] && typeof record[key] === "object") {
+      const nested = findTitleRows(record[key], depth + 1);
+      if (nested.length) return nested;
     }
   }
   return [];
@@ -114,8 +130,7 @@ export const getUgandaTranslatedMovies = createServerFn({ method: "POST" })
     const q = new URLSearchParams({ page: String(data.page), limit: "24" });
     if (data.search) q.set("search", data.search);
     const payload = await request("/movies?" + q);
-    const keys = ["movies", "series", "shows", "tvShows", "tv_shows", "titles", "items"];
-    const rows = findArray(payload, keys).map(normalizeTitle).filter((m: any) => m.id && m.title);
+    const rows = findTitleRows(payload).map(normalizeTitle).filter((m: any) => m.id && m.title).filter((m: any, index: number, all: any[]) => all.findIndex(other => other.id === m.id) === index);
     const total = num(obj(obj(payload).pagination).total ?? obj(obj(payload).meta).total ?? obj(payload).total);
     return { movies: rows, page: data.page, hasMore: rows.length === 24 || (total > data.page * 24) };
   });
