@@ -12,8 +12,24 @@ async function authorize(token: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) throw new Error("Sign in to access Uganda translated movies and series.");
-  const { data: profile, error: profileError } = await supabaseAdmin.from("profiles").select("country_code").eq("user_id", data.user.id).maybeSingle();
-  if (profileError || !profile || String(profile.country_code).toUpperCase() !== "UG") throw new Error("This collection is available only to signed-in users who selected Uganda as their country.");
+
+  // Staff/admin accounts need to manage the licensed catalogue even when
+  // their personal country preference is not Uganda. Check staff status on
+  // the server; never trust a client-supplied admin flag.
+  const { data: isStaff, error: staffError } = await supabaseAdmin.rpc("is_staff", {
+    _user_id: data.user.id,
+  });
+  if (staffError) throw new Error("Could not verify LOVAN staff permissions.");
+  if (isStaff === true) return data.user.id;
+
+  const { data: profile, error: profileError } = await supabaseAdmin
+    .from("profiles")
+    .select("country_code")
+    .eq("user_id", data.user.id)
+    .maybeSingle();
+  if (profileError || !profile || String(profile.country_code).toUpperCase() !== "UG") {
+    throw new Error("This collection is available only to signed-in users who selected Uganda as their country.");
+  }
   return data.user.id;
 }
 
