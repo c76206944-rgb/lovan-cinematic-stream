@@ -42,7 +42,7 @@ export const Route = createFileRoute("/home")({
 });
 
 function HomePage() {
-  const { titles, loading } = useCatalog();
+  const { titles, loading, error, retry } = useCatalog();
   const navigate = useNavigate();
   const collections = useCollections().filter((c) => c.published);
   const progress = useProgress();
@@ -84,8 +84,8 @@ function HomePage() {
   if (!hero) {
     return (
       <div className="mx-auto max-w-[1600px] px-4 py-24 sm:px-6">
-        <h1 className="text-2xl font-semibold text-foreground">{loading ? "Loading" : "Nothing to watch yet"}</h1>
-        {!loading ? <p className="mt-3 text-sm text-muted-foreground">Published films and series will appear here.</p> : null}
+        <h1 className="text-2xl font-semibold text-foreground">{loading ? "Loading" : error ? "Catalogue temporarily unavailable" : "Nothing to watch yet"}</h1>
+        {error ? <><p className="mt-3 text-sm text-muted-foreground">Catalogue could not load. Please try again.</p><button type="button" onClick={() => void retry()} className="mt-4 rounded-md bg-primary px-5 py-2 text-primary-foreground">Try again</button></> : !loading ? <p className="mt-3 text-sm text-muted-foreground">Published films and series will appear here.</p> : <p className="mt-3 text-sm text-muted-foreground">Loading movies and series…</p>}
       </div>
     );
   }
