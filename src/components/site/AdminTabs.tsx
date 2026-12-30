@@ -11,6 +11,7 @@ const tabs = [
   { to: "/admin/announcements", label: "Announcements" },
   { to: "/admin/analytics", label: "Analytics" },
   { to: "/admin/diagnostics", label: "Ad diagnostics" },
+  { to: "/admin/spider", label: "Spider Bot" },
 ] as const;
 
 export function AdminTabs() {
