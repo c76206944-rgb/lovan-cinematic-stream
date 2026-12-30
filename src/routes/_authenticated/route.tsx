@@ -3,13 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async ({ location }) => {
+  beforeLoad: async () => {
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/auth" });
-    if (location.pathname.startsWith("/admin")) {
-      const { data: staff, error: roleError } = await supabase.rpc("is_staff", { _user_id: data.user.id });
-      if (roleError || !staff) throw redirect({ to: "/home" });
-    }
+    // Admin authorization is checked inside the admin page after its owner-claim
+    // step. Avoid running is_staff twice during route loading; the duplicate RPC
+    // could leave the authenticated studio stuck before its own access check.
     return { user: data.user };
   },
   component: () => <Outlet />,
