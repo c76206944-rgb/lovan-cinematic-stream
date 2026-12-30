@@ -119,6 +119,7 @@ export const getCatalog = createServerFn({ method: "GET" })
       }));
     };
     const fallbackPromise = fallback();
+    const b2Signed = new Map<string, string>();
     if (b2Configured()) {
       const { r2Head } = await import("./r2.server");
       // A slow object store must not hold the catalogue open indefinitely.
@@ -136,15 +137,15 @@ export const getCatalog = createServerFn({ method: "GET" })
             ]);
             if (exists && Date.now() <= deadline) {
               const url = await presign("GET", `b2/${path}`, 60 * 60 * 6);
-              await fallbackPromise;
-              signed.set(path, url);
+              b2Signed.set(path, url);
             }
           } catch (error) { console.warn("[getCatalog] Poster check warning:", error); }
         }
       });
       await Promise.all(workers);
     }
-    await fallbackPromise;
+    await Promise.race([fallbackPromise, new Promise<void>((resolve) => setTimeout(resolve, 4500))]);
+    for (const [path, url] of b2Signed) signed.set(path, url);
     return rows.map((r) => ({
       id: r.id,
       name: r.kind === "series" ? r.series_name || r.name : r.name,
