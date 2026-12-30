@@ -24,7 +24,7 @@ export const Route = createFileRoute("/explore")({
 const kinds = ["all", "movie", "series"] as const;
 
 function ExplorePage() {
-  const { titles: all } = useCatalog();
+  const { titles: all, loading, error, retry } = useCatalog();
   const titles = collapseSeries(all);
   const genres = uniq(titles.flatMap((t) => t.genres));
   const countries = uniq(titles.map((t) => t.country));
@@ -66,7 +66,7 @@ function ExplorePage() {
           allLabel="all"
         />
       </div>
-      <TitleGrid items={items} />
+      {loading && !items.length ? <p className="text-muted-foreground">Loading movies and series…</p> : error && !items.length ? <div><p className="text-muted-foreground">Catalogue could not load.</p><button type="button" onClick={() => void retry()} className="mt-3 rounded-md bg-primary px-5 py-2 text-primary-foreground">Try again</button></div> : <TitleGrid items={items} />}
     </div>
   );
 }
