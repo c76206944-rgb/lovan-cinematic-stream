@@ -106,49 +106,45 @@ export const getCatalog = createServerFn({ method: "GET" })
     const unique = Array.from(new Set(paths));
     const { b2Configured, presign } = await import("./r2.server");
 
+    // Sign Supabase candidates in parallel with bounded Backblaze checks.
+    // Keep Supabase fallback links for older uploads; overwrite only verified B2 paths.
+    const fallback = async () => {
+      const chunks = Array.from({ length: Math.ceil(unique.length / 200) }, (_, i) => unique.slice(i * 200, (i + 1) * 200));
+      await Promise.all(chunks.map(async (chunk) => {
+        try {
+          const { data: urls, error } = await supabaseAdmin.storage.from("media").createSignedUrls(chunk, 60 * 60 * 6);
+          if (error) console.warn("[getCatalog] Poster fallback warning:", error.message);
+          for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
+        } catch (error) { console.warn("[getCatalog] Poster fallback warning:", error); }
+      }));
+    };
+    const fallbackPromise = fallback();
     if (b2Configured()) {
-      // New uploads made before Backblaze was configured may still live in
-      // Supabase Storage. Check the B2 object before signing; if it is absent,
-      // issue a Supabase signed URL for that same stored path.
       const { r2Head } = await import("./r2.server");
-      for (let i = 0; i < unique.length; i += 100) {
-        const chunk = unique.slice(i, i + 100);
-        const results = await Promise.all(
-          chunk.map(async (path) => {
-            try {
-              const exists = await r2Head(`b2/${path}`);
-              if (exists) return [path, await presign("GET", `b2/${path}`, 60 * 60 * 6)] as const;
-              return null;
-            } catch (storageError) {
-              console.warn("[getCatalog] Backblaze poster check warning:", storageError);
-              return null;
+      // A slow object store must not hold the catalogue open indefinitely.
+      // Unchecked paths retain their Supabase fallback rather than receiving a
+      // potentially invalid B2 URL.
+      const deadline = Date.now() + 4000;
+      let cursor = 0;
+      const workers = Array.from({ length: Math.min(24, unique.length) }, async () => {
+        while (cursor < unique.length && Date.now() < deadline) {
+          const path = unique[cursor++];
+          try {
+            const exists = await Promise.race([
+              r2Head(`b2/${path}`),
+              new Promise<false>((resolve) => setTimeout(() => resolve(false), Math.max(1, deadline - Date.now()))),
+            ]);
+            if (exists && Date.now() <= deadline) {
+              const url = await presign("GET", `b2/${path}`, 60 * 60 * 6);
+              await fallbackPromise;
+              signed.set(path, url);
             }
-          }),
-        );
-        for (const result of results) if (result) signed.set(result[0], result[1]);
-      }
-      const missing = unique.filter((path) => !signed.has(path));
-      for (let i = 0; i < missing.length; i += 200) {
-        try {
-          const { data: urls, error } = await supabaseAdmin.storage.from("media").createSignedUrls(missing.slice(i, i + 200), 60 * 60 * 6);
-          if (error) console.warn("[getCatalog] Supabase poster fallback warning:", error.message);
-          for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
-        } catch (storageError) {
-          console.warn("[getCatalog] Supabase poster fallback warning:", storageError);
+          } catch (error) { console.warn("[getCatalog] Poster check warning:", error); }
         }
-      }
-    } else {
-      // Keep the Supabase storage path as a fallback for deployments that have not moved posters to B2.
-      for (let i = 0; i < unique.length; i += 200) {
-        try {
-          const { data: urls, error } = await supabaseAdmin.storage.from("media").createSignedUrls(unique.slice(i, i + 200), 60 * 60 * 6);
-          if (error) console.warn("[getCatalog] Storage signed URLs warning:", error.message);
-          for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
-        } catch (storageError) {
-          console.warn("[getCatalog] Storage signed URLs warning:", storageError);
-        }
-      }
+      });
+      await Promise.all(workers);
     }
+    await fallbackPromise;
     return rows.map((r) => ({
       id: r.id,
       name: r.kind === "series" ? r.series_name || r.name : r.name,
