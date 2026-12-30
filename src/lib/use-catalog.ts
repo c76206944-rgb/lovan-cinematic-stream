@@ -67,6 +67,10 @@ function viewerCatalogQuery(account: Account) {
   const cacheKey = `lovan-public-catalog-v5-${account.userId ?? "public"}-${account.countryCode}-${account.staff ? "staff" : "viewer"}`;
   return queryOptions({
     queryKey: ["public-catalog", account.userId, account.countryCode, account.staff],
+    placeholderData: () => {
+      const cached = readCatalogCache(cacheKey);
+      return cached.length ? cached : undefined;
+    },
     queryFn: async () => {
       const cached = readCatalogCache(cacheKey);
       if (typeof navigator !== "undefined" && !navigator.onLine) return cached;
@@ -76,8 +80,10 @@ function viewerCatalogQuery(account: Account) {
       if (cached.length > 0 && (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? ""))) return cached;
       try {
         const { data: sessionData } = await supabase.auth.getSession();
-        const fresh = (await getCatalog({ data: { accessToken: sessionData.session?.access_token } }))
-          .map((t) => ({ ...t, image: t.image || fallbackImage(t.id) }));
+        const fresh = (await Promise.race([
+          getCatalog({ data: { accessToken: sessionData.session?.access_token } }),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Catalogue request timed out.")), 15000)),
+        ])).map((t) => ({ ...t, image: t.image || fallbackImage(t.id) }));
         if (fresh.length > 0) writeCatalogCache(fresh, cacheKey);
         return fresh.length > 0 ? fresh : cached;
       } catch (error) {
@@ -93,12 +99,12 @@ function viewerCatalogQuery(account: Account) {
 }
 
 /** Published titles. Uganda viewers and staff see translated titles alongside the regular catalogue. */
-export function useCatalog(): { titles: Title[]; loading: boolean } {
+export function useCatalog() {
   const account = useAccount();
   const q = useQuery(viewerCatalogQuery(account));
   const kids = useKidsMode();
   const all = (q.data ?? []).filter((title) => account.staff || account.countryCode === "UG" || !title.translatedForUganda);
-  return { titles: kids ? all.filter(isKidsTitle) : all, loading: q.isLoading };
+  return { titles: kids ? all.filter(isKidsTitle) : all, loading: q.isLoading, error: q.isError, retry: q.refetch };
 }
 
 /** Uganda-only translated collection; non-Ugandan accounts receive no titles. */
