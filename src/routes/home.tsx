@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Dices, Play } from "lucide-react";
 import { buildRails, collapseSeries } from "@/data/titles";
 import { PosterImage } from "@/components/site/PosterImage";
+import { useImdbRatings } from "@/components/site/ImdbRating";
 import { Rail } from "@/components/site/Rail";
 import { UgandaTranslatedRail } from "@/components/site/UgandaTranslatedRail";
 import { ComingSoon } from "@/components/site/ComingSoon";
@@ -70,13 +71,14 @@ function HomePage() {
   const topRated = collapseSeries(titles)
     .filter((t) => (stats.get(t.id)?.votes ?? 0) > 0)
     .sort((a, b) => (stats.get(b.id)?.average ?? 0) - (stats.get(a.id)?.average ?? 0))
-    .slice(0, 12);
+    .slice(0, 10);
+  const imdbRatings = useImdbRatings(topRated.slice(0, 10).map(t => t.imdbId));
   const custom: RailType[] = collections
     .filter((c) => c.placement === "rail")
     .map((c) => ({ id: `col-${c.id}`, heading: c.label, items: collapseSeries(pickIds(c.title_ids)) }));
   const rails = [
     ...(continueItems.length ? [{ id: "continue", heading: "Continue watching", items: continueItems }] : []),
-    ...(topRated.length ? [{ id: "top-rated", heading: "Top rated by viewers", items: topRated }] : []),
+    ...(topRated.length ? [{ id: "top-rated", heading: "Top 10 on LOVAN · Viewer ratings", items: topRated }] : []),
     ...custom,
     ...buildRails(titles),
   ];
@@ -131,7 +133,7 @@ function HomePage() {
         <UgandaTranslatedRail />
         {rails.map((rail, i) => (
           <Fragment key={rail.id}>
-            <Rail rail={rail} progress={rail.id === "continue" ? continuePercent : undefined} />
+            <Rail rail={rail} imdbRatings={rail.id === "top-rated" ? imdbRatings : undefined} progress={rail.id === "continue" ? continuePercent : undefined} />
             {i === 0 ? <ComingSoon /> : null}
           </Fragment>
         ))}
