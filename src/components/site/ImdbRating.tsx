@@ -32,7 +32,7 @@ export const fetchImdbRatings = createServerFn({ method: "POST" })
 
 export function useImdbRatings(ids: (string | null | undefined)[]) {
   const fetchRatings = useServerFn(fetchImdbRatings);
-  const valid = [...new Set(ids.filter((id): id is string => typeof id === "string" && /^tt\d+$/.test(id)))].slice(0, 10);
+  const valid = [...new Set(ids.filter((id): id is string => typeof id === "string" && /^tt\d+$/.test(id)))].slice(0, 500);
   return useQuery({
     queryKey: ["imdb-ratings", ...valid],
     queryFn: () => fetchRatings({ data: { ids: valid } }),
