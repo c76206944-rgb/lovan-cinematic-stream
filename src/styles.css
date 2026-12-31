@@ -298,3 +298,70 @@ lovable-badge {
   .lovan-loader-status { gap: 11px; margin-top: 38px; }
   .lovan-loader-spinner { width: 32px; height: 32px; }
 }
+
+
+/* Ten-second offline-ready LOVAN cinematic intro */
+.lovan-cinematic-intro {
+  position: fixed; inset: 0; z-index: 100000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden; isolation: isolate; background: #020202; color: #fff;
+  animation: lovan-intro-exit 10s ease-in forwards;
+}
+.lovan-cinematic-intro::before {
+  content: ""; position: absolute; inset: -30%; z-index: -2;
+  background: radial-gradient(ellipse at 50% 52%, rgba(116,0,5,.55), transparent 38%), #020202;
+  animation: lovan-intro-backdrop 10s ease-out both;
+}
+.lovan-intro-light { position: absolute; z-index: -1; width: 120vw; height: 2px; background: #ff211b; box-shadow: 0 0 14px 4px #e10b16, 0 0 60px 12px rgba(255,0,0,.55); opacity: 0; }
+.lovan-intro-light-one { top: 27%; left: -130%; transform: rotate(-9deg); animation: lovan-intro-sweep 2.8s .3s ease-out both; }
+.lovan-intro-light-two { bottom: 24%; right: -130%; transform: rotate(-8deg); animation: lovan-intro-sweep-reverse 2.7s 2.3s ease-out both; }
+.lovan-intro-smoke { position: absolute; z-index: -1; width: 80vmax; height: 55vmax; border-radius: 50%; background: radial-gradient(ellipse, rgba(155,0,7,.34), transparent 68%); filter: blur(24px); opacity: 0; animation: lovan-intro-smoke 5s .7s ease-out both; }
+.lovan-intro-film { position: absolute; z-index: -1; width: 120vw; height: 15vh; border: 5px solid rgba(255,35,28,.7); border-left: 0; border-right: 0; border-radius: 50%; box-shadow: 0 0 24px rgba(255,0,0,.4); opacity: 0; }
+.lovan-intro-film-one { top: 28%; left: -130%; transform: rotate(-17deg); animation: lovan-intro-film-one 3.2s 1.1s ease-in-out both; }
+.lovan-intro-film-two { bottom: 19%; right: -130%; transform: rotate(16deg); animation: lovan-intro-film-two 3.4s 2s ease-in-out both; }
+.lovan-intro-reel { position: absolute; width: clamp(90px, 20vw, 170px); aspect-ratio: 1; border: 10px solid rgba(235,20,26,.8); border-radius: 50%; opacity: 0; box-shadow: 0 0 32px rgba(255,0,0,.45), inset 0 0 22px rgba(255,0,0,.3); animation: lovan-intro-reel 2.3s 2.2s ease-in both; }
+.lovan-intro-reel span { position: absolute; width: 24%; height: 24%; top: 38%; left: 38%; border: 3px solid rgba(255,80,64,.8); border-radius: 50%; transform-origin: 50% 50%; }
+.lovan-intro-reel span:nth-child(1) { transform: translateY(-120%); }
+.lovan-intro-reel span:nth-child(2) { transform: rotate(60deg) translateY(-120%); }
+.lovan-intro-reel span:nth-child(3) { transform: rotate(120deg) translateY(-120%); }
+.lovan-intro-reel span:nth-child(4) { transform: rotate(180deg) translateY(-120%); }
+.lovan-intro-reel span:nth-child(5) { transform: rotate(240deg) translateY(-120%); }
+.lovan-intro-reel span:nth-child(6) { transform: rotate(300deg) translateY(-120%); }
+.lovan-intro-logo { position: absolute; top: 20%; width: clamp(130px, 29vw, 245px); opacity: 0; transform: scale(.22) rotate(-14deg); filter: drop-shadow(0 0 24px rgba(255,0,0,.65)); animation: lovan-intro-logo 3s 3.7s cubic-bezier(.16,.8,.2,1) both; }
+.lovan-intro-symbol { display: block; width: 100%; overflow: visible; }
+.lovan-intro-orbit { stroke-dasharray: 520; stroke-dashoffset: 520; animation: lovan-intro-orbit 1.5s 5s ease-out forwards; }
+.lovan-intro-wordmark { position: absolute; top: 58%; display: flex; align-items: baseline; white-space: nowrap; opacity: 0; transform: translateY(24px) scale(.85); font-size: clamp(42px, 10.5vw, 100px); font-weight: 850; letter-spacing: -.075em; line-height: .95; text-shadow: 0 0 26px rgba(255,0,0,.22); animation: lovan-intro-wordmark 1.1s 5.7s cubic-bezier(.2,.8,.2,1) forwards; }
+.lovan-intro-wordmark span { color: #fff; }
+.lovan-intro-wordmark b { color: #ed111b; }
+.lovan-intro-wordmark small { margin-left: .12em; color: #fff; font-size: .38em; letter-spacing: -.035em; }
+.lovan-intro-tagline { position: absolute; top: 71%; margin: 0; opacity: 0; color: #fff; font-size: clamp(10px, 2.5vw, 18px); font-weight: 600; letter-spacing: .42em; text-align: center; animation: lovan-intro-tagline .8s 6.6s ease-out forwards; }
+.lovan-intro-tagline i { color: #ed111b; font-style: normal; }
+.lovan-intro-play { position: absolute; top: 82%; display: grid; width: 42px; height: 42px; place-items: center; border: 2px solid #ff3028; border-radius: 50%; opacity: 0; box-shadow: 0 0 22px rgba(255,0,0,.6); animation: lovan-intro-play .8s 7.4s ease-out forwards, lovan-intro-pulse 1.2s 8.1s ease-in-out infinite; }
+.lovan-intro-play span { margin-left: 3px; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 12px solid #ff3028; }
+.lovan-intro-progress { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: rgba(255,255,255,.12); }
+.lovan-intro-progress span { display: block; width: 100%; height: 100%; background: #ed111b; transform: scaleX(0); transform-origin: left; animation: lovan-intro-progress 10s linear forwards; }
+.lovan-intro-skip { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); padding: 9px 15px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(0,0,0,.45); color: white; font-size: 12px; backdrop-filter: blur(8px); }
+@keyframes lovan-intro-sweep { 0% { left:-130%;opacity:0 } 20% {opacity:1} 100% {left:130%;opacity:0} }
+@keyframes lovan-intro-sweep-reverse { 0% {right:-130%;opacity:0} 20% {opacity:1} 100% {right:130%;opacity:0} }
+@keyframes lovan-intro-backdrop { 0%,100% {transform:scale(.9);opacity:.65} 50% {transform:scale(1.2);opacity:1} }
+@keyframes lovan-intro-smoke { 0% {transform:scale(.45);opacity:0} 35% {opacity:.85} 100% {transform:scale(1.5);opacity:.25} }
+@keyframes lovan-intro-film-one { 0% {left:-130%;opacity:0} 25% {opacity:.9} 100% {left:130%;opacity:0} }
+@keyframes lovan-intro-film-two { 0% {right:-130%;opacity:0} 25% {opacity:.75} 100% {right:130%;opacity:0} }
+@keyframes lovan-intro-reel { 0% {opacity:0;transform:scale(.15) rotate(-90deg)} 30% {opacity:.8} 100% {opacity:0;transform:scale(1.15) rotate(300deg)} }
+@keyframes lovan-intro-logo { 0% {opacity:0;transform:scale(.22) rotate(-14deg)} 65% {opacity:1;transform:scale(1.08) rotate(2deg)} 100% {opacity:1;transform:scale(1) rotate(0)} }
+@keyframes lovan-intro-orbit { to {stroke-dashoffset:0} }
+@keyframes lovan-intro-wordmark { to {opacity:1;transform:translateY(0) scale(1)} }
+@keyframes lovan-intro-tagline { to {opacity:1} }
+@keyframes lovan-intro-play { to {opacity:1} }
+@keyframes lovan-intro-pulse { 50% {box-shadow:0 0 34px rgba(255,0,0,.95);transform:scale(1.08)} }
+@keyframes lovan-intro-progress { to {transform:scaleX(1)} }
+@keyframes lovan-intro-exit { 0%,94% {opacity:1;visibility:visible} 100% {opacity:0;visibility:hidden;pointer-events:none} }
+@media (max-width: 420px) {
+  .lovan-intro-logo { top: 24%; }
+  .lovan-intro-wordmark { top: 58%; }
+  .lovan-intro-tagline { top: 68%; letter-spacing: .25em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lovan-cinematic-intro { animation-duration: 1ms; }
+  .lovan-intro-light,.lovan-intro-smoke,.lovan-intro-film,.lovan-intro-reel,.lovan-intro-logo,.lovan-intro-wordmark,.lovan-intro-tagline,.lovan-intro-play,.lovan-intro-progress span { animation-duration: 1ms; animation-delay: 0ms; }
+}
