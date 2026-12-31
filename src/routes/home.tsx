@@ -9,7 +9,6 @@ import { UgandaTranslatedRail } from "@/components/site/UgandaTranslatedRail";
 import { ComingSoon } from "@/components/site/ComingSoon";
 import { useCatalog } from "@/lib/use-catalog";
 import { useCollections, useProgress } from "@/lib/viewer";
-import { useRatingStats } from "@/components/site/TitleRating";
 import type { Rail as RailType, Title } from "@/data/titles";
 import { selectFeaturedTitle } from "@/lib/featured-title";
 
@@ -67,18 +66,18 @@ function HomePage() {
     const pick = surprisePool[Math.floor(Math.random() * surprisePool.length)];
     if (pick) void navigate({ to: "/title/$titleId", params: { titleId: pick.id } });
   };
-  const stats = useRatingStats();
-  const topRated = collapseSeries(titles)
-    .filter((t) => (stats.get(t.id)?.votes ?? 0) > 0)
-    .sort((a, b) => (stats.get(b.id)?.average ?? 0) - (stats.get(a.id)?.average ?? 0))
+  const imdbCandidates = collapseSeries(titles).filter((title) => Boolean(title.imdbId));
+  const imdbRatings = useImdbRatings(imdbCandidates.map((title) => title.imdbId));
+  const topRated = imdbCandidates
+    .filter((title) => imdbRatings[title.imdbId!] != null)
+    .sort((a, b) => (imdbRatings[b.imdbId!] ?? -1) - (imdbRatings[a.imdbId!] ?? -1))
     .slice(0, 10);
-  const imdbRatings = useImdbRatings(topRated.slice(0, 10).map(t => t.imdbId));
   const custom: RailType[] = collections
     .filter((c) => c.placement === "rail")
     .map((c) => ({ id: `col-${c.id}`, heading: c.label, items: collapseSeries(pickIds(c.title_ids)) }));
   const rails = [
     ...(continueItems.length ? [{ id: "continue", heading: "Continue watching", items: continueItems }] : []),
-    ...(topRated.length ? [{ id: "top-rated", heading: "Top 10 on LOVAN · Viewer ratings", items: topRated }] : []),
+    ...(topRated.length ? [{ id: "top-rated", heading: "Top 10 on IMDb", items: topRated }] : []),
     ...custom,
     ...buildRails(titles),
   ];
