@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { ChristmasEffects } from "@/components/site/ChristmasEffects";
 import { BrandLoader } from "@/components/site/BrandLoader";
+import { BrandIntro } from "@/components/site/BrandIntro";
 import { Header, MobileNav } from "@/components/site/Header";
 import { AdSlot } from "@/components/site/AdSlot";
 import { Footer } from "@/components/site/Footer";
@@ -304,7 +305,7 @@ function AppFrame() {
 
   return (
     <div className={`flex min-h-dvh flex-col overflow-x-clip ${pathname === "/" || pathname === "/home" ? "lovan-christmas-home" : ""}`}>
-      {!account.ready ? <BrandLoader /> : null}
+      {!account.ready ? <BrandLoader /> : <BrandIntro />}
       {pathname === "/" || pathname === "/home" ? <ChristmasEffects /> : null}
       <Header />
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AnnouncementBar />}
