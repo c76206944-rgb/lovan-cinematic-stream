@@ -304,7 +304,7 @@ function AppFrame() {
 
   return (
     <div className={`flex min-h-dvh flex-col overflow-x-clip ${pathname === "/" || pathname === "/home" ? "lovan-christmas-home" : ""}`}>
-      {!account.ready ? <BrandLoader />}
+      {!account.ready ? <BrandLoader /> : null}
       {pathname === "/" || pathname === "/home" ? <ChristmasEffects /> : null}
       <Header />
       {pathname.startsWith("/admin") || pathname.startsWith("/auth") ? null : <AnnouncementBar />}
