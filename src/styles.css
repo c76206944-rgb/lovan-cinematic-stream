@@ -188,3 +188,113 @@ lovable-badge {
 .lovan-christmas-effects, .lovan-santa-hat, .lovan-snow-control { display: none !important; }
 .lovan-festive-header { border-bottom-color: var(--border); background-image: none; }
 .lovan-christmas-home main > section:first-child::after { content: none; }
+
+
+/* Cinematic LOVAN startup screen */
+.lovan-brand-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(112, 0, 5, .22), transparent 43%),
+    #030303;
+  isolation: isolate;
+}
+.lovan-brand-loader::before,
+.lovan-brand-loader::after {
+  position: absolute;
+  z-index: -1;
+  width: 78vw;
+  height: 34vh;
+  content: "";
+  border: 2px solid rgba(244, 15, 25, .25);
+  border-radius: 50%;
+  filter: blur(7px);
+  pointer-events: none;
+}
+.lovan-brand-loader::before {
+  top: 12%;
+  left: -42%;
+  transform: rotate(35deg);
+  animation: lovan-loader-drift 7s ease-in-out infinite alternate;
+}
+.lovan-brand-loader::after {
+  right: -42%;
+  bottom: 10%;
+  transform: rotate(35deg);
+  animation: lovan-loader-drift 8s ease-in-out infinite alternate-reverse;
+}
+.lovan-loader-art {
+  width: clamp(118px, 25vw, 220px);
+  margin-bottom: clamp(10px, 2vh, 20px);
+  animation: lovan-loader-float 3.2s ease-in-out infinite;
+}
+.lovan-loader-mark { display: block; width: 100%; height: auto; overflow: visible; }
+.lovan-loader-wordmark {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  white-space: nowrap;
+  font-family: "Sora", ui-sans-serif, sans-serif;
+  font-size: clamp(42px, 10.7vw, 104px);
+  font-weight: 800;
+  letter-spacing: -.075em;
+  line-height: .95;
+  text-shadow: 0 0 28px rgba(255, 15, 25, .12);
+}
+.lovan-loader-white { color: #f7f7f7; }
+.lovan-loader-red { color: #ed111b; }
+.lovan-loader-site {
+  margin-left: .12em;
+  color: #f5f5f5;
+  font-size: .39em;
+  letter-spacing: -.035em;
+}
+.lovan-loader-tagline {
+  margin: clamp(12px, 2vh, 20px) 0 0;
+  color: #f2f2f2;
+  font-size: clamp(10px, 2.5vw, 19px);
+  font-weight: 600;
+  letter-spacing: .48em;
+  text-align: center;
+}
+.lovan-loader-tagline i { padding: 0 .24em; color: #ed111b; font-style: normal; }
+.lovan-loader-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  margin-top: clamp(38px, 8vh, 70px);
+  color: rgba(255,255,255,.88);
+  font-size: clamp(13px, 3.3vw, 18px);
+  font-style: italic;
+  text-align: center;
+}
+.lovan-loader-spinner {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border: 4px solid rgba(255,255,255,.09);
+  border-top-color: #ed111b;
+  border-left-color: #ed111b;
+  border-radius: 50%;
+  animation: lovan-loader-spin .85s linear infinite;
+}
+@keyframes lovan-loader-spin { to { transform: rotate(360deg); } }
+@keyframes lovan-loader-float { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-7px) scale(1.025); } }
+@keyframes lovan-loader-drift { from { opacity: .35; } to { opacity: .8; } }
+@media (max-width: 420px) {
+  .lovan-loader-art { width: 118px; }
+  .lovan-loader-tagline { letter-spacing: .3em; }
+  .lovan-loader-status { gap: 11px; margin-top: 38px; }
+  .lovan-loader-spinner { width: 32px; height: 32px; }
+}
