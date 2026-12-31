@@ -1,14 +1,16 @@
 import { Play } from "lucide-react";
 import type { Title } from "@/data/titles";
+import { ImdbRating } from "./ImdbRating";
 import { PosterImage } from "./PosterImage";
 
 type Props = {
   title: Title;
   progress?: number | undefined;
+  imdbRatings?: Record<string, number | null>;
   className?: string | undefined;
 };
 
-export function TitleCard({ title, progress, className }: Props) {
+export function TitleCard({ title, progress, className, imdbRatings }: Props) {
   return (
     <div className={`block rounded-md ${className ?? ""}`}>
       <div className="relative overflow-hidden rounded-lg border border-border bg-surface">
@@ -52,6 +54,7 @@ export function TitleCard({ title, progress, className }: Props) {
         <p className="truncate text-xs text-muted-foreground">
           {[title.kind === "series" ? "Series" : "Film", title.year, title.language].filter(Boolean).join(" · ")}
         </p>
+        {imdbRatings ? <div className="mt-1"><ImdbRating id={title.imdbId} ratings={imdbRatings} /></div> : null}
         <span className="mt-1 inline-block text-xs font-semibold text-primary">Open title</span>
       </a>
     </div>
