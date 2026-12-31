@@ -4,12 +4,14 @@ import { z } from "zod";
 
 const cache = new Map<string, { value: number | null; until: number }>();
 export const fetchImdbRatings = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({ ids: z.array(z.string().regex(/^tt\\d+$/)).max(10) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ ids: z.array(z.string().regex(/^tt\\d+$/)).max(500) }).parse(input))
   .handler(async ({ data }) => {
     const key = process.env.OMDB_API_KEY;
     const result: Record<string, number | null> = {};
     if (!key) return result;
-    await Promise.all([...new Set(data.ids)].map(async (id) => {
+    const ids = [...new Set(data.ids)];
+    for (let start = 0; start < ids.length; start += 20) {
+      await Promise.all(ids.slice(start, start + 20).map(async (id) => {
       const old = cache.get(id);
       if (old && old.until > Date.now()) { result[id] = old.value; return; }
       try {
@@ -26,7 +28,8 @@ export const fetchImdbRatings = createServerFn({ method: "POST" })
         cache.set(id, { value: rating, until: Date.now() + 24 * 60 * 60 * 1000 });
         if (cache.size > 1000) cache.delete(cache.keys().next().value!);
       } catch { /* Ratings are optional; playback and catalogue remain usable. */ }
-    }));
+      }));
+    }
     return result;
   });
 
