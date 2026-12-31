@@ -18,6 +18,7 @@ import { useAccount } from "@/lib/use-account";
 import { loadProgress, saveProgress, useWatchlist } from "@/lib/viewer";
 import { catalogQuery, useCatalog } from "@/lib/use-catalog";
 import { slugify, titleSlug } from "@/lib/slug";
+import { ImdbRating, useImdbRatings } from "@/components/site/ImdbRating";
 import { TitleRating } from "@/components/site/TitleRating";
 import { isKidsTitle, useKidsMode } from "@/lib/kids-mode";
 import { Button } from "@/components/ui/button";
@@ -378,6 +379,7 @@ function TitleDetails() {
   // Do not replace them with a potentially stale browser catalogue cache.
   const episodes = seriesEpisodes;
   const seriesImage = title.image || episodes.find((e) => e.image)?.image || "";
+  const imdbRatings = useImdbRatings([title.imdbId]);
   const seasons = [...new Set(episodes.map((e) => e.season ?? 1))].sort((a, b) => a - b);
   const [season, setSeason] = useState<number>(title.season ?? 1);
   useEffect(() => { setSeason(title.season ?? 1); }, [title.id, title.season]);
@@ -539,7 +541,7 @@ function TitleDetails() {
                 .join(" · ")}
             </p>
             <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted-foreground">{title.synopsis}</p>
-            <TitleRating titleId={title.id} />
+            <div className="mt-5 flex items-center gap-3"><ImdbRating id={title.imdbId} ratings={imdbRatings} /><TitleRating titleId={title.id} /></div>
 
             <div className="mt-7 flex flex-wrap gap-3">
               <TitlePlaybackButtons
