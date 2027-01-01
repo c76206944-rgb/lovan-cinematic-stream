@@ -36,6 +36,7 @@ import { Route as TranslatedRouteImport } from './routes/translated'
 import { Route as TrendingRouteImport } from './routes/trending'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ApiNativeUploadRouteImport } from './routes/api.native-upload'
+import { Route as ApiViewerEventsRouteImport } from './routes/api.viewer-events'
 import { Route as TitleTitleIdRouteImport } from './routes/title.$titleId'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated/admin_.analytics'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin_.announcements'
@@ -45,6 +46,7 @@ import { Route as AuthenticatedAdminDiagnosticsRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminListsRouteImport } from './routes/_authenticated/admin_.lists'
 import { Route as AuthenticatedAdminNativeUploadRouteImport } from './routes/_authenticated/admin_.native-upload'
 import { Route as AuthenticatedAdminRequestsRouteImport } from './routes/_authenticated/admin_.requests'
+import { Route as AuthenticatedAdminYocinemaRouteImport } from './routes/_authenticated/admin_.yocinema'
 import { Route as ApiSharePosterTitleIdRouteImport } from './routes/api.share-poster.$titleId'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 
@@ -182,6 +184,11 @@ const ApiNativeUploadRoute = ApiNativeUploadRouteImport.update({
   path: '/api/native-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiViewerEventsRoute = ApiViewerEventsRouteImport.update({
+  id: '/api/viewer-events',
+  path: '/api/viewer-events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TitleTitleIdRoute = TitleTitleIdRouteImport.update({
   id: '/title/$titleId',
   path: '/title/$titleId',
@@ -233,6 +240,12 @@ const AuthenticatedAdminRequestsRoute =
     path: '/admin/requests',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminYocinemaRoute =
+  AuthenticatedAdminYocinemaRouteImport.update({
+    id: '/admin_/yocinema',
+    path: '/admin/yocinema',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiSharePosterTitleIdRoute = ApiSharePosterTitleIdRouteImport.update({
   id: '/api/share-poster/$titleId',
   path: '/api/share-poster/$titleId',
@@ -272,6 +285,7 @@ export interface FileRoutesByFullPath {
   '/trending': typeof TrendingRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/api/native-upload': typeof ApiNativeUploadRoute
+  '/api/viewer-events': typeof ApiViewerEventsRoute
   '/title/$titleId': typeof TitleTitleIdRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
@@ -281,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/admin/lists': typeof AuthenticatedAdminListsRoute
   '/admin/native-upload': typeof AuthenticatedAdminNativeUploadRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
+  '/admin/yocinema': typeof AuthenticatedAdminYocinemaRoute
   '/api/share-poster/$titleId': typeof ApiSharePosterTitleIdRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -311,6 +326,7 @@ export interface FileRoutesByTo {
   '/trending': typeof TrendingRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/api/native-upload': typeof ApiNativeUploadRoute
+  '/api/viewer-events': typeof ApiViewerEventsRoute
   '/title/$titleId': typeof TitleTitleIdRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
@@ -320,6 +336,7 @@ export interface FileRoutesByTo {
   '/admin/lists': typeof AuthenticatedAdminListsRoute
   '/admin/native-upload': typeof AuthenticatedAdminNativeUploadRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
+  '/admin/yocinema': typeof AuthenticatedAdminYocinemaRoute
   '/api/share-poster/$titleId': typeof ApiSharePosterTitleIdRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -352,6 +369,7 @@ export interface FileRoutesById {
   '/trending': typeof TrendingRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/api/native-upload': typeof ApiNativeUploadRoute
+  '/api/viewer-events': typeof ApiViewerEventsRoute
   '/title/$titleId': typeof TitleTitleIdRoute
   '/_authenticated/admin_/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin_/announcements': typeof AuthenticatedAdminAnnouncementsRoute
@@ -361,6 +379,7 @@ export interface FileRoutesById {
   '/_authenticated/admin_/lists': typeof AuthenticatedAdminListsRoute
   '/_authenticated/admin_/native-upload': typeof AuthenticatedAdminNativeUploadRoute
   '/_authenticated/admin_/requests': typeof AuthenticatedAdminRequestsRoute
+  '/_authenticated/admin_/yocinema': typeof AuthenticatedAdminYocinemaRoute
   '/api/share-poster/$titleId': typeof ApiSharePosterTitleIdRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -393,6 +412,7 @@ export interface FileRouteTypes {
     | '/trending'
     | '/admin'
     | '/api/native-upload'
+    | '/api/viewer-events'
     | '/title/$titleId'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -402,6 +422,7 @@ export interface FileRouteTypes {
     | '/admin/lists'
     | '/admin/native-upload'
     | '/admin/requests'
+    | '/admin/yocinema'
     | '/api/share-poster/$titleId'
     | '/api/public/telegram/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -432,6 +453,7 @@ export interface FileRouteTypes {
     | '/trending'
     | '/admin'
     | '/api/native-upload'
+    | '/api/viewer-events'
     | '/title/$titleId'
     | '/admin/analytics'
     | '/admin/announcements'
@@ -441,6 +463,7 @@ export interface FileRouteTypes {
     | '/admin/lists'
     | '/admin/native-upload'
     | '/admin/requests'
+    | '/admin/yocinema'
     | '/api/share-poster/$titleId'
     | '/api/public/telegram/webhook'
   id:
@@ -472,6 +495,7 @@ export interface FileRouteTypes {
     | '/trending'
     | '/_authenticated/admin'
     | '/api/native-upload'
+    | '/api/viewer-events'
     | '/title/$titleId'
     | '/_authenticated/admin_/analytics'
     | '/_authenticated/admin_/announcements'
@@ -481,6 +505,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin_/lists'
     | '/_authenticated/admin_/native-upload'
     | '/_authenticated/admin_/requests'
+    | '/_authenticated/admin_/yocinema'
     | '/api/share-poster/$titleId'
     | '/api/public/telegram/webhook'
   fileRoutesById: FileRoutesById
@@ -512,6 +537,7 @@ export interface RootRouteChildren {
   TranslatedRoute: typeof TranslatedRoute
   TrendingRoute: typeof TrendingRoute
   ApiNativeUploadRoute: typeof ApiNativeUploadRoute
+  ApiViewerEventsRoute: typeof ApiViewerEventsRoute
   TitleTitleIdRoute: typeof TitleTitleIdRoute
   ApiSharePosterTitleIdRoute: typeof ApiSharePosterTitleIdRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
@@ -708,6 +734,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/viewer-events': {
+      id: '/api/viewer-events'
+      path: '/api/viewer-events'
+      fullPath: '/api/viewer-events'
+      preLoaderRoute: typeof ApiViewerEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/title/$titleId': {
       id: '/title/$titleId'
       path: '/title/$titleId'
@@ -771,6 +804,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRequestsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin_/yocinema': {
+      id: '/_authenticated/admin_/yocinema'
+      path: '/admin/yocinema'
+      fullPath: '/admin/yocinema'
+      preLoaderRoute: typeof AuthenticatedAdminYocinemaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/share-poster/$titleId': {
       id: '/api/share-poster/$titleId'
       path: '/api/share-poster/$titleId'
@@ -798,6 +838,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminListsRoute: typeof AuthenticatedAdminListsRoute
   AuthenticatedAdminNativeUploadRoute: typeof AuthenticatedAdminNativeUploadRoute
   AuthenticatedAdminRequestsRoute: typeof AuthenticatedAdminRequestsRoute
+  AuthenticatedAdminYocinemaRoute: typeof AuthenticatedAdminYocinemaRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -810,6 +851,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminListsRoute: AuthenticatedAdminListsRoute,
   AuthenticatedAdminNativeUploadRoute: AuthenticatedAdminNativeUploadRoute,
   AuthenticatedAdminRequestsRoute: AuthenticatedAdminRequestsRoute,
+  AuthenticatedAdminYocinemaRoute: AuthenticatedAdminYocinemaRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -842,6 +884,7 @@ const rootRouteChildren: RootRouteChildren = {
   TranslatedRoute: TranslatedRoute,
   TrendingRoute: TrendingRoute,
   ApiNativeUploadRoute: ApiNativeUploadRoute,
+  ApiViewerEventsRoute: ApiViewerEventsRoute,
   TitleTitleIdRoute: TitleTitleIdRoute,
   ApiSharePosterTitleIdRoute: ApiSharePosterTitleIdRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
