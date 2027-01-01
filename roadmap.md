@@ -2,7 +2,8 @@
 - [ ] Convert the 11 published Between Steps episodes (1–4, 6–12) to verified private H.264/AAC MP4s, preserving originals; then update only verified catalogue paths and check playback. Batch runs under /tmp/between-steps-conversion.
 - [ ] Convert all six Oh My Guard episodes to verified H.264/AAC fast-start MP4s in private storage, preserving every original MKV.
 - [ ] Switch only verified Oh My Guard catalogue rows to their MP4 paths and confirm phone playback.
-- [ ] Convert one additional MKV after the user identifies its title, episode or storage filename.
+- [ ] Convert the selected Ne Zha 2 movie, 19 Moving episodes and 16 Arcane episodes to verified private H.264/AAC MP4s, preserving originals. Together with six Oh My Guard episodes, 42 files are queued under /tmp/next-title-conversions after Between Steps; bounded runs may need resumption.
+- [ ] Update only verified catalogue paths for Ne Zha 2, Moving and Arcane, then check playback. No catalogue links change during conversion.
 - [x] Keep Monetag placements available up to 15 per visit without main-page redirects, playback interruptions or failure-driven replacement loops; 13 targeted tests and Chromium Play/seek/speed/close checks pass.
 - [x] Allow interaction-based external-player storage without enabling ad redirects; 11 tests and Chromium storage/popup/navigation checks pass.
 - [ ] Repair the live Dune 3 uploaded file at its existing private address: preserve the original, convert H.265 to H.264/AAC fast-start MP4, and verify Play and seek on lovan.site. The live catalogue differs from this project’s Cloud catalogue; do not create a duplicate title here.
