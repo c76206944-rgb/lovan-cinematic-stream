@@ -6,7 +6,7 @@ import { PosterImage } from "./PosterImage";
 type Props = {
   title: Title;
   progress?: number | undefined;
-  imdbRatings?: Record<string, number | null>;
+  imdbRatings?: Record<string, number | null> | undefined;
   className?: string | undefined;
 };
 

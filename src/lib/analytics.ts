@@ -105,11 +105,11 @@ export function trackAnalyticsEvent(name: string, params: AnalyticsParams = {}):
     visitor_id: visitorId,
     viewer_type: viewerType,
     event_name: name,
-    title_id: typeof params.video_id === "string" ? params.video_id : null,
-    title_name: typeof params.video_title === "string" ? params.video_title : "",
-    content_type: params.content_type === "episode" ? "episode" : "movie",
-    episode_label: typeof params.episode_label === "string" ? params.episode_label : null,
-    percent_watched: typeof params.percent_watched === "number" ? params.percent_watched : null,
+    title_id: typeof params["video_id"] === "string" ? params["video_id"] : null,
+    title_name: typeof params["video_title"] === "string" ? params["video_title"] : "",
+    content_type: params["content_type"] === "episode" ? "episode" : "movie",
+    episode_label: typeof params["episode_label"] === "string" ? params["episode_label"] : null,
+    percent_watched: typeof params["percent_watched"] === "number" ? params["percent_watched"] : null,
   };
   void window.fetch("/api/viewer-events", {
     method: "POST",

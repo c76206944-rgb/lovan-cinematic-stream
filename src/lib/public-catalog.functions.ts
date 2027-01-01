@@ -130,6 +130,7 @@ export const getCatalog = createServerFn({ method: "GET" })
       const workers = Array.from({ length: Math.min(24, unique.length) }, async () => {
         while (cursor < unique.length && Date.now() < deadline) {
           const path = unique[cursor++];
+          if (!path) continue;
           try {
             const exists = await Promise.race([
               r2Head(`b2/${path}`),
@@ -270,7 +271,7 @@ export const getPlaybackUrl = createServerFn({ method: "POST" })
         if (!providerId || (!isMovie && (parts.length !== 4 || !Number(parts[2]) || !Number(parts[3])))) {
           throw new Error("This translated title has an invalid playback reference.");
         }
-        const key = (process.env.YOCINEMA_API_KEY ?? "").trim().replace(/^Bearer\\s+/i, "").replace(/^["']|["']$/g, "");
+        const key = (process.env["YOCINEMA_API_KEY"] ?? "").trim().replace(/^Bearer\\s+/i, "").replace(/^["']|["']$/g, "");
         if (!key) throw new Error("Translated playback is temporarily unavailable: YoCinema API key is not configured.");
         const response = await fetch("https://api.yocinema.cc.cd/api/v1/movies/" + encodeURIComponent(providerId) + episodePath, {
           method: "POST",

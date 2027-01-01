@@ -6,7 +6,7 @@ const cache = new Map<string, { value: number | null; until: number }>();
 export const fetchImdbRatings = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ ids: z.array(z.string().regex(/^tt\\d+$/)).max(500) }).parse(input))
   .handler(async ({ data }) => {
-    const key = process.env.OMDB_API_KEY;
+    const key = process.env["OMDB_API_KEY"];
     const result: Record<string, number | null> = {};
     if (!key) return result;
     const ids = [...new Set(data.ids)];
@@ -45,7 +45,7 @@ export function useImdbRatings(ids: (string | null | undefined)[]) {
   }).data ?? {};
 }
 
-export function ImdbRating({ id, ratings }: { id?: string | null; ratings: Record<string, number | null> }) {
+export function ImdbRating({ id, ratings }: { id?: string | null | undefined; ratings: Record<string, number | null> }) {
   const rating = id ? ratings[id] : null;
   if (rating == null) return null;
   return <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F5C518]" aria-label={`IMDb rating ${rating.toFixed(1)} out of 10`}>★ IMDb {rating.toFixed(1)}</span>;

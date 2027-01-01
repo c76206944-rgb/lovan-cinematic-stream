@@ -16,14 +16,14 @@ export const Route = createFileRoute("/api/viewer-events")({
 
         try {
           const body = await request.json() as Record<string, unknown>;
-          const visitorId = typeof body.visitor_id === "string" ? body.visitor_id : "";
-          const eventName = typeof body.event_name === "string" ? body.event_name : "";
-          const titleId = typeof body.title_id === "string" ? body.title_id : null;
-          const viewerType = body.viewer_type === "registered" ? "registered" : body.viewer_type === "guest" ? "guest" : null;
-          const titleName = typeof body.title_name === "string" ? body.title_name.slice(0, 200) : "";
-          const contentType = body.content_type === "episode" ? "episode" : body.content_type === "movie" ? "movie" : null;
-          const episodeLabel = typeof body.episode_label === "string" ? body.episode_label.slice(0, 80) : null;
-          const percent = typeof body.percent_watched === "number" ? body.percent_watched : null;
+          const visitorId = typeof body["visitor_id"] === "string" ? body["visitor_id"] : "";
+          const eventName = typeof body["event_name"] === "string" ? body["event_name"] : "";
+          const titleId = typeof body["title_id"] === "string" ? body["title_id"] : null;
+          const viewerType = body["viewer_type"] === "registered" ? "registered" : body["viewer_type"] === "guest" ? "guest" : null;
+          const titleName = typeof body["title_name"] === "string" ? body["title_name"].slice(0, 200) : "";
+          const contentType = body["content_type"] === "episode" ? "episode" : body["content_type"] === "movie" ? "movie" : null;
+          const episodeLabel = typeof body["episode_label"] === "string" ? body["episode_label"].slice(0, 80) : null;
+          const percent = typeof body["percent_watched"] === "number" ? body["percent_watched"] : null;
 
           if (!UUID.test(visitorId) || !ALLOWED_EVENTS.has(eventName) || !viewerType || !contentType) {
             return Response.json({ error: "Invalid event" }, { status: 400 });

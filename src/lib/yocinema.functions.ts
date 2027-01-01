@@ -54,7 +54,7 @@ async function request(path: string, init: RequestInit = {}) {
 async function requestOnce(path: string, init: RequestInit = {}) {
   // Vercel secrets are sometimes pasted with surrounding whitespace or a
   // "Bearer " prefix. Normalize once, then send both documented auth forms.
-  const key = (process.env.YOCINEMA_API_KEY ?? "").trim().replace(/^Bearer\\s+/i, "").replace(/^["']|["']$/g, "");
+  const key = (process.env["YOCINEMA_API_KEY"] ?? "").trim().replace(/^Bearer\\s+/i, "").replace(/^["']|["']$/g, "");
   if (!key) throw new Error("YoCinema API key is missing from the production environment.");
   let response: Response;
   try {
@@ -99,11 +99,11 @@ async function requestOnce(path: string, init: RequestInit = {}) {
   let payload: any = {};
   try { payload = raw ? JSON.parse(raw) : {}; } catch { payload = { message: raw.slice(0, 180) }; }
   if (!response.ok) {
-    const detail = str(obj(payload).message, obj(payload).error, obj(obj(payload).error).message);
+    const detail = str(obj(payload)["message"], obj(payload)["error"], obj(obj(payload)["error"])["message"]);
     throw new Error("YoCinema API returned HTTP " + response.status + (detail ? ": " + detail.slice(0, 180) : "."));
   }
-  if (obj(payload).success === false || obj(payload).status === "error") {
-    const detail = str(obj(payload).message, obj(payload).error, obj(obj(payload).error).message);
+  if (obj(payload)["success"] === false || obj(payload)["status"] === "error") {
+    const detail = str(obj(payload)["message"], obj(payload)["error"], obj(obj(payload)["error"])["message"]);
     throw new Error("YoCinema API: " + (detail || "The request was rejected."));
   }
   return payload;
@@ -171,18 +171,18 @@ function findTitleRecord(value: unknown, depth = 0): Record<string, any> {
 
 function normalizeTitle(value: unknown) {
   const m = obj(value);
-  const rawType = str(m.type, m.mediaType, m.media_type, m.category, m.contentType, m.content_type).toLowerCase();
+  const rawType = str(m["type"], m["mediaType"], m["media_type"], m["category"], m["contentType"], m["content_type"]).toLowerCase();
   const isSeries = /series|tv|show|serial|episode/.test(rawType)
-    || m.isSeries === true || m.is_series === true || m.isTV === true || m.is_tv === true
-    || m.kind === "series" || m.kind === "tv"
-    || Array.isArray(m.seasons) || Array.isArray(m.episodes);
-  const release = str(m.releaseDate, m.release_date, m.year, m.releaseYear);
+    || m["isSeries"] === true || m["is_series"] === true || m["isTV"] === true || m["is_tv"] === true
+    || m["kind"] === "series" || m["kind"] === "tv"
+    || Array.isArray(m["seasons"]) || Array.isArray(m["episodes"]);
+  const release = str(m["releaseDate"], m["release_date"], m["year"], m["releaseYear"]);
   return {
-    id: str(m._id, m.id, m.movieId, m.movie_id, m.seriesId, m.series_id),
-    title: str(m.title, m.name, m.originalTitle, m.original_title),
-    description: str(m.description, m.overview, m.plot, m.synopsis),
-    cover: str(m.cover, m.poster, m.posterUrl, m.poster_url, m.image, m.thumbnail, m.backdrop),
-    vj: str(m.vjName, m.vj_name, m.vj, m.translator, m.translatedBy),
+    id: str(m["_id"], m["id"], m["movieId"], m["movie_id"], m["seriesId"], m["series_id"]),
+    title: str(m["title"], m["name"], m["originalTitle"], m["original_title"]),
+    description: str(m["description"], m["overview"], m["plot"], m["synopsis"]),
+    cover: str(m["cover"], m["poster"], m["posterUrl"], m["poster_url"], m["image"], m["thumbnail"], m["backdrop"]),
+    vj: str(m["vjName"], m["vj_name"], m["vj"], m["translator"], m["translatedBy"]),
     type: isSeries ? "series" : (rawType || "movie"),
     year: release.slice(0, 4),
     isSeries,
@@ -190,8 +190,8 @@ function normalizeTitle(value: unknown) {
 }
 function normalizeEpisode(value: unknown, parentSeason?: unknown) {
   const e = obj(value);
-  const episode = num(e.episode ?? e.episodeNumber ?? e.episode_number ?? e.number ?? e.ep);
-  let title = str(e.title, e.name, e.episodeTitle).trim();
+  const episode = num(e["episode"] ?? e["episodeNumber"] ?? e["episode_number"] ?? e["number"] ?? e["ep"]);
+  let title = str(e["title"], e["name"], e["episodeTitle"]).trim();
   // The LOVAN UI already prints "Episode N"; remove duplicated provider prefixes
   // while retaining meaningful suffixes such as "Part 1".
   for (let i = 0; i < 3; i++) {
@@ -200,7 +200,7 @@ function normalizeEpisode(value: unknown, parentSeason?: unknown) {
     title = next;
   }
   return {
-    season: num(e.season ?? e.seasonNumber ?? e.season_number ?? parentSeason),
+    season: num(e["season"] ?? e["seasonNumber"] ?? e["season_number"] ?? parentSeason),
     episode,
     title,
   };
@@ -212,7 +212,7 @@ function getEpisodes(value: unknown): any[] {
   const seasons = findArray(m, ["seasons"]);
   return seasons.flatMap(season => {
     const s = obj(season);
-    return findArray(s, ["episodes", "items", "results"]).map(ep => ({ ...obj(ep), season: obj(ep).season ?? s.season ?? s.number ?? s.seasonNumber }));
+    return findArray(s, ["episodes", "items", "results"]).map(ep => ({ ...obj(ep), season: obj(ep)["season"] ?? s["season"] ?? s["number"] ?? s["seasonNumber"] }));
   });
 }
 
@@ -223,8 +223,8 @@ export const getUgandaTranslatedMovies = createServerFn({ method: "POST" })
     const q = new URLSearchParams({ page: String(data.page), limit: "24" });
     if (data.search) q.set("search", data.search);
     const payload = await request("/movies?" + q);
-    const rows = findTitleRows(payload).map(normalizeTitle).filter((m: any) => m.id && m.title).filter((m: any, index: number, all: any[]) => all.findIndex(other => other.id === m.id) === index);
-    const total = num(obj(obj(payload).pagination).total ?? obj(obj(payload).meta).total ?? obj(payload).total);
+    const rows = findTitleRows(payload).map(normalizeTitle).filter((m: any) => m["id"] && m["title"]).filter((m: any, index: number, all: any[]) => all.findIndex(other => other.id === m["id"]) === index);
+    const total = num(obj(obj(payload)["pagination"])["total"] ?? obj(obj(payload)["meta"])["total"] ?? obj(payload)["total"]);
     return { movies: rows, page: data.page, hasMore: rows.length === 24 || (total > data.page * 24) };
   });
 
@@ -243,7 +243,7 @@ export const getUgandaTranslatedTitle = createServerFn({ method: "POST" })
     return {
       ...normalizeTitle(detail),
       id: normalizeTitle(detail).id || data.id,
-      episodes: episodes.map(e => normalizeEpisode(e)).filter(e => e.season > 0 && e.episode > 0)
+      episodes: episodes.map(e => normalizeEpisode(e)).filter(e => e["season"] > 0 && e["episode"] > 0)
         .sort((a,b) => a.season-b.season || a.episode-b.episode),
     };
   });
@@ -255,8 +255,8 @@ export const getUgandaTranslatedPlayback = createServerFn({ method: "POST" })
     const root = "/movies/" + encodeURIComponent(data.id);
     const path = data.season !== undefined ? root + "/episodes/" + data.season + "/" + data.episode + "/stream" : root + "/stream";
     const payload = await request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "translated" }) });
-    const result = obj(obj(payload).data ?? payload);
-    const stream = str(result.streamUrl, result.stream_url, result.url, result.playbackUrl, result.playback_url);
+    const result = obj(obj(payload)["data"] ?? payload);
+    const stream = str(result["streamUrl"], result["stream_url"], result["url"], result["playbackUrl"], result["playback_url"]);
     let url: URL;
     try { url = new URL(stream, base + "/"); } catch { throw new Error("YoCinema did not return a valid stream URL."); }
     if (url.protocol !== "https:" || ![new URL(base).hostname, "cdn.yocinema.cc.cd"].includes(url.hostname)) throw new Error("YoCinema returned an unsupported playback host.");
@@ -269,7 +269,7 @@ export const getUgandaTranslatedArtwork = createServerFn({ method: "POST" })
     await authorize(data.accessToken);
     const u = new URL(data.cover, base + "/");
     if (u.protocol !== "https:" || u.hostname !== new URL(base).hostname) throw new Error("Invalid artwork URL.");
-    const response = await fetch(u, { headers: { "X-API-Key": process.env.YOCINEMA_API_KEY!, Accept: "image/*" }, signal: AbortSignal.timeout(10000), redirect: "error" });
+    const response = await fetch(u, { headers: { "X-API-Key": process.env["YOCINEMA_API_KEY"]!, Accept: "image/*" }, signal: AbortSignal.timeout(10000), redirect: "error" });
     const type = response.headers.get("content-type")?.split(";")[0] ?? "";
     if (!response.ok || !["image/jpeg","image/png","image/webp"].includes(type)) throw new Error("Artwork unavailable.");
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -299,7 +299,7 @@ export const importUgandaTranslatedTitle = createServerFn({ method: "POST" })
       episodes = getEpisodes(episodePayload);
     }
     const normalizedEpisodes = episodes.map(e => normalizeEpisode(e))
-      .filter(e => e.season > 0 && e.episode > 0)
+      .filter(e => e["season"] > 0 && e["episode"] > 0)
       .sort((a,b) => a.season-b.season || a.episode-b.episode);
     if (isSeries && !normalizedEpisodes.length) {
       throw new Error("This series has no readable episode list yet, so it was not imported.");
