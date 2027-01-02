@@ -48,7 +48,8 @@ def main():
         if not job.get("source_url"): raise RuntimeError("Spider job has no source")
         safe_url(job["source_url"])
     if a.preflight: print("Preflight passed: credentials, job and source policy."); return
-    endpoint_value=os.environ["B2_ENDPOINT"].replace("https://","").replace("http://","").strip("/")\n    s3=boto3.client("s3",endpoint_url="https://"+endpoint_value,aws_access_key_id=os.environ["B2_KEY_ID"],aws_secret_access_key=os.environ["B2_APPLICATION_KEY"],config=Config(signature_version="s3v4"))
+    endpoint_value=os.environ["B2_ENDPOINT"].replace("https://","").replace("http://","").strip("/")
+    s3=boto3.client("s3",endpoint_url="https://"+endpoint_value,aws_access_key_id=os.environ["B2_KEY_ID"],aws_secret_access_key=os.environ["B2_APPLICATION_KEY"],config=Config(signature_version="s3v4"))
     try:
         with tempfile.TemporaryDirectory() as td:
             src=Path(td)/"source.media"; out=Path(td)/"browser.mp4"
