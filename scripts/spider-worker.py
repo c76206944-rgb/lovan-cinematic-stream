@@ -77,7 +77,7 @@ def main():
             s3.upload_file(str(out),os.environ["B2_BUCKET_NAME"],key,ExtraArgs={"ContentType":"video/mp4"})
             output="b2/"+key
             update_job(base,headers,a.job_id,status="done",progress=100,output_path=output,checks_passed=True,error_message=None)
-            if job.get("publish_after_check") is True:
+            if job.get("publish_after_check") is True and not job.get("telegram_after_publish"):
                 cat=os.environ["SUPABASE_URL"].rstrip("/")+"/rest/v1/catalog_titles"
                 patch=requests.patch(cat,headers=headers,params={"id":"eq."+a.title_id},json={"video_path":output,"published":True,"stream_status":"self_hosted"},timeout=30)
                 patch.raise_for_status()
