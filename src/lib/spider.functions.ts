@@ -11,27 +11,47 @@ export const getSpiderAccess = createServerFn({ method: "GET" }).middleware([req
 
 export const getSpiderJobs = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await assertSpiderAdmin(context);
-  const { data, error } = await (context.supabase as any).from("spider_jobs").select("id,title_id,source_url,status,progress,total_bytes,processed_bytes,output_path,error_message,convert,publish_after_check,telegram_after_publish,created_at,updated_at").order("created_at", { ascending: false }).limit(50);
+  const { data, error } = await (context.supabase as any).from("spider_jobs").select("id,title_id,source_url,source_path,status,progress,total_bytes,processed_bytes,output_path,original_path,error_message,convert,publish_after_check,telegram_after_publish,created_at,updated_at").order("created_at", { ascending: false }).limit(50);
   if (error) throw new Error("Could not load Spider queue.");
   return data ?? [];
 });
 
+async function assertTitle(context: any, titleId: string) {
+  const { data: title, error } = await context.supabase.from("catalog_titles").select("id,published,archived").eq("id", titleId).maybeSingle();
+  if (error || !title || title.archived) throw new Error("Select an existing, non-archived catalogue title first.");
+}
+
+async function insertJob(context: any, values: Record<string, unknown>, titleId: string) {
+  const { data: job, error } = await context.supabase.from("spider_jobs").insert({
+    title_id: titleId, status: "queued", progress: 0, ...values,
+    authorised_by: context.userId, authorised_at: new Date().toISOString(),
+  }).select("id,title_id,status").single();
+  if (error || !job) throw new Error("Could not queue Spider job. Check the Spider database migration.");
+  try { await dispatchSpiderJob(job.id, job.title_id); }
+  catch (error) {
+    await context.supabase.from("spider_jobs").update({ status: "queued", error_message: error instanceof Error ? error.message : "Dispatch not configured" }).eq("id", job.id);
+  }
+  return job;
+}
+
 export const queueSpiderJob = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => SpiderJobInput.parse(input)).handler(async ({ data, context }) => {
   await assertSpiderAdmin(context);
   validateSpiderUrl(data.sourceUrl);
-  const { data: title, error: titleError } = await (context.supabase as any).from("catalog_titles").select("id,published,archived").eq("id", data.titleId).maybeSingle();
-  if (titleError || !title || title.archived) throw new Error("Select an existing, non-archived catalogue title first.");
-  const { data: job, error } = await (context.supabase as any).from("spider_jobs").insert({
-    title_id: data.titleId, source_url: data.sourceUrl, status: "queued", progress: 0,
-    convert: data.convert, publish_after_check: data.publish, telegram_after_publish: data.telegram,
-    authorised_by: context.userId, authorised_at: new Date().toISOString(),
-  }).select("id,title_id,status").single();
-  if (error || !job) throw new Error("Could not queue Spider job. Apply the Spider database migration first.");
-  try { await dispatchSpiderJob(job.id, job.title_id); }
-  catch (error) {
-    await (context.supabase as any).from("spider_jobs").update({ status: "queued", error_message: error instanceof Error ? error.message : "Dispatch not configured" }).eq("id", job.id);
-  }
-  return job;
+  await assertTitle(context, data.titleId);
+  return insertJob(context, { source_url: data.sourceUrl, source_path: null, convert: data.convert, publish_after_check: data.publish, telegram_after_publish: data.telegram }, data.titleId);
+});
+
+export const queueSpiderUploadJob = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({
+  titleId: z.string().uuid(),
+  sourcePath: z.string().regex(/^b2\/videos\/spider-inbox\/[A-Za-z0-9._-]{1,180}$/),
+  convert: z.boolean().default(true),
+  publish: z.boolean().default(false),
+  telegram: z.boolean().default(false),
+  authorised: z.literal(true),
+}).strict().parse(input)).handler(async ({ data, context }) => {
+  await assertSpiderAdmin(context);
+  await assertTitle(context, data.titleId);
+  return insertJob(context, { source_url: null, source_path: data.sourcePath, convert: data.convert, publish_after_check: data.publish, telegram_after_publish: data.telegram }, data.titleId);
 });
 
 export const retrySpiderJob = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
