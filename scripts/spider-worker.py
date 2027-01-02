@@ -12,7 +12,7 @@ def safe_url(value, allowed=None, resolver=None):
     if u.scheme!="https" or not u.hostname or u.username or u.password or u.port not in (None,443):
         raise ValueError("Only HTTPS URLs on approved hosts are accepted")
     hosts=set(allowed if allowed is not None else (x.strip().lower() for x in os.environ.get("SPIDER_ALLOWED_HOSTS","").split(",") if x.strip()))
-    endpoint=urlparse("https://"+os.environ.get("B2_ENDPOINT","")).hostname
+    endpoint_value=os.environ.get("B2_ENDPOINT","").replace("https://","").replace("http://","").strip("/")\n    endpoint=urlparse("https://"+endpoint_value).hostname
     if endpoint: hosts.add(endpoint.lower())
     host=u.hostname.lower().rstrip(".")
     if host not in hosts: raise ValueError("Host is not allow-listed")
@@ -47,7 +47,7 @@ def main():
         if not job.get("source_url"): raise RuntimeError("Spider job has no source")
         safe_url(job["source_url"])
     if a.preflight: print("Preflight passed: credentials, job and source policy."); return
-    s3=boto3.client("s3",endpoint_url="https://"+os.environ["B2_ENDPOINT"],aws_access_key_id=os.environ["B2_KEY_ID"],aws_secret_access_key=os.environ["B2_APPLICATION_KEY"],config=Config(signature_version="s3v4"))
+    endpoint_value=os.environ["B2_ENDPOINT"].replace("https://","").replace("http://","").strip("/")\n    s3=boto3.client("s3",endpoint_url="https://"+endpoint_value,aws_access_key_id=os.environ["B2_KEY_ID"],aws_secret_access_key=os.environ["B2_APPLICATION_KEY"],config=Config(signature_version="s3v4"))
     try:
         with tempfile.TemporaryDirectory() as td:
             src=Path(td)/"source.media"; out=Path(td)/"browser.mp4"
