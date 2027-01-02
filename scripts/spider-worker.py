@@ -12,7 +12,8 @@ def safe_url(value, allowed=None, resolver=None):
     if u.scheme!="https" or not u.hostname or u.username or u.password or u.port not in (None,443):
         raise ValueError("Only HTTPS URLs on approved hosts are accepted")
     hosts=set(allowed if allowed is not None else (x.strip().lower() for x in os.environ.get("SPIDER_ALLOWED_HOSTS","").split(",") if x.strip()))
-    endpoint_value=os.environ.get("B2_ENDPOINT","").replace("https://","").replace("http://","").strip("/")\n    endpoint=urlparse("https://"+endpoint_value).hostname
+    endpoint_value=os.environ.get("B2_ENDPOINT","").replace("https://","").replace("http://","").strip("/")
+    endpoint=urlparse("https://"+endpoint_value).hostname
     if endpoint: hosts.add(endpoint.lower())
     host=u.hostname.lower().rstrip(".")
     if host not in hosts: raise ValueError("Host is not allow-listed")
