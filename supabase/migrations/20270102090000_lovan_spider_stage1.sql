@@ -31,3 +31,4 @@ create policy "Spider admins update jobs" on public.spider_jobs for update to au
 using (public.has_role(auth.uid(), 'super_admin'::public.app_role) or public.has_role(auth.uid(), 'content_admin'::public.app_role));
 grant select, insert, update on public.spider_jobs to authenticated;
 grant all on public.spider_jobs to service_role;
+\nalter table public.spider_jobs add column if not exists original_path text;\n

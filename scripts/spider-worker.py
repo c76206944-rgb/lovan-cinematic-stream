@@ -2,7 +2,7 @@
 """LOVAN Spider: allow-listed HTTPS media intake and verified MP4 conversion."""
 import argparse, ipaddress, json, os, socket, subprocess, tempfile, time
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote
 import requests
 import boto3
 from botocore.config import Config
@@ -60,7 +60,7 @@ def main():
                         if chunk:
                             f.write(chunk); done+=len(chunk)
                             update_job(base,headers,a.job_id,status="running",processed_bytes=done,total_bytes=total,progress=min(35,int(done*35/total)) if total else 10)
-            run(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(src)])
+            # Preserve the exact original object before conversion; never overwrite it.\n            suffix=Path(unquote(urlparse(job["source_url"]).path)).suffix.lower()\n            if suffix not in {".mkv",".avi",".mov",".webm",".mp4",".m4v",".ts",".mpeg",".mpg"}: suffix=".media"\n            original_key="videos/"+a.title_id+"/spider-"+a.job_id+"-original"+suffix\n            s3.upload_file(str(src),os.environ["B2_BUCKET_NAME"],original_key)\n            update_job(base,headers,a.job_id,original_path="b2/"+original_key)\n            run(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(src)])
             run(["ffmpeg","-v","error","-i",str(src),"-f","null","-"])
             update_job(base,headers,a.job_id,status="converting",progress=40)
             run(["ffmpeg","-y","-i",str(src),"-map","0:v:0","-map","0:a?","-c:v","libx264","-preset","veryfast","-crf","21","-c:a","aac","-b:a","192k","-movflags","+faststart",str(out)])
