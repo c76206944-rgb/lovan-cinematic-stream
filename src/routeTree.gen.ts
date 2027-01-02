@@ -35,6 +35,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TranslatedRouteImport } from './routes/translated'
 import { Route as TrendingRouteImport } from './routes/trending'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedSpiderRouteImport } from './routes/_authenticated/spider'
 import { Route as ApiNativeUploadRouteImport } from './routes/api.native-upload'
 import { Route as ApiViewerEventsRouteImport } from './routes/api.viewer-events'
 import { Route as TitleTitleIdRouteImport } from './routes/title.$titleId'
@@ -179,6 +180,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSpiderRoute = AuthenticatedSpiderRouteImport.update({
+  id: '/spider',
+  path: '/spider',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiNativeUploadRoute = ApiNativeUploadRouteImport.update({
   id: '/api/native-upload',
   path: '/api/native-upload',
@@ -284,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/translated': typeof TranslatedRoute
   '/trending': typeof TrendingRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/spider': typeof AuthenticatedSpiderRoute
   '/api/native-upload': typeof ApiNativeUploadRoute
   '/api/viewer-events': typeof ApiViewerEventsRoute
   '/title/$titleId': typeof TitleTitleIdRoute
@@ -325,6 +332,7 @@ export interface FileRoutesByTo {
   '/translated': typeof TranslatedRoute
   '/trending': typeof TrendingRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/spider': typeof AuthenticatedSpiderRoute
   '/api/native-upload': typeof ApiNativeUploadRoute
   '/api/viewer-events': typeof ApiViewerEventsRoute
   '/title/$titleId': typeof TitleTitleIdRoute
@@ -368,6 +376,7 @@ export interface FileRoutesById {
   '/translated': typeof TranslatedRoute
   '/trending': typeof TrendingRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/spider': typeof AuthenticatedSpiderRoute
   '/api/native-upload': typeof ApiNativeUploadRoute
   '/api/viewer-events': typeof ApiViewerEventsRoute
   '/title/$titleId': typeof TitleTitleIdRoute
@@ -411,6 +420,7 @@ export interface FileRouteTypes {
     | '/translated'
     | '/trending'
     | '/admin'
+    | '/spider'
     | '/api/native-upload'
     | '/api/viewer-events'
     | '/title/$titleId'
@@ -452,6 +462,7 @@ export interface FileRouteTypes {
     | '/translated'
     | '/trending'
     | '/admin'
+    | '/spider'
     | '/api/native-upload'
     | '/api/viewer-events'
     | '/title/$titleId'
@@ -494,6 +505,7 @@ export interface FileRouteTypes {
     | '/translated'
     | '/trending'
     | '/_authenticated/admin'
+    | '/_authenticated/spider'
     | '/api/native-upload'
     | '/api/viewer-events'
     | '/title/$titleId'
@@ -727,6 +739,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/spider': {
+      id: '/_authenticated/spider'
+      path: '/spider'
+      fullPath: '/spider'
+      preLoaderRoute: typeof AuthenticatedSpiderRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/native-upload': {
       id: '/api/native-upload'
       path: '/api/native-upload'
@@ -830,6 +849,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedSpiderRoute: typeof AuthenticatedSpiderRoute
   AuthenticatedAdminAnalyticsRoute: typeof AuthenticatedAdminAnalyticsRoute
   AuthenticatedAdminAnnouncementsRoute: typeof AuthenticatedAdminAnnouncementsRoute
   AuthenticatedAdminBulkRoute: typeof AuthenticatedAdminBulkRoute
@@ -843,6 +863,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedSpiderRoute: AuthenticatedSpiderRoute,
   AuthenticatedAdminAnalyticsRoute: AuthenticatedAdminAnalyticsRoute,
   AuthenticatedAdminAnnouncementsRoute: AuthenticatedAdminAnnouncementsRoute,
   AuthenticatedAdminBulkRoute: AuthenticatedAdminBulkRoute,
