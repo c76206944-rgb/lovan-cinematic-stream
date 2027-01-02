@@ -24,7 +24,29 @@ function SpiderPage() {
   const [handoffUrls,setHandoffUrls]=useState<string[]>([]);
   async function refresh(){try{setJobs(await jobsFn({}));}catch(e){setDenied(e instanceof Error?e.message:"Access denied");}}
   useEffect(()=>{let alive=true;void(async()=>{try{const a=await accessFn({});if(!alive)return;setHosts(a.configuredHosts);setConfigured(a.conversionConfigured);const {data}=await (supabase as any).from("catalog_titles").select("id,name").eq("published",false).eq("archived",false).order("created_at",{ascending:false}).limit(200);setTitles(data??[]);await refresh();setReady(true);}catch(e){if(alive)setDenied(e instanceof Error?e.message:"Access denied");}})();const timer=setInterval(()=>{void refresh();},5000);return()=>{alive=false;clearInterval(timer)};},[]);
-  useEffect(()=>{const match=window.location.hash.match(/^#lovan-spider=([A-Za-z0-9_-]+)$/);if(!match)return;try{const encoded=match[1].replace(/-/g,"+").replace(/_/g,"/");const payload=JSON.parse(decodeURIComponent(escape(atob(encoded))));if(payload.version!==1||!Array.isArray(payload.urls))throw new Error("Unsupported extension handoff.");const safe=[...new Set(payload.urls)].filter(raw=>{try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&u.href.length<=2048&&!/[?&](?:token|access_token|auth|authorization|signature|sig|expires|x-amz-signature|key)=/i.test(u.search);}catch{return false;}}).slice(0,10);setHandoffUrls(safe);setMessage(safe.length?"Links received. Choose one to fill the source field; nothing has been queued.":"No safe direct media URLs were received.");}catch(e){setMessage(e instanceof Error?e.message:"Could not read extension handoff.");}window.history.replaceState(null,"",window.location.pathname+window.location.search);},[]);
+  useEffect(() => {
+    const match = window.location.hash.match(/^#lovan-spider=([A-Za-z0-9_-]+)$/);
+    const encodedPart = match?.[1];
+    if (!encodedPart) return;
+    try {
+      const encoded = encodedPart.replace(/-/g, "+").replace(/_/g, "/");
+      const payload = JSON.parse(decodeURIComponent(escape(atob(encoded)))) as { version?: number; urls?: unknown[] };
+      if (payload.version !== 1 || !Array.isArray(payload.urls)) throw new Error("Unsupported extension handoff.");
+      const rawUrls = payload.urls.filter((item): item is string => typeof item === "string");
+      const safe: string[] = [...new Set(rawUrls)].filter((raw: string) => {
+        try {
+          const url = new URL(raw);
+          return url.protocol === "https:" && !url.username && !url.password && !url.port && !url.search && url.href.length <= 2048;
+        } catch { return false; }
+      }).slice(0, 10);
+      setHandoffUrls(safe);
+      setMessage(safe.length ? "Links received. Choose one to fill the source field; nothing has been queued." : "No safe direct media URLs were received.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not read extension handoff.");
+    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, []);
+
   async function putPart(url:string,blob:Blob,onProgress:(n:number)=>void):Promise<string>{return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",url);xhr.timeout=180000;xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(e.loaded);};xhr.ontimeout=()=>reject(new Error("B2 upload timed out."));xhr.onerror=()=>reject(new Error("B2 upload network/CORS error. Ensure bucket CORS exposes ETag."));xhr.onload=()=>{const etag=xhr.getResponseHeader("ETag");if(xhr.status>=200&&xhr.status<300&&etag)resolve(etag);else reject(new Error(`B2 upload failed (${xhr.status}). Check bucket CORS exposes ETag.`));};xhr.send(blob);});}
   async function uploadDeviceFile(f:File){
     const storage=await storageFn({});
