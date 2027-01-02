@@ -50,3 +50,11 @@ jobs:
           python -m pip install requests boto3
           python -m py_compile scripts/spider-worker.py
           python -m unittest scripts/test_spider_worker.py
+
+      - name: Production build with non-secret placeholders
+        env:
+          VITE_SUPABASE_URL: https://build-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_placeholder
+          SUPABASE_URL: https://build-placeholder.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_placeholder
+        run: bun run build
