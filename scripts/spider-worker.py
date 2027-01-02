@@ -1,20 +1,36 @@
 #!/usr/bin/env python3
 """LOVAN Spider: allow-listed HTTPS intake or B2-uploaded media, verified MP4 conversion."""
-import argparse, ipaddress, json, os, socket, subprocess, tempfile, time
+import argparse, ipaddress, json, os, re, socket, subprocess, tempfile, time
 from pathlib import Path
 from urllib.parse import urlparse, unquote
 import requests
 import boto3
 from botocore.config import Config
 
+def normalize_b2_endpoint(value):
+    endpoint=(value or "").strip().strip("\"'")
+    if not endpoint:
+        raise ValueError("B2_ENDPOINT is empty")
+    if not endpoint.startswith(("http://","https://")):
+        endpoint="https://"+endpoint
+    u=urlparse(endpoint)
+    if u.scheme!="https" or not u.hostname or u.username or u.password or u.port not in (None,443) or u.path not in ("","/") or u.query or u.fragment:
+        raise ValueError("B2_ENDPOINT must be an HTTPS S3 endpoint URL")
+    return "https://"+u.hostname.lower()
+
+def b2_region(endpoint):
+    match=re.search(r"s3\.([^.]+)\.", endpoint)
+    return match.group(1) if match else "us-east-005"
+
 def safe_url(value, allowed=None, resolver=None):
     u=urlparse(value)
     if u.scheme!="https" or not u.hostname or u.username or u.password or u.port not in (None,443):
         raise ValueError("Only HTTPS URLs on approved hosts are accepted")
     hosts=set(allowed if allowed is not None else (x.strip().lower() for x in os.environ.get("SPIDER_ALLOWED_HOSTS","").split(",") if x.strip()))
-    endpoint_value=os.environ.get("B2_ENDPOINT","").replace("https://","").replace("http://","").strip("/")
-    endpoint=urlparse("https://"+endpoint_value).hostname
-    if endpoint: hosts.add(endpoint.lower())
+    endpoint_value=os.environ.get("B2_ENDPOINT","").strip()
+    if endpoint_value:
+        endpoint=urlparse(normalize_b2_endpoint(endpoint_value)).hostname
+        if endpoint: hosts.add(endpoint.lower())
     host=u.hostname.lower().rstrip(".")
     if host not in hosts: raise ValueError("Host is not allow-listed")
     lookup=resolver or socket.getaddrinfo
@@ -55,8 +71,8 @@ def main():
         if not job.get("source_url"): raise RuntimeError("Spider job has no source")
         safe_url(job["source_url"])
     if a.preflight: print("Preflight passed: credentials, job and source policy."); return
-    endpoint_value=os.environ["B2_ENDPOINT"].replace("https://","").replace("http://","").strip("/")
-    s3=boto3.client("s3",endpoint_url="https://"+endpoint_value,aws_access_key_id=os.environ["B2_KEY_ID"],aws_secret_access_key=os.environ["B2_APPLICATION_KEY"],config=Config(signature_version="s3v4"))
+    endpoint=normalize_b2_endpoint(os.environ["B2_ENDPOINT"])
+    s3=boto3.client("s3",endpoint_url=endpoint,region_name=b2_region(endpoint),aws_access_key_id=os.environ["B2_KEY_ID"],aws_secret_access_key=os.environ["B2_APPLICATION_KEY"],config=Config(signature_version="s3v4"))
     try:
         with tempfile.TemporaryDirectory() as td:
             src=Path(td)/"source.media"; out=Path(td)/"browser.mp4"
