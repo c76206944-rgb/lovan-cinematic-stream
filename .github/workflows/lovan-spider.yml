@@ -1,0 +1,50 @@
+name: LOVAN Spider
+run-name: "LOVAN Spider · ${{ inputs.title_id }}"
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Spider job UUID
+        required: true
+        type: string
+      title_id:
+        description: Catalogue title UUID
+        required: true
+        type: string
+      preflight:
+        description: Validate credentials and source only
+        required: false
+        default: "false"
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: lovan-spider-${{ inputs.job_id }}
+  cancel-in-progress: false
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install media tools and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip boto3 requests
+      - name: Run Spider worker
+        env:
+          SPIDER_ALLOWED_HOSTS: ${{ vars.SPIDER_ALLOWED_HOSTS }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          ARGS=(--job-id "${{ inputs.job_id }}" --title-id "${{ inputs.title_id }}")
+          if [ "${{ inputs.preflight }}" = "true" ]; then ARGS+=(--preflight); fi
+          python scripts/spider-worker.py "${ARGS[@]}"
