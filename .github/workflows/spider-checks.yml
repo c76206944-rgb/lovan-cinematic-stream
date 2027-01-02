@@ -4,6 +4,7 @@ on:
     paths:
       - "src/lib/spider-**"
       - "src/routes/_authenticated/spider.tsx"
+      - "extension/lovan-spider/**"
       - "scripts/spider-**"
       - "scripts/test_spider_worker.py"
       - "supabase/migrations/*spider*"
@@ -52,6 +53,8 @@ jobs:
             fi
             echo "Only the pre-existing Player.tsx ScreenOrientation.lock errors remain."
           fi
+      - name: Browser extension URL policy tests
+        run: bunx vitest run extension/lovan-spider/tests/media-utils.test.js
       - name: Python worker syntax and policy tests
         run: |
           python -m pip install requests boto3
