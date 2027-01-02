@@ -57,7 +57,7 @@ export const queueSpiderUploadJob = createServerFn({ method: "POST" }).middlewar
 export const retrySpiderJob = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
   await assertSpiderAdmin(context);
   const { data: job, error } = await (context.supabase as any).from("spider_jobs").select("id,title_id,status").eq("id", data.jobId).single();
-  if (error || !job || !["failed", "queued"].includes(job.status)) throw new Error("Only failed or queued jobs can be retried.");
+  if (error || !job || !["failed", "queued", "cancelled"].includes(job.status)) throw new Error("Only failed or queued jobs can be retried.");
   await (context.supabase as any).from("spider_jobs").update({ status: "queued", progress: 0, error_message: null }).eq("id", job.id);
   await dispatchSpiderJob(job.id, job.title_id);
   return { ok: true };

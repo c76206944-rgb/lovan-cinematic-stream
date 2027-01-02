@@ -25,7 +25,14 @@ def safe_url(value, allowed=None, resolver=None):
 def run(cmd):
     subprocess.run(cmd,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
 
+class JobCancelled(Exception):
+    pass
+
 def update_job(base, headers, job_id, **fields):
+    state=requests.get(base,headers=headers,params={"id":"eq."+job_id,"select":"status"},timeout=30)
+    state.raise_for_status()
+    rows=state.json()
+    if rows and rows[0].get("status")=="cancelled": raise JobCancelled("Cancelled by Studio admin")
     fields["updated_at"]=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime())
     r=requests.patch(base,headers={**headers,"Prefer":"return=minimal"},params={"id":"eq."+job_id},json=fields,timeout=30)
     r.raise_for_status()
@@ -102,6 +109,9 @@ def main():
                 cat=os.environ["SUPABASE_URL"].rstrip("/")+"/rest/v1/catalog_titles"
                 patch=requests.patch(cat,headers=headers,params={"id":"eq."+a.title_id},json={"video_path":output,"published":True,"stream_status":"self_hosted"},timeout=30); patch.raise_for_status()
                 update_job(base,headers,a.job_id,status="published")
+    except JobCancelled as exc:
+        print(str(exc))
+        return
     except Exception as exc:
         update_job(base,headers,a.job_id,status="failed",error_message=str(exc)[:1000])
         raise
