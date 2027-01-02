@@ -1,4 +1,6 @@
 # Offline viewing
+- [x] Queue all private Backblaze videos/ MKVs for resumable conversion, retaining originals and verifying existing MP4s before skipping them. Durable checkpoint: conversion-jobs/all-mkv-v1.json; worker: scripts/convert-all-mkv.py.
+- [ ] Finish the full MKV conversion queue in bounded background runs and update verified catalogue links separately. Each run needs resumption after its time limit; no catalogue changes are made by the worker.
 - [ ] Convert the 11 published Between Steps episodes (1–4, 6–12) to verified private H.264/AAC MP4s, preserving originals; then update only verified catalogue paths and check playback. Batch runs under /tmp/between-steps-conversion.
 - [ ] Convert all six Oh My Guard episodes to verified H.264/AAC fast-start MP4s in private storage, preserving every original MKV.
 - [ ] Switch only verified Oh My Guard catalogue rows to their MP4 paths and confirm phone playback.
