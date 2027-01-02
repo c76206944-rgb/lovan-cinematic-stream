@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getSpiderAccess, getSpiderJobs, queueSpiderJob, retrySpiderJob, cancelSpiderJob, publishSpiderResult } from "@/lib/spider.functions";
 
-export const Route = createFileRoute("/_authenticated/spider" as any)({
+export const Route = createFileRoute("/_authenticated/spider")({
   head: () => ({ meta: [{ title: "LOVAN Spider | Studio" }, { name: "robots", content: "noindex,nofollow,noarchive" }, { name: "googlebot", content: "noindex,nofollow,noarchive" }] }),
   component: SpiderPage,
 });
