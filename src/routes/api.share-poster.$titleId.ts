@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { normalizeTitleKey } from "@/data/titles";
+import { posterContentType } from "@/lib/poster-url";
 
 /**
  * Stable public image endpoint for social crawlers.
@@ -128,7 +129,7 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
             return new Response("Poster not found", { status: 404 });
           }
 
-          const { b2Configured, r2Head, presign } = await import("@/lib/r2.server");
+          const { b2Configured, presign } = await import("@/lib/r2.server");
           let image: Blob | null = null;
 
           for (const posterPath of candidates) {
@@ -144,11 +145,12 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
                 // Older catalogue rows store plain object keys. Newer deployments
                 // may have moved those objects to B2 without changing the DB path.
                 if (b2Configured()) {
-                  const exists = await r2Head(`b2/${posterPath}`).catch(() => null);
-                  if (exists) {
+                  try {
                     const signedUrl = await presign("GET", `b2/${posterPath}`, 120);
-                    const upstream = await fetch(signedUrl, { signal: AbortSignal.timeout(12000) });
+                    const upstream = await fetch(signedUrl, { signal: AbortSignal.timeout(8000) });
                     if (upstream.ok) image = await upstream.blob();
+                  } catch {
+                    // Still try the original media bucket when B2 is unavailable.
                   }
                 }
 
@@ -159,7 +161,13 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
                 }
               }
 
-              if (image && (image.type || "image/jpeg").startsWith("image/")) break;
+              if (image) {
+                const type = posterContentType(new Uint8Array(await image.slice(0, 16).arrayBuffer()), image.type);
+                if (type) {
+                  image = image.slice(0, image.size, type);
+                  break;
+                }
+              }
               image = null;
             } catch (posterError) {
               console.warn("[share-poster] Poster candidate unavailable:", posterError);
@@ -167,11 +175,15 @@ export const Route = createFileRoute("/api/share-poster/$titleId")({
             }
           }
 
-          if (!image) return new Response("Poster unavailable", { status: 404 });
+          if (!image) {
+            const thumbnail = await tmdbImageUrl();
+            if (thumbnail) return redirectToThumbnail(thumbnail);
+            return new Response("Poster unavailable", { status: 404, headers: { "Cache-Control": "no-store" } });
+          }
 
           // WhatsApp rejects large Open Graph images. If the stored original is
           // over 300 KB, prefer the title's lightweight TMDB w500 poster.
-          if (image.size > 300 * 1024) {
+          if (image.size > 300 * 1024 && title.tmdb_id) {
             const thumbnail = await tmdbImageUrl();
             if (thumbnail) return redirectToThumbnail(thumbnail);
           }

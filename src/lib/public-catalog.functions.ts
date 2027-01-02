@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { normalizeTitleKey, type Title } from "@/data/titles";
+import { posterUrl } from "./poster-url";
 
 const fields =
   "id, name, kind, year, country, language, genres, runtime, maturity, synopsis, director, cast_members, poster_url, trailer_url, series_name, season, episode, episode_title, video_path, video_bytes, offline_allowed, stream_status, tmdb_id, imdb_id, created_at, translated_for_uganda";
@@ -100,53 +101,12 @@ export const getCatalog = createServerFn({ method: "GET" })
         if (p) r.poster_url = p.path;
       }
     }
-    const paths = rows.map((r) => r.poster_url).filter((p): p is string => Boolean(p) && !/^https:\/\//.test(p!));
-    const signed = new Map<string, string>();
-    for (const r of rows) if (r.poster_url && /^https:\/\//.test(r.poster_url)) signed.set(r.poster_url, r.poster_url);
-    const unique = Array.from(new Set(paths));
-    const { b2Configured, presign } = await import("./r2.server");
-
-    // Sign Supabase candidates in parallel with bounded Backblaze checks.
-    // Keep Supabase fallback links for older uploads; overwrite only verified B2 paths.
-    const fallback = async () => {
-      const chunks = Array.from({ length: Math.ceil(unique.length / 200) }, (_, i) => unique.slice(i * 200, (i + 1) * 200));
-      await Promise.all(chunks.map(async (chunk) => {
-        try {
-          const { data: urls, error } = await supabaseAdmin.storage.from("media").createSignedUrls(chunk, 60 * 60 * 6);
-          if (error) console.warn("[getCatalog] Poster fallback warning:", error.message);
-          for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
-        } catch (error) { console.warn("[getCatalog] Poster fallback warning:", error); }
-      }));
-    };
-    const fallbackPromise = fallback();
-    const b2Signed = new Map<string, string>();
-    if (b2Configured()) {
-      const { r2Head } = await import("./r2.server");
-      // A slow object store must not hold the catalogue open indefinitely.
-      // Unchecked paths retain their Supabase fallback rather than receiving a
-      // potentially invalid B2 URL.
-      const deadline = Date.now() + 4000;
-      let cursor = 0;
-      const workers = Array.from({ length: Math.min(24, unique.length) }, async () => {
-        while (cursor < unique.length && Date.now() < deadline) {
-          const path = unique[cursor++];
-          if (!path) continue;
-          try {
-            const exists = await Promise.race([
-              r2Head(`b2/${path}`),
-              new Promise<false>((resolve) => setTimeout(() => resolve(false), Math.max(1, deadline - Date.now()))),
-            ]);
-            if (exists && Date.now() <= deadline) {
-              const url = await presign("GET", `b2/${path}`, 60 * 60 * 6);
-              b2Signed.set(path, url);
-            }
-          } catch (error) { console.warn("[getCatalog] Poster check warning:", error); }
-        }
-      });
-      await Promise.all(workers);
+    // Stable URLs are cacheable and resolve only posters the viewer actually sees.
+    // Share one URL across episodes using the same artwork.
+    const posterOwners = new Map<string, string>();
+    for (const r of rows) {
+      if (r.poster_url && !posterOwners.has(r.poster_url)) posterOwners.set(r.poster_url, r.id);
     }
-    await Promise.race([fallbackPromise, new Promise<void>((resolve) => setTimeout(resolve, 4500))]);
-    for (const [path, url] of b2Signed) signed.set(path, url);
     return rows.map((r) => ({
       id: r.id,
       name: r.kind === "series" ? r.series_name || r.name : r.name,
@@ -157,7 +117,7 @@ export const getCatalog = createServerFn({ method: "GET" })
       genres: r.genres ?? [],
       runtime: r.runtime ?? "",
       maturity: r.maturity ?? "",
-      image: (r.poster_url && signed.get(r.poster_url)) || "",
+      image: posterUrl(r.poster_url, posterOwners.get(r.poster_url) ?? r.id),
       trailerUrl: r.trailer_url ?? null,
       synopsis: r.synopsis ?? "",
       director: r.director ?? "",
@@ -369,38 +329,6 @@ export const getTitlePageData = createServerFn({ method: "GET" })
       }
     }
 
-    const posterPaths = Array.from(new Set(rows.map((item) => item.poster_url).filter((p): p is string => Boolean(p))));
-    const posterUrls = new Map<string, string>();
-    const { b2Configured, presign, r2Head } = await import("./r2.server");
-    for (const path of posterPaths) {
-      if (/^https:\/\//i.test(path)) {
-        posterUrls.set(path, path);
-        continue;
-      }
-      try {
-        if (/^(r2|b2)\//.test(path)) {
-          posterUrls.set(path, await presign("GET", path, 60 * 60));
-          continue;
-        }
-
-        // Legacy poster paths are unprefixed (for example posters/file.jpg).
-        // Newer catalogue pages resolve these from B2 first, then Supabase.
-        if (b2Configured()) {
-          const exists = await r2Head(`b2/${path}`);
-          if (exists) {
-            posterUrls.set(path, await presign("GET", `b2/${path}`, 60 * 60));
-            continue;
-          }
-        }
-
-        const { data: signed, error: signingError } = await supabaseAdmin.storage.from("media").createSignedUrl(path, 60 * 60);
-        if (signingError) console.warn("[getTitlePageData] Supabase poster fallback warning:", signingError.message);
-        if (signed?.signedUrl) posterUrls.set(path, signed.signedUrl);
-      } catch (posterError) {
-        console.warn("[getTitlePageData] Poster signing warning:", posterError);
-      }
-    }
-
     const toTitle = (item: any): Title => ({
       id: item.id,
       name: item.kind === "series" ? item.series_name || item.name : item.name,
@@ -411,7 +339,7 @@ export const getTitlePageData = createServerFn({ method: "GET" })
       genres: item.genres ?? [],
       runtime: item.runtime ?? "",
       maturity: item.maturity ?? "",
-      image: (item.poster_url && posterUrls.get(item.poster_url)) || "",
+      image: posterUrl(item.poster_url, item.id),
       trailerUrl: item.trailer_url ?? null,
       synopsis: item.synopsis ?? "",
       director: item.director ?? "",
