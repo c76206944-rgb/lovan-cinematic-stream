@@ -3,7 +3,7 @@ import { canUseSpider, spiderHosts, validateSpiderUrl } from "./spider-policy";
 type SpiderContext = { supabase: any; userId: string };
 
 export async function assertSpiderAdmin(context: SpiderContext) {
-  const { data, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
+  const { data, error } = await (context.supabase as any).from("user_roles").select("role").eq("user_id", context.userId);
   if (error) throw new Error("Unable to verify Studio permissions.");
   const roles = (data ?? []).map((row: { role: string }) => row.role);
   if (!canUseSpider(roles)) throw new Error("LOVAN Spider is restricted to super_admin and content_admin.");

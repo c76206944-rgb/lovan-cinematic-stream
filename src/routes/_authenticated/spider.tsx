@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getSpiderAccess, getSpiderJobs, queueSpiderJob, retrySpiderJob, cancelSpiderJob, publishSpiderResult } from "@/lib/spider.functions";
 
-export const Route = createFileRoute("/_authenticated/spider")({
+export const Route = createFileRoute("/_authenticated/spider" as any)({
   head: () => ({ meta: [{ title: "LOVAN Spider | Studio" }, { name: "robots", content: "noindex,nofollow,noarchive" }, { name: "googlebot", content: "noindex,nofollow,noarchive" }] }),
   component: SpiderPage,
 });
@@ -18,7 +18,7 @@ function SpiderPage() {
   const [titleId,setTitleId]=useState(""),[sourceUrl,setSourceUrl]=useState(""),[convert,setConvert]=useState(true),[publish,setPublish]=useState(false),[telegram,setTelegram]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
   const [hosts,setHosts]=useState<string[]>([]),[configured,setConfigured]=useState(false);
   async function refresh(){ try { setJobs(await jobsFn({})); } catch(e){setDenied(e instanceof Error?e.message:"Access denied");} }
-  useEffect(()=>{ let alive=true; void (async()=>{try{const a=await accessFn({}); if(!alive)return;setHosts(a.configuredHosts);setConfigured(a.conversionConfigured);const {data}=await supabase.from("catalog_titles").select("id,name").eq("published",false).eq("archived",false).order("created_at",{ascending:false}).limit(200);setTitles(data??[]);await refresh();setReady(true);}catch(e){if(alive)setDenied(e instanceof Error?e.message:"Access denied");}})(); const timer=setInterval(()=>{void refresh();},5000);return()=>{alive=false;clearInterval(timer)};},[]);
+  useEffect(()=>{ let alive=true; void (async()=>{try{const a=await accessFn({}); if(!alive)return;setHosts(a.configuredHosts);setConfigured(a.conversionConfigured);const {data}=await (supabase as any).from("catalog_titles").select("id,name").eq("published",false).eq("archived",false).order("created_at",{ascending:false}).limit(200);setTitles(data??[]);await refresh();setReady(true);}catch(e){if(alive)setDenied(e instanceof Error?e.message:"Access denied");}})(); const timer=setInterval(()=>{void refresh();},5000);return()=>{alive=false;clearInterval(timer)};},[]);
   async function submit(){setBusy(true);setMessage("");try{await queueFn({data:{titleId,sourceUrl,convert,publish,telegram,authorised:true}});setSourceUrl("");setMessage("Job queued. Add GitHub and storage credentials to enable processing.");await refresh();}catch(e){setMessage(e instanceof Error?e.message:"Could not queue job");}finally{setBusy(false)}}
   if(denied)return <main className="mx-auto max-w-3xl p-6"><h1 className="text-2xl font-bold">LOVAN Spider</h1><p className="mt-4 text-sm text-destructive">{denied}</p></main>;
   if(!ready)return <main className="p-8 text-sm text-muted-foreground">Waking the Spider…</main>;
