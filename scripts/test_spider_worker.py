@@ -7,6 +7,14 @@ worker=importlib.util.module_from_spec(spec); spec.loader.exec_module(worker)
 class SpiderPolicyTests(unittest.TestCase):
     def public_resolver(self,*args,**kwargs): return [(None,None,None,None,("8.8.8.8",443))]
     def private_resolver(self,*args,**kwargs): return [(None,None,None,None,("127.0.0.1",443))]
+    def test_normalizes_b2_hostname(self):
+        self.assertEqual(worker.normalize_b2_endpoint("s3.us-east-005.backblazeb2.com"),"https://s3.us-east-005.backblazeb2.com")
+    def test_normalizes_b2_url(self):
+        self.assertEqual(worker.normalize_b2_endpoint("https://s3.us-east-005.backblazeb2.com/"),"https://s3.us-east-005.backblazeb2.com")
+    def test_rejects_b2_http(self):
+        with self.assertRaises(ValueError): worker.normalize_b2_endpoint("http://s3.us-east-005.backblazeb2.com")
+    def test_derives_b2_region(self):
+        self.assertEqual(worker.b2_region("https://s3.us-west-004.backblazeb2.com"),"us-west-004")
     def test_accepts_allowlisted_https(self):
         self.assertEqual(worker.safe_url("https://media.example/movie.mkv",{"media.example"},self.public_resolver).hostname,"media.example")
     def test_rejects_unlisted_host(self):
