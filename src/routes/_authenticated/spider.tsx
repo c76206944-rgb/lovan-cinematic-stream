@@ -42,7 +42,7 @@ function SpiderPage() {
         const signed=await signFn({data:{path,uploadId,partNumbers:numbers}});
         for(const item of signed.urls){
           const blob=f.slice((item.partNumber-1)*partSize,Math.min(item.partNumber*partSize,f.size));
-          const etag=await putPart(item.url,blob,(sent)=>setUploadProgress(Math.min(99,Math.floor(((uploadedBytes+sent)/f.size)*100))));parts.push({partNumber:item.partNumber,etag});
+          const etag=await putPart(item.url,blob,(sent)=>setUploadProgress(Math.min(99,Math.floor(((uploadedBytes+sent)/f.size)*100))));parts.push({partNumber:item.partNumber,etag});uploadedBytes+=blob.size;setUploadProgress(Math.min(99,Math.floor((uploadedBytes/f.size)*100)));
           setUploadProgress(Math.min(99,Math.floor((parts.reduce((sum,p)=>sum+Math.min(partSize,f.size-(p.partNumber-1)*partSize),0)/f.size)*100)));
         }
       }
