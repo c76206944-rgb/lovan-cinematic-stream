@@ -78,6 +78,10 @@ def main():
             update_job(base,headers,a.job_id,original_path=original_path)
             run(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(src)])
             run(["ffmpeg","-v","error","-i",str(src),"-f","null","-"])
+            if job.get("convert") is False:
+                update_job(base,headers,a.job_id,status="done",progress=100,original_path=original_path,checks_passed=False,error_message="Original retained; conversion was not requested.")
+                return
+            run(["ffmpeg","-v","error","-i",str(src),"-f","null","-"])
             update_job(base,headers,a.job_id,status="converting",progress=40)
             run(["ffmpeg","-y","-i",str(src),"-map","0:v:0","-map","0:a?","-c:v","libx264","-preset","veryfast","-crf","21","-c:a","aac","-b:a","192k","-movflags","+faststart",str(out)])
             probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(out)],text=True))

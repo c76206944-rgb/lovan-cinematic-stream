@@ -23,7 +23,7 @@ function SpiderPage() {
   const [hosts,setHosts]=useState<string[]>([]),[configured,setConfigured]=useState(false);
   async function refresh(){try{setJobs(await jobsFn({}));}catch(e){setDenied(e instanceof Error?e.message:"Access denied");}}
   useEffect(()=>{let alive=true;void(async()=>{try{const a=await accessFn({});if(!alive)return;setHosts(a.configuredHosts);setConfigured(a.conversionConfigured);const {data}=await (supabase as any).from("catalog_titles").select("id,name").eq("published",false).eq("archived",false).order("created_at",{ascending:false}).limit(200);setTitles(data??[]);await refresh();setReady(true);}catch(e){if(alive)setDenied(e instanceof Error?e.message:"Access denied");}})();const timer=setInterval(()=>{void refresh();},5000);return()=>{alive=false;clearInterval(timer)};},[]);
-  async function putPart(url:string,blob:Blob):Promise<string>{return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",url);xhr.timeout=180000;xhr.upload.onprogress=e=>{if(e.lengthComputable)setUploadProgress(v=>Math.min(99,v+0));};xhr.ontimeout=()=>reject(new Error("B2 upload timed out."));xhr.onerror=()=>reject(new Error("B2 upload network/CORS error. Ensure bucket CORS exposes ETag."));xhr.onload=()=>{const etag=xhr.getResponseHeader("ETag");if(xhr.status>=200&&xhr.status<300&&etag)resolve(etag);else reject(new Error(`B2 upload failed (${xhr.status}). Check bucket CORS exposes ETag.`));};xhr.send(blob);});}
+  async function putPart(url:string,blob:Blob,onProgress:(n:number)=>void):Promise<string>{return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",url);xhr.timeout=180000;xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(e.loaded);};xhr.ontimeout=()=>reject(new Error("B2 upload timed out."));xhr.onerror=()=>reject(new Error("B2 upload network/CORS error. Ensure bucket CORS exposes ETag."));xhr.onload=()=>{const etag=xhr.getResponseHeader("ETag");if(xhr.status>=200&&xhr.status<300&&etag)resolve(etag);else reject(new Error(`B2 upload failed (${xhr.status}). Check bucket CORS exposes ETag.`));};xhr.send(blob);});}
   async function uploadDeviceFile(f:File){
     const storage=await storageFn({});
     if(!storage.r2||storage.prefix!=="b2")throw new Error("Device uploads require Backblaze B2 to be configured in LOVAN.");
@@ -31,7 +31,7 @@ function SpiderPage() {
     const path=`b2/videos/spider-inbox/${crypto.randomUUID()}-${safe}`;
     const partSize=Math.max(8*MiB,Math.ceil(f.size/10000/MiB)*MiB);
     if(partSize>5*1024*MiB)throw new Error("File exceeds the supported multipart upload size.");
-    const count=Math.ceil(f.size/partSize);let uploadId:string|undefined;
+    const count=Math.ceil(f.size/partSize);let uploadId:string|undefined;let uploadedBytes=0;
     try{
       await getValidSessionToken();
       const started=await startFn({data:{path,contentType:f.type||"application/octet-stream"}});uploadId=started.uploadId;
